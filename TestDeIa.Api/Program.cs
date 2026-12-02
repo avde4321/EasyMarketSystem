@@ -18,7 +18,7 @@ using TestDeIa.Shared.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// SMTP credentials use ASP.NET Core Data Protection. Keep the key ring outside
+// SMTP and WhatsApp credentials use ASP.NET Core Data Protection. Keep the key ring outside
 // ephemeral deployment folders in non-development environments and share it
 // between instances that must decrypt the same tenant credentials.
 var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
@@ -177,6 +177,10 @@ builder.Services
     });
 
 builder.Services.AddApiComposition(builder.Configuration);
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<TestDeIa.Api.Messaging.FacturacionWhatsAppNotifier>();
+}
 
 var app = builder.Build();
 

@@ -20,6 +20,8 @@ public sealed class WhatsAppNotificacionLogEntityConfiguration : IEntityTypeConf
             .HasMaxLength(20)
             .IsRequired();
 
+        builder.Property(entity => entity.IdempotencyKey).HasMaxLength(140);
+
         builder.Property(entity => entity.EstadoEnvio)
             .HasConversion<string>()
             .HasMaxLength(30)
@@ -29,6 +31,7 @@ public sealed class WhatsAppNotificacionLogEntityConfiguration : IEntityTypeConf
 
         builder.HasIndex(entity => new { entity.EmpresaId, entity.EstadoEnvio, entity.FechaEnvio });
         builder.HasIndex(entity => new { entity.EmpresaId, entity.TipoDocumento, entity.DocumentoId });
+        builder.HasIndex(entity => entity.IdempotencyKey).IsUnique().HasFilter("[IdempotencyKey] IS NOT NULL");
 
         builder.HasOne(entity => entity.Empresa)
             .WithMany()

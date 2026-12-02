@@ -14,6 +14,14 @@ public sealed class EmpresaConfiguracionServiciosEntity : ITenantEntity
 
     public string? WhatsAppBusinessAccountId { get; set; }
 
+    public bool WhatsAppHabilitado { get; set; }
+
+    public DateTimeOffset? WhatsAppHabilitadoDesde { get; set; }
+
+    public string? WhatsAppComprobanteTemplateName { get; set; }
+
+    public string? WhatsAppRecordatorioTemplateName { get; set; }
+
     public string? PayPhoneToken { get; set; }
 
     public string? PayPhoneClientAppId { get; set; }

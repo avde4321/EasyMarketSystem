@@ -22,6 +22,8 @@ public sealed class WhatsAppCloudApiOptions
     public string RecordatorioPagoTemplateName { get; set; } = "easy_market_recordatorio_pago";
 
     public string LanguageCode { get; set; } = "es";
+
+    public string PublicDocumentBaseUrl { get; set; } = string.Empty;
 }
 
 public sealed class PayPhoneOptions

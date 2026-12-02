@@ -12,6 +12,10 @@ public sealed class WhatsAppNotificacionLogEntity : ITenantEntity
 
     public string TipoDocumento { get; set; } = string.Empty;
 
+    public string? IdempotencyKey { get; set; }
+
+    public int Intentos { get; set; }
+
     public Guid DocumentoId { get; set; }
 
     public EstadoEnvioWhatsApp EstadoEnvio { get; set; } = EstadoEnvioWhatsApp.Pendiente;

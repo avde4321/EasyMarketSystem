@@ -78,6 +78,7 @@ public static class ClientServiceRegistration
         services.AddScoped<RetencionesApiClient>();
         services.AddScoped<InventarioApiClient>();
         services.AddScoped<WhatsAppApiClient>();
+        services.AddScoped<WhatsAppConfiguracionApiClient>();
         services.AddScoped<PagosDigitalesApiClient>();
         services.AddScoped<OfflinePosStorageService>();
         services.AddScoped<PosOfflineApiClient>();

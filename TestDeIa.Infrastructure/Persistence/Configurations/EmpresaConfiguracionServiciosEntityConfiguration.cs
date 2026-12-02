@@ -12,9 +12,11 @@ public sealed class EmpresaConfiguracionServiciosEntityConfiguration : IEntityTy
 
         builder.HasKey(entity => entity.Id);
 
-        builder.Property(entity => entity.WhatsAppApiToken).HasMaxLength(600);
+        builder.Property(entity => entity.WhatsAppApiToken).HasMaxLength(2048);
         builder.Property(entity => entity.WhatsAppPhoneId).HasMaxLength(80);
         builder.Property(entity => entity.WhatsAppBusinessAccountId).HasMaxLength(80);
+        builder.Property(entity => entity.WhatsAppComprobanteTemplateName).HasMaxLength(100);
+        builder.Property(entity => entity.WhatsAppRecordatorioTemplateName).HasMaxLength(100);
         builder.Property(entity => entity.PayPhoneToken).HasMaxLength(600);
         builder.Property(entity => entity.PayPhoneClientAppId).HasMaxLength(120);
 

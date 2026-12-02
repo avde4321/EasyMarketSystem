@@ -1,5 +1,7 @@
 namespace TestDeIa.Shared.Requests.Integraciones;
 
+public sealed record WhatsAppPublicDocumentToken(Guid EmpresaId, Guid DocumentoId, string Formato, DateTimeOffset ExpiraUtc);
+
 public sealed class WhatsAppEnvioResponseDto
 {
     public Guid LogId { get; set; }

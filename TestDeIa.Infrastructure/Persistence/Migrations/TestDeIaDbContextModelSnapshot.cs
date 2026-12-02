@@ -2282,16 +2282,30 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("WhatsAppApiToken")
-                        .HasMaxLength(600)
-                        .HasColumnType("nvarchar(600)");
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
                     b.Property<string>("WhatsAppBusinessAccountId")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<string>("WhatsAppComprobanteTemplateName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("WhatsAppHabilitado")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("WhatsAppHabilitadoDesde")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("WhatsAppPhoneId")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("WhatsAppRecordatorioTemplateName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
 
@@ -5968,6 +5982,13 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("FechaEnvio")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(140)
+                        .HasColumnType("nvarchar(140)");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
                     b.Property<string>("MensajeError")
                         .HasColumnType("nvarchar(max)");
 
@@ -5982,6 +6003,10 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
 
                     b.HasIndex("EmpresaId", "EstadoEnvio", "FechaEnvio");
 

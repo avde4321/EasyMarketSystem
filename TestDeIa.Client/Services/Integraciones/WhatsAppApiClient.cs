@@ -7,12 +7,24 @@ public sealed class WhatsAppApiClient(HttpClient httpClient, IConfiguration conf
 {
     public async Task<(bool Succeeded, string? ErrorMessage, WhatsAppEnvioResponseDto? Data)> EnviarComprobanteAsync(EnviarWhatsAppDto request)
     {
-        if (!TryResolveLink(request.LinkPdfRide, out var pdf) || !TryResolveLink(request.LinkXml, out var xml))
-            return (false, "Configura Integraciones:PublicDocumentBaseUrl con la URL pública de documentos antes de enviar por WhatsApp. Las rutas locales de desarrollo no son accesibles para el cliente.", null);
-        request.LinkPdfRide = pdf;
-        request.LinkXml = xml;
+        if (!string.Equals(request.TipoDoc, "Factura", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryResolveLink(request.LinkPdfRide, out var pdf) || !TryResolveLink(request.LinkXml, out var xml))
+                return (false, "Configura Integraciones:PublicDocumentBaseUrl con la URL pública de documentos antes de enviar por WhatsApp.", null);
+            request.LinkPdfRide = pdf;
+            request.LinkXml = xml;
+        }
         var response = await httpClient.PostAsJsonAsync("api/whatsapp/enviar-comprobante", request);
         return await ReadResponseAsync<WhatsAppEnvioResponseDto>(response, "No se pudo enviar el comprobante por WhatsApp.");
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage, WhatsAppEnvioResponseDto? Data)> EnviarRecordatorioAsync(EnviarRecordatorioPagoDto request)
+    {
+        if (!string.IsNullOrWhiteSpace(request.LinkPago) &&
+            (!Uri.TryCreate(request.LinkPago, UriKind.Absolute, out var paymentUri) || paymentUri.Scheme != Uri.UriSchemeHttps || paymentUri.IsLoopback))
+            return (false, "El enlace de pago debe ser público y utilizar HTTPS.", null);
+        var response = await httpClient.PostAsJsonAsync("api/whatsapp/recordatorio-cobro", request);
+        return await ReadResponseAsync<WhatsAppEnvioResponseDto>(response, "No se pudo enviar el recordatorio por WhatsApp.");
     }
 
     private static async Task<(bool Succeeded, string? ErrorMessage, T? Data)> ReadResponseAsync<T>(HttpResponseMessage response, string fallback)

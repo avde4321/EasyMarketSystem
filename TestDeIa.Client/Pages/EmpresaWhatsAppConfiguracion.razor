@@ -1,0 +1,158 @@
+@page "/empresa/whatsapp"
+@attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
+@using TestDeIa.Client.Services
+@using TestDeIa.Shared.Requests.Integraciones
+@using TestDeIa.Shared.Responses.Integraciones
+@inject EmpresaApiClient EmpresaApi
+@inject WhatsAppConfiguracionApiClient WhatsAppApi
+@inject EmpresaSessionService EmpresaSession
+@inject PopupNotificationService Notifications
+
+<PageTitle>Configuración de WhatsApp</PageTitle>
+<ProcessingOverlay IsVisible="@(isLoading || isSaving || isTesting)" Title="@(isSaving ? "Guardando configuración" : isTesting ? "Probando conexión con Meta" : "Consultando configuración")" Message="Espera mientras termina la operación." />
+
+<section class="module-page whatsapp-settings-page">
+    <header class="module-header">
+        <div>
+            <h1>WhatsApp Business</h1>
+            <p>Configura las credenciales y plantillas aprobadas para la empresa seleccionada.</p>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage)) { <div class="alert-message" role="alert">@errorMessage</div> }
+
+    <section class="filter-card whatsapp-company-picker">
+        <label for="whatsapp-company">Empresa</label>
+        <select id="whatsapp-company" class="form-control" value="@selectedEmpresaId" @onchange="OnEmpresaChangedAsync" disabled="@(isLoading || isSaving || empresas.Count == 0)">
+            <option value="">Selecciona la empresa que deseas configurar</option>
+            @foreach (var company in empresas) { <option value="@company.Id">@company.RazonSocial - @company.Ruc</option> }
+        </select>
+    </section>
+
+    @if (empresaSeleccionada is not null)
+    {
+        <section class="filter-card whatsapp-config-card">
+            <div class="whatsapp-config-heading">
+                <div>
+                    <h2>@empresaSeleccionada.RazonSocial</h2>
+                    <p>El token se cifra en el servidor. Al actualizar, déjalo vacío para conservar el actual.</p>
+                </div>
+                <span class="status-pill @(config?.TokenConfigurado == true ? "success" : "neutral")">@(config?.TokenConfigurado == true ? "Token guardado" : "Falta token")</span>
+            </div>
+
+            <EditForm Model="form" OnValidSubmit="GuardarAsync">
+                <DataAnnotationsValidator />
+                <ValidationSummary />
+                <div class="form-grid whatsapp-form-grid">
+                    <label class="form-field"><span>Token de acceso de Meta</span><InputText class="form-control" @bind-Value="form.AccessToken" type="password" autocomplete="new-password" placeholder="@(config?.TokenConfigurado == true ? "•••••••• (vacío conserva el actual)" : "Token de acceso")" disabled="@isSaving" /><small>Nunca se devuelve ni se muestra después de guardarlo.</small></label>
+                    <label class="form-field"><span>Phone Number ID</span><InputText class="form-control" @bind-Value="form.PhoneNumberId" placeholder="Identificador del número en Meta" disabled="@isSaving" /></label>
+                    <label class="form-field"><span>WhatsApp Business Account ID</span><InputText class="form-control" @bind-Value="form.BusinessAccountId" placeholder="WABA ID (opcional)" disabled="@isSaving" /></label>
+                    <label class="form-field"><span>Plantilla de comprobante</span><InputText class="form-control" @bind-Value="form.ComprobanteTemplateName" placeholder="easy_market_comprobante" disabled="@isSaving" /></label>
+                    <label class="form-field"><span>Plantilla de recordatorio de pago</span><InputText class="form-control" @bind-Value="form.RecordatorioPagoTemplateName" placeholder="easy_market_recordatorio_pago" disabled="@isSaving" /></label>
+                    <label class="soft-check"><InputCheckbox @bind-Value="form.Habilitado" disabled="@isSaving" /><span>Habilitar envíos de WhatsApp para esta empresa</span></label>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(formError)) { <div class="alert-message" role="alert">@formError</div> }
+                <footer class="modal-actions"><button class="primary-action" type="submit" disabled="@isSaving">@(isSaving ? "Guardando…" : "Guardar configuración")</button></footer>
+            </EditForm>
+            @if (config?.TokenConfigurado == true)
+            {
+                <div class="whatsapp-test-row">
+                    <p>Comprueba que Meta acepte el token y el Phone Number ID guardados.</p>
+                    <button class="secondary-action" type="button" @onclick="ProbarAsync" disabled="@(isTesting || isSaving)">@(isTesting ? "Probando…" : "Probar conexión con Meta")</button>
+                </div>
+            }
+            @if (config?.Actualizado is not null) { <p class="whatsapp-updated">Última actualización: @config.Actualizado.Value.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p> }
+        </section>
+    }
+    else if (!isLoading) { <EmptyState Title="Selecciona una empresa" Description="Elige una empresa a la que tengas acceso para configurar su integración de WhatsApp." /> }
+</section>
+
+@code {
+    private IReadOnlyCollection<EmpresaOptionResponse> empresas = [];
+    private EmpresaOptionResponse? empresaSeleccionada;
+    private WhatsAppConfiguracionResponse? config;
+    private WhatsAppConfiguracionRequest form = new();
+    private string? selectedEmpresaId;
+    private string? errorMessage;
+    private string? formError;
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool isTesting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            empresas = await EmpresaApi.GetMineAsync();
+            var activeId = await EmpresaSession.GetEmpresaIdAsync();
+            empresaSeleccionada = empresas.FirstOrDefault(item => item.Id.ToString() == activeId)
+                ?? empresas.FirstOrDefault(item => item.IsDefault) ?? empresas.FirstOrDefault();
+            if (empresaSeleccionada is not null)
+            {
+                selectedEmpresaId = empresaSeleccionada.Id.ToString();
+                await EmpresaSession.SetEmpresaIdAsync(empresaSeleccionada.Id);
+                await CargarAsync();
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private async Task OnEmpresaChangedAsync(ChangeEventArgs args)
+    {
+        selectedEmpresaId = args.Value?.ToString();
+        empresaSeleccionada = empresas.FirstOrDefault(item => item.Id.ToString() == selectedEmpresaId);
+        config = null; form = new();
+        if (empresaSeleccionada is null) return;
+        isLoading = true;
+        try { await EmpresaSession.SetEmpresaIdAsync(empresaSeleccionada.Id); await CargarAsync(); }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private async Task CargarAsync()
+    {
+        config = await WhatsAppApi.ObtenerAsync();
+        form = config is null ? new() : new WhatsAppConfiguracionRequest
+        {
+            PhoneNumberId = config.PhoneNumberId,
+            BusinessAccountId = config.BusinessAccountId,
+            ComprobanteTemplateName = config.ComprobanteTemplateName,
+            RecordatorioPagoTemplateName = config.RecordatorioPagoTemplateName,
+            Habilitado = config.Habilitado
+        };
+    }
+
+    private async Task GuardarAsync()
+    {
+        isSaving = true; formError = null;
+        try
+        {
+            config = await WhatsAppApi.GuardarAsync(form);
+            form.AccessToken = string.Empty;
+            await Notifications.ShowSuccessAsync("Configuración de WhatsApp guardada.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            formError = ex.Message;
+            await Notifications.ShowErrorAsync("No se pudo guardar la configuración de WhatsApp.");
+        }
+        finally { isSaving = false; }
+    }
+
+    private async Task ProbarAsync()
+    {
+        isTesting = true;
+        try
+        {
+            await WhatsAppApi.ProbarAsync();
+            await Notifications.ShowSuccessAsync("Meta aceptó el token y el Phone Number ID.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            errorMessage = ex.Message;
+            await Notifications.ShowErrorAsync("No se pudo validar la conexión con Meta.");
+        }
+        finally { isTesting = false; }
+    }
+}

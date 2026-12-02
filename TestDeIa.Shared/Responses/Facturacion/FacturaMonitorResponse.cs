@@ -22,6 +22,8 @@ public sealed class FacturaMonitorResponse
 
     public string ClienteNombre { get; set; } = string.Empty;
 
+    public string? ClienteTelefono { get; set; }
+
     public string FormaPago { get; set; } = string.Empty;
 
     public string Estado { get; set; } = string.Empty;

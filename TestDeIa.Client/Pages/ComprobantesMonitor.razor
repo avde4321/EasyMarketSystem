@@ -188,6 +188,12 @@
                             disabled="@IsBusyFor(documentActionsFactura.Id)">
                         WhatsApp
                     </button>
+                    @if (documentActionsFactura.TipoDocumentoId == "01" && documentActionsFactura.Estado.Equals("AUTORIZADO", StringComparison.OrdinalIgnoreCase))
+                    {
+                        <button class="table-action" type="button" @onclick="() => OpenWhatsAppReminderFromMenu(documentActionsFactura)" disabled="@IsBusyFor(documentActionsFactura.Id)">
+                            Recordatorio de cobro
+                        </button>
+                    }
                     <button class="table-action note-action" type="button"
                             @onclick="() => OpenNotaCreditoFromMenuAsync(documentActionsFactura)"
                             disabled="@(!CanCreateNotaCredito(documentActionsFactura) || IsBusyFor(documentActionsFactura.Id))">
@@ -317,6 +323,13 @@
                        LinkPdfRide="@SelectedComprobanteRideLink"
                        LinkXml="@SelectedComprobanteXmlLink"
                        OnClose="CloseWhatsAppModal" />
+    <WhatsAppPaymentReminderModal IsOpen="@showWhatsAppReminderModal"
+                                 DocumentoId="@selectedWhatsAppFactura?.Id"
+                                 ClienteNombre="@(selectedWhatsAppFactura?.ClienteNombre ?? "Cliente")"
+                                 NumeroComprobante="@(selectedWhatsAppFactura?.NumeroComprobante ?? string.Empty)"
+                                 TotalFactura="@(selectedWhatsAppFactura?.Total ?? 0m)"
+                                 NumeroTelefono="@selectedWhatsAppFactura?.ClienteTelefono"
+                                 OnClose="CloseWhatsAppReminderModal" />
 </section>
 </ChildContent>
 <ErrorContent Context="exception">

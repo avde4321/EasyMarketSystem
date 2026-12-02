@@ -6,6 +6,8 @@ public sealed class EnviarWhatsAppDto
 {
     public Guid? DocumentoId { get; set; }
 
+    public string? IdempotencyKey { get; set; }
+
     [Required]
     [StringLength(20)]
     public string NumeroTelefono { get; set; } = string.Empty;

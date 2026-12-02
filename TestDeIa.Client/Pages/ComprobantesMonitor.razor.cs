@@ -40,6 +40,7 @@ public partial class ComprobantesMonitor : IAsyncDisposable
     private DateTime fechaHasta;
     private bool showNotaCreditoModal;
     private bool showWhatsAppModal;
+    private bool showWhatsAppReminderModal;
     private bool isLoadingNotaCreditoOrigen;
     private bool isGeneratingNotaCredito;
     private NotaCreditoOrigenResponseDto? notaCreditoOrigen;
@@ -91,6 +92,19 @@ public partial class ComprobantesMonitor : IAsyncDisposable
     {
         CloseDocumentActions();
         OpenWhatsAppModal(factura);
+    }
+
+    private void OpenWhatsAppReminderFromMenu(FacturaMonitorResponse factura)
+    {
+        CloseDocumentActions();
+        selectedWhatsAppFactura = factura;
+        showWhatsAppReminderModal = true;
+    }
+
+    private void CloseWhatsAppReminderModal()
+    {
+        showWhatsAppReminderModal = false;
+        selectedWhatsAppFactura = null;
     }
 
     private async Task OpenNotaCreditoFromMenuAsync(FacturaMonitorResponse factura)

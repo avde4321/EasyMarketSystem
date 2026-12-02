@@ -137,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<IXmlSriParserService, XmlSriParserService>();
         services.AddScoped<IOfflineSyncService, OfflineSyncService>();
         services.AddHttpClient<IWhatsAppService, WhatsAppService>();
+        services.AddScoped<IWhatsAppConfiguracionService, WhatsAppConfiguracionService>();
         services.AddHttpClient<IPasarelaPagoService, PayPhonePagoService>();
         services.AddScoped<ITenantStorageService, LocalDocumentoStorageService>();
         services.AddScoped<IDocumentoStorageService>(provider => provider.GetRequiredService<ITenantStorageService>());
