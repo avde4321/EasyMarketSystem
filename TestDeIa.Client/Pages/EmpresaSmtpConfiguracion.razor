@@ -102,7 +102,9 @@
                     <p>Envía un correo de prueba usando la configuración guardada de esta empresa.</p>
                 </div>
                 <InputText class="form-control" @bind-Value="destinatarioPrueba" type="email" placeholder="correo destinatario" disabled="@(isTesting || isSaving)" />
-                <button class="secondary-action" type="button" @onclick="ProbarAsync" disabled="@(isTesting || isSaving || string.IsNullOrWhiteSpace(destinatarioPrueba))">Enviar prueba</button>
+                <button class="secondary-action" type="button" @onclick="ProbarAsync" disabled="@(isTesting || isSaving || string.IsNullOrWhiteSpace(destinatarioPrueba))">
+                    @(isTesting ? "Probando y enviando…" : "Probar conexión y enviar correo de prueba")
+                </button>
             </section>
         }
     }
@@ -132,10 +134,10 @@
                     <label class="form-field"><span>Correo remitente</span><InputText class="form-control" @bind-Value="form.CorreoRemitente" type="email" placeholder="facturacion@empresa.com" disabled="@isSaving" /><ValidationMessage For="() => form.CorreoRemitente" /></label>
                     <label class="form-field"><span>Nombre remitente</span><InputText class="form-control" @bind-Value="form.NombreRemitente" placeholder="Nombre de la empresa" disabled="@isSaving" /><ValidationMessage For="() => form.NombreRemitente" /></label>
                     <label class="soft-check"><InputCheckbox @bind-Value="form.UsarSsl" disabled="@isSaving" /><span>Usar conexión segura (SSL/TLS · STARTTLS)</span></label>
-                    <small class="smtp-security-hint">Para Gmail: smtp.gmail.com, puerto 587 y esta opción activada. El envío actual no admite SSL implícito en el puerto 465.</small>
+                    <small class="smtp-security-hint">Con SSL/TLS activo: el puerto 587 negocia STARTTLS y el 465 usa TLS implícito. Para Gmail usa smtp.gmail.com, puerto 587, contraseña de aplicación y el mismo correo como usuario y remitente.</small>
                     <label class="soft-check"><InputCheckbox @bind-Value="form.RequiereAutenticacion" disabled="@isSaving" /><span>El servidor requiere autenticación</span></label>
                     <label class="form-field"><span>Usuario SMTP</span><InputText class="form-control" @bind-Value="form.Usuario" autocomplete="username" placeholder="usuario@empresa.com" disabled="@isSaving" /></label>
-                    <label class="form-field"><span>Contraseña SMTP</span><InputText class="form-control" @bind-Value="form.Contrasena" type="password" autocomplete="new-password" placeholder="@(contrasenaConfigurada ? "En blanco conserva la actual" : "Contraseña SMTP")" disabled="@isSaving" /><small>@(contrasenaConfigurada ? "Ingresa una nueva solo si deseas reemplazarla." : "Se almacena cifrada en el servidor.")</small></label>
+                    <label class="form-field"><span>Contraseña SMTP</span><InputText class="form-control" @bind-Value="form.Contrasena" type="password" autocomplete="new-password" placeholder="@(contrasenaConfigurada ? "•••••••• (Dejar vacío para conservar la actual)" : "Contraseña SMTP")" disabled="@isSaving" /><small>@(contrasenaConfigurada ? "Ingresa una nueva solo si deseas reemplazarla." : "Se almacena cifrada en el servidor.")</small></label>
                     <label class="soft-check smtp-form-enabled"><InputCheckbox @bind-Value="form.Habilitado" disabled="@isSaving" /><span>Habilitar el envío automático de documentos electrónicos</span></label>
                 </div>
 
@@ -300,7 +302,11 @@
             await SmtpApi.ProbarAsync(destinatarioPrueba.Trim());
             await Notifications.ShowSuccessAsync("Correo de prueba enviado correctamente.");
         }
-        catch (HttpRequestException exception) { errorMessage = exception.Message; }
+        catch (HttpRequestException exception)
+        {
+            errorMessage = exception.Message;
+            await Notifications.ShowErrorAsync(errorMessage);
+        }
         finally { isTesting = false; }
     }
 }

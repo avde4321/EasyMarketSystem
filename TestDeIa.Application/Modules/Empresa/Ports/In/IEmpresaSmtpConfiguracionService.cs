@@ -24,4 +24,7 @@ public sealed record EmpresaSmtpCredentials(
     string? Contrasena,
     string CorreoRemitente,
     string NombreRemitente,
-    bool Habilitado);
+    bool Habilitado,
+    string PasswordSource = "Unknown",
+    int? PasswordLengthBeforeCleaning = null,
+    bool PasswordContainedWhitespace = false);

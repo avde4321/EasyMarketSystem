@@ -1,7 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Net.Mail;
 using System.Security.Authentication;
+using System.Net.Sockets;
+using MailKit.Net.Smtp;
 using TestDeIa.Api.Messaging;
 using TestDeIa.Application.Modules.Empresa.Ports.In;
 using TestDeIa.Shared.Requests.Empresa;
@@ -72,35 +73,58 @@ public sealed class EmpresaSmtpController(
     private static string BuildSafeSmtpDiagnostic(Exception exception)
     {
         var chain = EnumerateExceptions(exception).ToArray();
+        var stageFailure = chain.OfType<SmtpOperationException>().FirstOrDefault();
+        if (stageFailure is not null)
+            return $"Etapa SMTP {stageFailure.Stage}: {DescribeFailure(stageFailure.InnerException ?? stageFailure)}";
+
         if (chain.Any(current => current is AuthenticationException))
-            return "Falló la negociación SSL/TLS. Para Gmail usa smtp.gmail.com, puerto 587 y SSL/TLS activado.";
+            return Describe(chain.First(current => current is AuthenticationException));
 
-        var smtpException = chain.OfType<SmtpException>().FirstOrDefault();
+        var commandException = chain.OfType<SmtpCommandException>().FirstOrDefault();
+        if (commandException is not null)
+            return Describe(commandException);
+
+        var protocolException = chain.OfType<SmtpProtocolException>().FirstOrDefault();
+        if (protocolException is not null)
+            return Describe(protocolException);
+
+        var socketException = chain.OfType<SocketException>().FirstOrDefault();
+        if (socketException is not null)
+            return $"Error de conexión de red SMTP ({socketException.SocketErrorCode}): {Limit(socketException.Message)}";
+
+        var smtpException = chain.OfType<MailKit.CommandException>().FirstOrDefault();
         if (smtpException is not null)
-        {
-            var serverMessage = smtpException.Message;
-            if (serverMessage.Contains("5.7.8", StringComparison.OrdinalIgnoreCase) ||
-                serverMessage.Contains("Username and Password not accepted", StringComparison.OrdinalIgnoreCase) ||
-                serverMessage.Contains("authentication", StringComparison.OrdinalIgnoreCase))
-                return "Gmail rechazó la autenticación. Confirma que el usuario sea el correo completo y que la contraseña sea una contraseña de aplicación de Google, no la contraseña normal. Se guardan las claves quitando espacios.";
+            return Describe(smtpException);
 
-            if (serverMessage.Contains("5.7.0", StringComparison.OrdinalIgnoreCase) ||
-                serverMessage.Contains("Must issue a STARTTLS command", StringComparison.OrdinalIgnoreCase))
-                return "El servidor exige una conexión segura. Configura el puerto 587 con SSL/TLS activado.";
+        var mailKitProtocolException = chain.OfType<MailKit.ProtocolException>().FirstOrDefault();
+        if (mailKitProtocolException is not null)
+            return Describe(mailKitProtocolException);
 
-            if (serverMessage.Contains("protocol violation", StringComparison.OrdinalIgnoreCase) ||
-                serverMessage.Contains("unexpected response", StringComparison.OrdinalIgnoreCase))
-                return "Gmail requiere smtp.gmail.com, puerto 587 y SSL/TLS activado (STARTTLS); el puerto 465 no es compatible con el emisor actual. Si esos valores ya están correctos, confirma que el usuario SMTP sea el correo completo, que la clave sea una contraseña de aplicación y que el remitente sea esa misma cuenta o un alias autorizado. Revisa el log del API para ver en qué fase falló; nunca se registran las credenciales.";
+        var ioException = chain.OfType<IOException>().FirstOrDefault();
+        if (ioException is not null)
+            return $"La conexión SMTP se interrumpió: {Limit(ioException.Message)}";
 
-            var safeMessage = serverMessage.Length > 360 ? serverMessage[..360] : serverMessage;
-            return $"El servidor SMTP respondió con estado {smtpException.StatusCode}: {safeMessage}";
-        }
-
-        if (chain.Any(current => current is System.Net.Sockets.SocketException))
-            return "No se pudo establecer conexión con el servidor SMTP. Verifica host y puerto, y que la red permita conexiones salientes al puerto 587.";
-
-        return "No fue posible completar la conexión SMTP. Revisa host, puerto, SSL/TLS y credenciales; el detalle técnico quedó registrado en el log del API.";
+        return "No fue posible completar la conexión SMTP. Revisa el log del API; las credenciales no se devuelven ni se registran.";
     }
+
+    private static string Describe(Exception exception) =>
+        $"{exception.GetType().Name}: {Limit(exception.Message)}";
+
+    private static string DescribeFailure(Exception exception)
+    {
+        var chain = EnumerateExceptions(exception).ToArray();
+        var command = chain.OfType<SmtpCommandException>().FirstOrDefault();
+        if (command is not null)
+            return $"{command.GetType().Name} ({command.StatusCode}): {Limit(command.Message)}";
+
+        var socket = chain.OfType<SocketException>().FirstOrDefault();
+        if (socket is not null)
+            return $"SocketException ({socket.SocketErrorCode}): {Limit(socket.Message)}";
+
+        return string.Join(" → ", chain.Take(3).Select(current => Describe(current)));
+    }
+
+    private static string Limit(string value) => value.Length <= 700 ? value : value[..700];
 
     private static IEnumerable<Exception> EnumerateExceptions(Exception exception)
     {

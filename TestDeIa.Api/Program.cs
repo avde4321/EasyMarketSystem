@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -16,6 +17,31 @@ using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Shared.Security;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// SMTP credentials use ASP.NET Core Data Protection. Keep the key ring outside
+// ephemeral deployment folders in non-development environments and share it
+// between instances that must decrypt the same tenant credentials.
+var dataProtectionKeysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing") &&
+    string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    throw new InvalidOperationException(
+        "Configure DataProtection:KeysPath with a persistent, access-restricted directory before starting outside Development.");
+}
+
+if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing") &&
+    !Path.IsPathFullyQualified(dataProtectionKeysPath!))
+{
+    throw new InvalidOperationException(
+        "DataProtection:KeysPath must be an absolute persistent directory outside Development.");
+}
+
+dataProtectionKeysPath ??= Path.Combine(builder.Environment.ContentRootPath, "App_Data", "DataProtection-Keys");
+var dataProtectionKeysDirectory = new DirectoryInfo(Path.GetFullPath(dataProtectionKeysPath));
+dataProtectionKeysDirectory.Create();
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(dataProtectionKeysDirectory)
+    .SetApplicationName("EasyMarketSystems");
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
