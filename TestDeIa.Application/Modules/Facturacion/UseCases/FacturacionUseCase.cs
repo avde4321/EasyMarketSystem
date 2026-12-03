@@ -61,12 +61,12 @@ public sealed class FacturacionUseCase : IFacturacionUseCase
             request,
             cancellationToken);
 
+        await contabilidadService.GenerarAsientoDesdeOrigenAsync(response.FacturaId, "POS", cancellationToken);
+
         if (!string.Equals(response.Estado, FacturaEstado.AUTORIZADO.ToApiValue(), StringComparison.OrdinalIgnoreCase))
         {
             facturaBackgroundQueue.Enqueue(response.FacturaId);
         }
-
-        await contabilidadService.GenerarAsientoDesdeOrigenAsync(response.FacturaId, "POS", cancellationToken);
 
         return response;
     }

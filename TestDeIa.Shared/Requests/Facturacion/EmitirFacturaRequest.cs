@@ -4,6 +4,9 @@ namespace TestDeIa.Shared.Requests.Facturacion;
 
 public sealed class EmitirFacturaRequest
 {
+    /// <summary>Indica que esta factura se emite desde una proforma pendiente y debe vincularse a ella en la misma transacción.</summary>
+    public Guid? ProformaId { get; set; }
+
     [Required]
     public Guid ClienteId { get; set; }
 

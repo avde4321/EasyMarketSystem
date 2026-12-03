@@ -1,14 +1,10 @@
 @page "/proformas"
 @using Microsoft.JSInterop
 @using TestDeIa.Client.Services
-@using TestDeIa.Client.Services.Facturacion
 @using TestDeIa.Client.Services.Proformas
-@using TestDeIa.Shared.Requests.Proformas
 @using TestDeIa.Shared.Responses.Common
-@using TestDeIa.Shared.Responses.Facturacion
 @using TestDeIa.Shared.Responses.Proformas
 @inject ProformasApiClient ProformasApiClient
-@inject FacturacionApiClient FacturacionApiClient
 @inject PopupNotificationService PopupNotificationService
 @inject IJSRuntime JsRuntime
 @inject NavigationManager NavigationManager
@@ -65,7 +61,7 @@
                                 <button type="button" class="ghost-button compact" @onclick="() => Edit(proforma.Id)">Ver detalle</button>
                                 <button type="button" class="ghost-button compact" @onclick="() => DownloadRideAsync(proforma)">RIDE PDF</button>
                                 <button type="button" class="ghost-button compact whatsapp-row-action" @onclick="() => OpenWhatsAppModal(proforma)">WhatsApp</button>
-                                <button type="button" class="ghost-button compact" @onclick="() => OpenConvertModalAsync(proforma)" disabled="@(proforma.Estado != 1)">Convertir</button>
+                                <button type="button" class="ghost-button compact" @onclick="() => OpenInPos(proforma)" disabled="@(proforma.Estado != 1)">Convertir en POS</button>
                                 <button type="button" class="danger-button compact" @onclick="() => RequestAnulacion(proforma)" disabled="@(proforma.Estado is 2 or 3 || isProcessing)">Anular</button>
                             </td>
                         </tr>
@@ -81,47 +77,6 @@
         </div>
     </div>
 </section>
-
-@if (showConvertModal && selectedProforma is not null)
-{
-    <div class="easy-modal-backdrop">
-        <div class="easy-modal-card easy-modal-md">
-            <button type="button" class="easy-modal-close" @onclick="CloseConvertModal">x</button>
-            <span class="eyebrow">Convertir a factura</span>
-            <h2>Confirmar proforma @selectedProforma.Secuencial</h2>
-            <p>Selecciona el punto de emision y la forma de pago para generar la factura definitiva.</p>
-
-            <div class="form-grid">
-                <label>
-                    Punto de emision
-                    <select class="input-control" @bind="convertRequest.PuntoEmisionId">
-                        <option value="@Guid.Empty">Seleccionar...</option>
-                        @foreach (var punto in puntosEmision)
-                        {
-                            <option value="@punto.BodegaId">@punto.DisplayName - @punto.BodegaNombre</option>
-                        }
-                    </select>
-                </label>
-                <label>
-                    Forma de pago
-                    <select class="input-control" @bind="convertRequest.FormaPagoId">
-                        <option value="01">Efectivo</option>
-                        <option value="19">Tarjeta de credito</option>
-                        <option value="20">Transferencia</option>
-                        <option value="credito">Credito cliente</option>
-                    </select>
-                </label>
-            </div>
-
-            <div class="modal-actions">
-                <button type="button" class="ghost-button" @onclick="CloseConvertModal">Cancelar</button>
-                <button type="button" class="primary-action" @onclick="ConvertirAsync" disabled="@isProcessing">
-                    @(isProcessing ? "Procesando..." : "Convertir a factura")
-                </button>
-            </div>
-        </div>
-    </div>
-}
 
 <WhatsAppSendModal IsOpen="@showWhatsAppModal"
                    DocumentoId="@selectedWhatsAppProforma?.Id"
@@ -146,17 +101,13 @@
 @code {
     private const int take = 5;
     private PagedResultResponse<ProformaResponse> proformas = new() { Take = take };
-    private IReadOnlyCollection<PosPuntoEmisionResponse> puntosEmision = Array.Empty<PosPuntoEmisionResponse>();
     private string? searchTerm;
     private int skip;
     private bool isLoading;
     private bool isProcessing;
-    private bool showConvertModal;
     private bool showWhatsAppModal;
-    private ProformaResponse? selectedProforma;
     private ProformaResponse? pendingCancellation;
     private ProformaResponse? selectedWhatsAppProforma;
-    private ConvertirProformaAFacturaDto convertRequest = new() { FormaPagoId = "01" };
     private string SelectedProformaRideLink => selectedWhatsAppProforma is null ? string.Empty : $"api/reporteria/proformas/{selectedWhatsAppProforma.Id}/ride";
 
     protected override Task OnInitializedAsync()
@@ -197,47 +148,9 @@
         selectedWhatsAppProforma = null;
     }
 
-    private async Task OpenConvertModalAsync(ProformaResponse proforma)
+    private void OpenInPos(ProformaResponse proforma)
     {
-        selectedProforma = proforma;
-        convertRequest = new ConvertirProformaAFacturaDto { ProformaId = proforma.Id, FormaPagoId = "01" };
-        puntosEmision = await FacturacionApiClient.GetPuntosEmisionAsync();
-        showConvertModal = true;
-    }
-
-    private void CloseConvertModal()
-    {
-        showConvertModal = false;
-        selectedProforma = null;
-    }
-
-    private async Task ConvertirAsync()
-    {
-        if (selectedProforma is null || convertRequest.PuntoEmisionId == Guid.Empty)
-        {
-            await PopupNotificationService.ShowInfoAsync("Selecciona el punto de emision antes de convertir.");
-            return;
-        }
-
-        isProcessing = true;
-        await PopupNotificationService.ShowInfoAsync("Generando factura desde proforma...");
-        try
-        {
-            var result = await ProformasApiClient.ConvertirAFacturaAsync(selectedProforma.Id, convertRequest);
-            if (!result.Succeeded)
-            {
-                await PopupNotificationService.ShowErrorAsync(result.ErrorMessage ?? "No se pudo convertir la proforma.");
-                return;
-            }
-
-            await PopupNotificationService.ShowSuccessAsync("Proforma convertida a factura correctamente.");
-            CloseConvertModal();
-            await LoadAsync();
-        }
-        finally
-        {
-            isProcessing = false;
-        }
+        NavigationManager.NavigateTo($"/facturacion/pos?proformaId={proforma.Id}");
     }
 
     private async Task AnularAsync(ProformaResponse proforma)

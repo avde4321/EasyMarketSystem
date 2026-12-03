@@ -139,7 +139,13 @@ public sealed class EfContabilidadRepository(
             throw new InvalidOperationException("Todas las cuentas del asiento deben existir y ser aceptables para movimiento directo.");
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        // La conversión de proforma ya puede estar dentro de una transacción que
+        // incluye factura, asiento y actualización de la proforma. En ese caso,
+        // este método debe participar en ella y no abrir una transacción anidada.
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
         var nextNumber = await dbContext.AsientosContables.CountAsync(cancellationToken) + 1;
         var numeroAsiento = nextNumber.ToString("D8");
@@ -184,7 +190,10 @@ public sealed class EfContabilidadRepository(
 
         dbContext.AsientosContables.Add(asiento);
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return numeroAsiento;
     }

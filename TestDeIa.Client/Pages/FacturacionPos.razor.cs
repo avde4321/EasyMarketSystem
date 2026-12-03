@@ -8,6 +8,7 @@ using TestDeIa.Client.Services.Clientes;
 using TestDeIa.Client.Services.Catalogos;
 using TestDeIa.Client.Services.Facturacion;
 using TestDeIa.Client.Services.OfflinePos;
+using TestDeIa.Client.Services.Proformas;
 using TestDeIa.Client.Services;
 using TestDeIa.Shared.Requests.Clientes;
 using TestDeIa.Shared.Requests.Facturacion;
@@ -16,6 +17,7 @@ using TestDeIa.Shared.Responses.Catalogos;
 using TestDeIa.Shared.Responses.Caja;
 using TestDeIa.Shared.Responses.Facturacion;
 using TestDeIa.Shared.Responses.OfflinePos;
+using TestDeIa.Shared.Responses.Proformas;
 using TestDeIa.Shared.Security;
 using TestDeIa.Shared.Sri;
 
@@ -43,6 +45,9 @@ public partial class FacturacionPos : IDisposable
 
     [Inject]
     private PosOfflineApiClient PosOfflineApiClient { get; set; } = default!;
+
+    [Inject]
+    private ProformasApiClient ProformasApiClient { get; set; } = default!;
 
     [Inject]
     private IJSRuntime JsRuntime { get; set; } = default!;
@@ -82,6 +87,14 @@ public partial class FacturacionPos : IDisposable
     private bool canEditServicePrice;
     private bool isOnline = true;
     private bool isSyncingOfflineQueue;
+    private bool isLoadingProforma;
+    private bool isFromProforma;
+    private Guid? proformaId;
+    private string? proformaSecuencial;
+
+    [Parameter]
+    [SupplyParameterFromQuery(Name = "proformaId")]
+    public Guid? ProformaId { get; set; }
     private bool showWhatsAppModal;
     private bool showPagoQrModal;
     private FacturaEmissionResponse? lastFactura;
@@ -123,6 +136,105 @@ public partial class FacturacionPos : IDisposable
         await LoadOperadoresAsync();
         await LoadCajaStateAsync();
         await InitializeOfflineModeAsync();
+        if (ProformaId.HasValue)
+        {
+            await LoadProformaIntoPosAsync(ProformaId.Value);
+        }
+    }
+
+    private async Task LoadProformaIntoPosAsync(Guid id)
+    {
+        isLoadingProforma = true;
+        errorMessage = null;
+        statusMessage = null;
+        try
+        {
+            var proforma = await ProformasApiClient.GetByIdAsync(id);
+            if (proforma is null || proforma.Estado != 1 || proforma.FacturaId.HasValue)
+            {
+                ShowPosInfoModal("Proforma no disponible", "La proforma ya fue procesada o no está pendiente. Actualiza el listado antes de continuar.");
+                return;
+            }
+
+            if (proforma.BodegaId == Guid.Empty || puntosEmision.All(point => point.BodegaId != proforma.BodegaId))
+            {
+                ShowPosInfoModal("Punto de emisión no disponible", "La empresa no tiene un punto de emisión habilitado para la bodega de esta proforma.");
+                return;
+            }
+
+            var punto = puntosEmision
+                .Where(point => point.BodegaId == proforma.BodegaId)
+                .OrderByDescending(point => point.IsDefault)
+                .First();
+            selectedPuntoEmision = punto;
+            showOperationalContextModal = false;
+
+            selectedCliente = new PosClienteResponse
+            {
+                ClienteId = proforma.ClienteId,
+                PersonaId = proforma.ClienteId,
+                TipoIdentificacion = proforma.ClienteTipoIdentificacion,
+                Identificacion = proforma.ClienteIdentificacion,
+                NombreCompleto = proforma.ClienteNombre,
+                Email = proforma.ClienteEmail,
+                Telefono = proforma.ClienteTelefono,
+                Direccion = proforma.ClienteDireccion,
+                HasClienteExtension = true
+            };
+
+            var preparedLines = new List<CartItemModel>();
+            foreach (var detail in proforma.Detalles)
+            {
+                var term = string.IsNullOrWhiteSpace(detail.ProductoCodigo) ? detail.ProductoNombre : detail.ProductoCodigo;
+                var page = await FacturacionApiClient.SearchProductosAsync(term, 0, 50, proforma.BodegaId);
+                var product = page.Items.FirstOrDefault(item => item.ProductoId == detail.ProductoId);
+                if (product is null)
+                {
+                    ShowPosInfoModal("Producto no disponible", $"No se encontró “{detail.ProductoNombre}” en la bodega de la proforma. Actualiza el inventario o revisa el producto antes de emitir.");
+                    return;
+                }
+
+                preparedLines.Add(new CartItemModel
+                {
+                    RowId = Guid.NewGuid(),
+                    ProductoId = detail.ProductoId,
+                    Codigo = detail.ProductoCodigo,
+                    Nombre = detail.ProductoNombre,
+                    Cantidad = detail.Cantidad,
+                    PrecioVenta = detail.PrecioUnitario,
+                    Descuento = detail.Descuento,
+                    PorcentajeIva = detail.TarifaIVA,
+                    ControlaStock = detail.ControlaStock,
+                    StockDisponible = product.StockActual,
+                    UsuarioIdOperador = !detail.ControlaStock && administradorOperadorPredeterminado.HasValue &&
+                        operadores.Any(operatorItem => operatorItem.UsuarioId == administradorOperadorPredeterminado.Value)
+                            ? administradorOperadorPredeterminado : null
+                });
+            }
+
+            cartItems.Clear();
+            cartItems.AddRange(preparedLines);
+            productoResults.Clear();
+            productoSearchTerm = string.Empty;
+            clienteSearchTerm = proforma.ClienteIdentificacion;
+            observacion = proforma.Observacion;
+            proformaId = proforma.Id;
+            proformaSecuencial = proforma.Secuencial;
+            isFromProforma = true;
+
+            var efectivo = formasPago.FirstOrDefault(item => item.Codigo == "01");
+            formaPago = efectivo?.Codigo ?? formasPago.FirstOrDefault()?.Codigo ?? "01";
+            efectivoRecibido = formaPago == "01" ? proforma.Total : null;
+            statusMessage = $"Proforma {proforma.Secuencial} cargada. Revisa la forma de pago y pulsa “Emitir factura” para confirmar.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
+        {
+            ShowPosInfoModal("No se pudo cargar la proforma", exception.Message);
+        }
+        finally
+        {
+            isLoadingProforma = false;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -450,6 +562,10 @@ public partial class FacturacionPos : IDisposable
 
     private void AddProducto(PosProductoResponse producto)
     {
+        if (isFromProforma)
+        {
+            return;
+        }
         errorMessage = null;
         statusMessage = null;
 
@@ -516,6 +632,7 @@ public partial class FacturacionPos : IDisposable
 
     private void IncrementQuantity(CartItemModel item)
     {
+        if (isFromProforma) return;
         if (item.ControlaStock && item.Cantidad + 1 > item.StockDisponible)
         {
             errorMessage = $"Solo hay {item.StockDisponible:0.##} unidades disponibles de {item.Nombre} en esta bodega.";
@@ -527,6 +644,7 @@ public partial class FacturacionPos : IDisposable
 
     private void DecrementQuantity(CartItemModel item)
     {
+        if (isFromProforma) return;
         if (item.Cantidad <= 1)
         {
             return;
@@ -537,6 +655,7 @@ public partial class FacturacionPos : IDisposable
 
     private void RemoveProducto(Guid rowId)
     {
+        if (isFromProforma) return;
         var existing = cartItems.FirstOrDefault(item => item.RowId == rowId);
         if (existing is not null)
         {
@@ -577,6 +696,13 @@ public partial class FacturacionPos : IDisposable
         {
             errorMessage = "Agrega al menos un producto al carrito.";
             ShowPosInfoModal("Detalle pendiente", errorMessage);
+            return;
+        }
+
+        if (!isOnline && isFromProforma)
+        {
+            errorMessage = "Una factura iniciada desde proforma requiere conexión para vincular ambos documentos de forma segura.";
+            ShowPosInfoModal("Se requiere conexión", errorMessage);
             return;
         }
 
@@ -624,6 +750,7 @@ public partial class FacturacionPos : IDisposable
 
             var result = await FacturacionApiClient.EmitirFacturaAsync(new EmitirFacturaRequest
             {
+                ProformaId = proformaId,
                 ClienteId = selectedCliente.ClienteId.Value,
                 BodegaId = selectedPuntoEmision!.BodegaId,
                 Establecimiento = selectedPuntoEmision!.Establecimiento,
@@ -636,6 +763,7 @@ public partial class FacturacionPos : IDisposable
                 {
                     ProductoId = item.ProductoId,
                     Cantidad = item.Cantidad,
+                    Descuento = item.Descuento,
                     PrecioUnitarioOverride = item.IsService ? item.PrecioVenta : null,
                     UsuarioIdOperador = item.IsService ? item.UsuarioIdOperador : null
                 }).ToArray()
@@ -655,8 +783,16 @@ public partial class FacturacionPos : IDisposable
             await PopupNotificationService.ShowSuccessAsync(statusMessage);
             cartItems.Clear();
             productoResults.Clear();
+            proformaId = null;
+            proformaSecuencial = null;
+            isFromProforma = false;
             observacion = null;
             efectivoRecibido = null;
+            if (ProformaId.HasValue)
+            {
+                ProformaId = null;
+                NavigationManager.NavigateTo("/facturacion/pos", replace: true);
+            }
             await LoadCajaStateAsync();
         }
         catch (HttpRequestException)
@@ -1015,6 +1151,8 @@ public partial class FacturacionPos : IDisposable
 
         public decimal PrecioVenta { get; set; }
 
+        public decimal Descuento { get; set; }
+
         public decimal PorcentajeIva { get; set; }
 
         public bool ControlaStock { get; set; }
@@ -1023,7 +1161,7 @@ public partial class FacturacionPos : IDisposable
 
         public bool IsService => !ControlaStock;
 
-        public decimal Subtotal => Math.Round(Cantidad * PrecioVenta, 2);
+        public decimal Subtotal => Math.Max(0m, Math.Round(Cantidad * PrecioVenta - Descuento, 2));
 
         public decimal IvaValor => Math.Round(Subtotal * (PorcentajeIva / 100m), 2);
 

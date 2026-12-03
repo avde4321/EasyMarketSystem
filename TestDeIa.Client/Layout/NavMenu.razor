@@ -160,7 +160,7 @@
                         <button type="button"
                                 class="nav-group-trigger"
                                 @onclick='() => ToggleGroup("operaciones")'
-                                title="Operaciones">
+                                title="Ventas y caja">
                             <span class="nav-link nav-link-root">
                                 <span class="nav-icon" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" class="icon-svg">
@@ -168,7 +168,7 @@
                                         <path d="M8 8h8M8 11.5h3M13 11.5h3M8 15h8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
                                     </svg>
                                 </span>
-                                <span class="nav-text">Operaciones</span>
+                                <span class="nav-text">Ventas y caja</span>
                             </span>
                             <span class="nav-caret" aria-hidden="true">
                                 <svg viewBox="0 0 20 20" class="caret-svg">
@@ -206,6 +206,30 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
+                                </div>
+                            </div>
+                        </section>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
+                    <Authorized Context="inventoryAuth">
+                        <section class="nav-group @(IsExpanded("inventario") ? "is-open" : string.Empty)">
+                            <button type="button" class="nav-group-trigger" @onclick='() => ToggleGroup("inventario")' title="Inventario y bodegas">
+                                <span class="nav-link nav-link-root">
+                                    <span class="nav-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" class="icon-svg">
+                                            <path d="M4.5 7 12 3l7.5 4-7.5 4-7.5-4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                            <path d="M4.5 7v10l7.5 4 7.5-4V7M12 11v10" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                        </svg>
+                                    </span>
+                                    <span class="nav-text">Inventario y bodegas</span>
+                                </span>
+                                <span class="nav-caret" aria-hidden="true">
+                                    <svg viewBox="0 0 20 20" class="caret-svg"><path d="M6 8.5 10 12.5 14 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg>
+                                </span>
+                            </button>
+                            <div class="nav-group-panel"><div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="inventario/productos" title="Productos">
@@ -524,6 +548,28 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
+                                </div>
+                            </div>
+                        </section>
+                    </Authorized>
+                </AuthorizeView>
+
+                <AuthorizeView Policy="@SecurityPolicyNames.FacturacionMonitor">
+                    <Authorized Context="sriAuth">
+                        <section class="nav-group @(IsExpanded("sri") ? "is-open" : string.Empty)">
+                            <button type="button" class="nav-group-trigger" @onclick='() => ToggleGroup("sri")' title="Facturación electrónica SRI">
+                                <span class="nav-link nav-link-root">
+                                    <span class="nav-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" class="icon-svg">
+                                            <path d="M7 3.8h8l4 4V20H7z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                            <path d="M15 3.8v4h4M10 11h6M10 14.5h6M10 18h4" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                        </svg>
+                                    </span>
+                                    <span class="nav-text">Facturación electrónica</span>
+                                </span>
+                                <span class="nav-caret" aria-hidden="true"><svg viewBox="0 0 20 20" class="caret-svg"><path d="M6 8.5 10 12.5 14 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
+                            </button>
+                            <div class="nav-group-panel"><div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.FacturacionMonitor">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="facturacion/monitor" title="Comprobantes">
@@ -793,9 +839,11 @@
             "" => null,
             "saas/solicitudes-pago" or "saas/dashboard" or "saas/consumo" => "saas",
             "personas" or "clientes" or "empleados" or "proveedores" => "comercial",
-            "facturacion/pos" or "caja/control" or "inventario" or "inventario/productos" or "inventario/consulta" or "inventario/bodegas" or "inventario/transferencias" or "inventario/activos-fijos" => "operaciones",
+            "facturacion/pos" or "caja/control" => "operaciones",
+            "inventario" or "inventario/productos" or "inventario/consulta" or "inventario/bodegas" or "inventario/transferencias" or "inventario/activos-fijos" => "inventario",
             "compras/registrar" or "compras/liquidaciones" or "compras/cuentas-por-pagar" or "compras/estudio-mercado" or "compras/reporte-fisico-financiero" => "compras",
-            "contabilidad/plan-cuentas" or "contabilidad/registro-asiento" or "contabilidad/libro-diario" or "contabilidad/libro-mayor" or "contabilidad/balance-general" or "contabilidad/estado-resultados" or "contabilidad/cierre-periodo" or "financiero/reportes/iva" or "facturacion/comisiones" or "facturacion/monitor" => "contabilidad",
+            "contabilidad/plan-cuentas" or "contabilidad/registro-asiento" or "contabilidad/libro-diario" or "contabilidad/libro-mayor" or "contabilidad/balance-general" or "contabilidad/estado-resultados" or "contabilidad/cierre-periodo" or "financiero/reportes/iva" or "facturacion/comisiones" => "contabilidad",
+            "facturacion/monitor" => "sri",
             "reporteria/ventas" or "reporteria/compras-ventas" => "reporteria",
             "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "usuarios" or "catalogos" or "sri/catalogo-errores" or "seguridad/auditoria" => "configuracion",
             _ => expandedGroup

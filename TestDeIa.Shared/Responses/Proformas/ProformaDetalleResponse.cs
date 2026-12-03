@@ -10,6 +10,8 @@ public sealed class ProformaDetalleResponse
 
     public string ProductoNombre { get; set; } = string.Empty;
 
+    public bool ControlaStock { get; set; }
+
     public decimal Cantidad { get; set; }
 
     public decimal PrecioUnitario { get; set; }

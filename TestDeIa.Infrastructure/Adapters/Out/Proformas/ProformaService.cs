@@ -255,7 +255,27 @@ public sealed class ProformaService(
             throw new InvalidOperationException("El punto de emision seleccionado no corresponde a la bodega de la proforma.");
         }
 
-        await EnsureStockAsync(proforma, cancellationToken);
+        var controlaStockPorProducto = await EnsureStockAsync(proforma, cancellationToken);
+        var operadoresSolicitados = request.OperadoresServicios ?? Array.Empty<ConvertirProformaOperadorRequest>();
+        var operadoresDuplicados = operadoresSolicitados
+            .GroupBy(item => item.ProformaDetalleId)
+            .Any(group => group.Count() > 1);
+        if (operadoresDuplicados)
+            throw new InvalidOperationException("Cada línea de servicio debe tener un solo operador asignado.");
+
+        var operadoresPorDetalle = operadoresSolicitados.ToDictionary(item => item.ProformaDetalleId, item => item.UsuarioIdOperador);
+        var detalleIds = proforma.Detalles.Select(item => item.Id).ToHashSet();
+        if (operadoresPorDetalle.Keys.Any(detailId => !detalleIds.Contains(detailId)))
+            throw new InvalidOperationException("La asignación de operador contiene una línea que no pertenece a esta proforma.");
+
+        var servicioIds = proforma.Detalles
+            .Where(item => !controlaStockPorProducto[item.ProductoId])
+            .Select(item => item.Id)
+            .ToHashSet();
+        if (operadoresPorDetalle.Keys.Any(detailId => !servicioIds.Contains(detailId)))
+            throw new InvalidOperationException("Solo se puede asignar operador a líneas de servicio.");
+        if (servicioIds.Any(detailId => !operadoresPorDetalle.TryGetValue(detailId, out var operadorId) || operadorId == Guid.Empty))
+            throw new InvalidOperationException("Asigna el operador que realizó cada servicio antes de convertir la proforma.");
 
         var facturaRequest = new EmitirFacturaRequest
         {
@@ -264,13 +284,16 @@ public sealed class ProformaService(
             Establecimiento = punto.Establecimiento,
             PuntoEmision = punto.PuntoEmision,
             FormaPago = request.FormaPagoId,
+            MontoRecibido = request.MontoRecibido,
+            VueltoEntregado = request.VueltoEntregado,
             Observacion = proforma.Observacion,
             Items = proforma.Detalles.Select(detail => new EmitirFacturaDetalleRequest
             {
                 ProductoId = detail.ProductoId,
                 Cantidad = detail.Cantidad,
                 Descuento = detail.Descuento,
-                PrecioUnitarioOverride = detail.PrecioUnitario
+                PrecioUnitarioOverride = detail.PrecioUnitario,
+                UsuarioIdOperador = operadoresPorDetalle.TryGetValue(detail.Id, out var operadorId) ? operadorId : null
             }).ToArray()
         };
 
@@ -351,7 +374,7 @@ public sealed class ProformaService(
         return next.ToString("000000000");
     }
 
-    private async Task EnsureStockAsync(ProformaEntity proforma, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<Guid, bool>> EnsureStockAsync(ProformaEntity proforma, CancellationToken cancellationToken)
     {
         var productIds = proforma.Detalles.Select(current => current.ProductoId).Distinct().ToArray();
         var productos = await dbContext.Productos
@@ -385,6 +408,8 @@ public sealed class ProformaService(
                 throw new StockInsuficienteException($"No hay stock suficiente para {producto.Nombre}. Disponible: {stock:0.####}. Requerido: {detail.Cantidad:0.####}.");
             }
         }
+
+        return productos.ToDictionary(item => item.Key, item => item.Value.ControlaStock);
     }
 
     private async Task EnsureReferencesAsync(
@@ -518,8 +543,21 @@ public sealed class ProformaService(
 
         var customers = await dbContext.Clientes.AsNoTracking()
             .Where(client => client.EmpresaId == empresaId && customerIds.Contains(client.PersonaId))
-            .Select(client => new { client.PersonaId, Name = client.Persona.RazonSocialONombresCompletos })
-            .ToDictionaryAsync(item => item.PersonaId, item => item.Name, cancellationToken);
+            .Select(client => new PosClienteResponse
+            {
+                ClienteId = client.PersonaId,
+                PersonaId = client.PersonaId,
+                TipoIdentificacion = client.Persona.TipoIdentificacion,
+                Identificacion = client.Persona.Identificacion,
+                NombreCompleto = client.Persona.RazonSocialONombresCompletos,
+                NombreComercial = client.Persona.NombreComercial,
+                Email = !string.IsNullOrWhiteSpace(client.CorreoFacturacionElectronica)
+                    ? client.CorreoFacturacionElectronica : client.Persona.CorreoElectronicoPrincipal,
+                Telefono = client.Persona.TelefonoCelular,
+                Direccion = client.Persona.DireccionPrincipal,
+                HasClienteExtension = client.IsActive
+            })
+            .ToDictionaryAsync(item => item.PersonaId, cancellationToken);
         var warehouses = await dbContext.Bodegas.AsNoTracking()
             .Where(item => item.EmpresaId == empresaId && warehouseIds.Contains(item.Id))
             .Select(item => new { item.Id, item.Nombre })
@@ -530,25 +568,35 @@ public sealed class ProformaService(
             .ToDictionaryAsync(item => item.Id, item => item.DisplayName, cancellationToken);
         var products = await dbContext.Productos.AsNoTracking()
             .Where(item => item.EmpresaId == empresaId && productIds.Contains(item.Id))
-            .Select(item => new { item.Id, item.Codigo, item.Nombre })
-            .ToDictionaryAsync(item => item.Id, item => (item.Codigo, item.Nombre), cancellationToken);
+            .Select(item => new { item.Id, item.Codigo, item.Nombre, item.ControlaStock })
+            .ToDictionaryAsync(item => item.Id, item => (item.Codigo, item.Nombre, item.ControlaStock), cancellationToken);
 
         return entities.Select(entity => Map(entity, customers, warehouses, users, products)).ToArray();
     }
 
     private static ProformaResponse Map(
         ProformaEntity entity,
-        IReadOnlyDictionary<Guid, string>? customers = null,
+        IReadOnlyDictionary<Guid, PosClienteResponse>? customers = null,
         IReadOnlyDictionary<Guid, string>? warehouses = null,
         IReadOnlyDictionary<Guid, string>? users = null,
-        IReadOnlyDictionary<Guid, (string Codigo, string Nombre)>? products = null)
+        IReadOnlyDictionary<Guid, (string Codigo, string Nombre, bool ControlaStock)>? products = null)
     {
+        PosClienteResponse? customer = null;
+        if (customers is not null)
+        {
+            customers.TryGetValue(entity.ClienteId, out customer);
+        }
         return new ProformaResponse
         {
             Id = entity.Id,
             EmpresaId = entity.EmpresaId,
             ClienteId = entity.ClienteId,
-            ClienteNombre = customers is not null && customers.TryGetValue(entity.ClienteId, out var customerName) ? customerName : string.Empty,
+            ClienteNombre = customer?.NombreCompleto ?? string.Empty,
+            ClienteTipoIdentificacion = customer?.TipoIdentificacion ?? string.Empty,
+            ClienteIdentificacion = customer?.Identificacion ?? string.Empty,
+            ClienteEmail = customer?.Email,
+            ClienteTelefono = customer?.Telefono,
+            ClienteDireccion = customer?.Direccion,
             UsuarioId = entity.UsuarioId,
             UsuarioNombre = users is not null && users.TryGetValue(entity.UsuarioId, out var userName) ? userName : string.Empty,
             BodegaId = entity.BodegaId,
@@ -570,6 +618,7 @@ public sealed class ProformaService(
                 ProductoId = detail.ProductoId,
                 ProductoCodigo = products is not null && products.TryGetValue(detail.ProductoId, out var product) ? product.Codigo : string.Empty,
                 ProductoNombre = products is not null && products.TryGetValue(detail.ProductoId, out product) ? product.Nombre : string.Empty,
+                ControlaStock = products is not null && products.TryGetValue(detail.ProductoId, out product) && product.ControlaStock,
                 Cantidad = detail.Cantidad,
                 PrecioUnitario = detail.PrecioUnitario,
                 Descuento = detail.Descuento,

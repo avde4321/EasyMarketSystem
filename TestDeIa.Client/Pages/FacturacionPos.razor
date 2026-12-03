@@ -3,7 +3,7 @@
 @attribute [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
 @implements IDisposable
 
-<ProcessingOverlay IsVisible="@(isCreatingClienteExtension || isSyncingOfflineQueue)" Title="@(isCreatingClienteExtension ? "Activando cliente" : "Sincronizando ventas")" Message="La operación está en curso. Espera hasta que termine." />
+<ProcessingOverlay IsVisible="@(isCreatingClienteExtension || isSyncingOfflineQueue || isLoadingProforma)" Title="@(isLoadingProforma ? "Cargando proforma" : isCreatingClienteExtension ? "Activando cliente" : "Sincronizando ventas")" Message="La operación está en curso. Espera hasta que termine." />
 
 <PageTitle>Punto de Venta</PageTitle>
 
@@ -75,6 +75,11 @@
         <div class="status-banner dynamic-status-banner">@statusMessage</div>
     }
 
+    @if (isFromProforma)
+    {
+        <div class="status-banner" role="status">Proforma @proformaSecuencial cargada en el POS. Sus líneas y cliente se mantienen para emitirla desde aquí.</div>
+    }
+
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <div class="alert-message">@errorMessage</div>
@@ -86,8 +91,8 @@
                 <div class="invoice-search-column">
                     <span class="eyebrow-label">Cliente</span>
                     <div class="search-row compact-search-row">
-                        <InputText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cedula, RUC o nombre" />
-                        <button class="secondary-action rounded-xl-button" @onclick="SearchClientesAsync" disabled="@(!CanOperateSearch)">Buscar</button>
+                        <InputText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cedula, RUC o nombre" disabled="@isFromProforma" />
+                        <button class="secondary-action rounded-xl-button" @onclick="SearchClientesAsync" disabled="@(!CanOperateSearch || isFromProforma)">Buscar</button>
                     </div>
 
                     @if (selectedCliente is not null)
@@ -128,8 +133,8 @@
                 <div class="invoice-search-column">
                     <span class="eyebrow-label">Producto / escaner</span>
                     <form class="search-row compact-search-row" @onsubmit="SubmitProductSearchAsync" @onsubmit:preventDefault="true">
-                        <input class="form-control rounded-control" @bind="productoSearchTerm" @bind:event="oninput" @ref="productSearchInput" placeholder="Codigo de barra, SKU, servicio o nombre" aria-label="Buscar producto o servicio" />
-                        <button class="primary-action rounded-xl-button" type="submit" disabled="@(!CanOperateSearch || isSearchingProducts)">
+                        <input class="form-control rounded-control" @bind="productoSearchTerm" @bind:event="oninput" @ref="productSearchInput" placeholder="Codigo de barra, SKU, servicio o nombre" aria-label="Buscar producto o servicio" disabled="@isFromProforma" />
+                        <button class="primary-action rounded-xl-button" type="submit" disabled="@(!CanOperateSearch || isSearchingProducts || isFromProforma)">
                             @if (isSearchingProducts) { <span class="inline-spinner" aria-hidden="true"></span><span>Buscando...</span> } else { <span>Buscar</span> }
                         </button>
                     </form>
@@ -148,7 +153,7 @@
                         <div class="quick-products-grid touch-product-cards">
                             @foreach (var producto in productoResults)
                             {
-                                <button class="quick-product-card" type="button" @onclick="() => AddProducto(producto)" disabled="@(!CanOperateSearch || (producto.ControlaStock && producto.StockActual <= 0))" title="@(producto.ControlaStock && producto.StockActual <= 0 ? "Sin existencias en esta bodega" : "Agregar al detalle de la factura")">
+                                <button class="quick-product-card" type="button" @onclick="() => AddProducto(producto)" disabled="@(isFromProforma || !CanOperateSearch || (producto.ControlaStock && producto.StockActual <= 0))" title="@(producto.ControlaStock && producto.StockActual <= 0 ? "Sin existencias en esta bodega" : "Agregar al detalle de la factura")">
                                     <div class="quick-product-main">
                                         <strong>@producto.Nombre</strong>
                                         <span>@producto.Codigo</span>
@@ -184,7 +189,7 @@
                                             <td>@(producto.ControlaStock ? (producto.StockActual > 0 ? $"Disponible: {producto.StockActual:0.##}" : "Sin existencias") : "Servicio")</td>
                                             <td class="product-table-price">$ @producto.PrecioVenta.ToString("0.00")</td>
                                             <td class="product-table-action">
-                                                <button class="secondary-action rounded-xl-button" type="button" @onclick="() => AddProducto(producto)" disabled="@(!productoDisponible)">Agregar</button>
+                                                <button class="secondary-action rounded-xl-button" type="button" @onclick="() => AddProducto(producto)" disabled="@(isFromProforma || !productoDisponible)">Agregar</button>
                                             </td>
                                         </tr>
                                     }
@@ -264,15 +269,15 @@
                                         </td>
                                         <td>
                                             <div class="cart-quantity-block invoice-quantity">
-                                                <button class="qty-action qty-soft" type="button" @onclick="() => DecrementQuantity(item)">-</button>
-                                                <InputNumber class="quantity-input soft-quantity-input" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" />
-                                                <button class="qty-action qty-soft" type="button" @onclick="() => IncrementQuantity(item)">+</button>
+                                                <button class="qty-action qty-soft" type="button" @onclick="() => DecrementQuantity(item)" disabled="@isFromProforma">-</button>
+                                                <InputNumber class="quantity-input soft-quantity-input" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
+                                                <button class="qty-action qty-soft" type="button" @onclick="() => IncrementQuantity(item)" disabled="@isFromProforma">+</button>
                                             </div>
                                         </td>
                                         <td>
                                             @if (item.IsService && canEditServicePrice)
                                             {
-                                                <InputNumber class="form-control compact-price-input" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" />
+                                                <InputNumber class="form-control compact-price-input" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
                                             }
                                             else
                                             {
@@ -281,7 +286,7 @@
                                         </td>
                                         <td>@item.PorcentajeIva.ToString("0.##")%</td>
                                         <td><strong>$ @item.Total.ToString("0.00")</strong></td>
-                                        <td><button class="remove-action compact-remove" type="button" @onclick="() => RemoveProducto(item.RowId)">Quitar</button></td>
+                                        <td><button class="remove-action compact-remove" type="button" @onclick="() => RemoveProducto(item.RowId)" disabled="@isFromProforma">Quitar</button></td>
                                     </tr>
                                 }
                             </tbody>
@@ -354,7 +359,7 @@
                 }
                 else
                 {
-                    <span>@(isOnline ? "Emitir factura" : "Guardar venta offline")</span>
+                    <span>@(isOnline ? (isFromProforma ? "Emitir factura de proforma" : "Emitir factura") : "Guardar venta offline")</span>
                 }
             </button>
 

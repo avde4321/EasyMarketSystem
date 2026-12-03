@@ -2,6 +2,7 @@ namespace TestDeIa.Shared.Responses.Facturacion;
 
 public sealed class PosPuntoEmisionResponse
 {
+    public Guid Id { get; set; }
     public Guid BodegaId { get; set; }
     public string? BodegaNombre { get; set; }
     public string Establecimiento { get; set; } = string.Empty;

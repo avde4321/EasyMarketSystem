@@ -66,25 +66,48 @@ public sealed class ProformaIntegrityTests
         var fakeBilling = new PersistingFacturacionUseCase(fixture.Db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
         var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, fakeBilling);
 
-        var result = await service.ConvertirProformaAFacturaAsync(new ConvertirProformaAFacturaDto
-        {
-            ProformaId = fixture.ProformaId,
-            PuntoEmisionId = fixture.PointId,
-            FormaPagoId = "01"
-        });
+        var result = await service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId));
 
         var saved = await fixture.Db.Proformas.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == fixture.ProformaId && item.EmpresaId == fixture.CompanyId);
         Assert.Equal(EstadoProforma.Facturada, saved.Estado);
         Assert.Equal(result.FacturaId, saved.FacturaId);
+        Assert.Equal(fixture.UserId, Assert.Single(fakeBilling.LastRequest!.Items).UsuarioIdOperador);
+        Assert.Equal(11.5m, fakeBilling.LastRequest.MontoRecibido);
+        Assert.Equal(0m, fakeBilling.LastRequest.VueltoEntregado);
         Assert.Equal(1, await fixture.Db.Facturas.IgnoreQueryFilters().CountAsync(item => item.EmpresaId == fixture.CompanyId));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(new ConvertirProformaAFacturaDto
-        {
-            ProformaId = fixture.ProformaId,
-            PuntoEmisionId = fixture.PointId,
-            FormaPagoId = "01"
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId)));
         Assert.Equal(1, await fixture.Db.Facturas.IgnoreQueryFilters().CountAsync(item => item.EmpresaId == fixture.CompanyId));
+    }
+
+    [Fact]
+    public async Task ConversionRejectsWarehouseIdWhenEmissionPointIdIsRequired()
+    {
+        await using var fixture = await SqliteFixture.CreateAsync();
+        var billing = new PersistingFacturacionUseCase(fixture.Db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
+        var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, billing);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.WarehouseId)));
+
+        Assert.Contains("punto de emision seleccionado no esta disponible", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await fixture.Db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == fixture.CompanyId).ToListAsync());
+        Assert.Equal(EstadoProforma.Pendiente,
+            (await fixture.Db.Proformas.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == fixture.ProformaId)).Estado);
+    }
+
+    [Fact]
+    public async Task ConversionRequiresOperatorForEveryServiceLine()
+    {
+        await using var fixture = await SqliteFixture.CreateAsync();
+        var billing = new PersistingFacturacionUseCase(fixture.Db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
+        var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, billing);
+        var request = ConversionRequest(fixture, fixture.PointId);
+        request.OperadoresServicios = Array.Empty<ConvertirProformaOperadorRequest>();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(request));
+
+        Assert.Contains("operador que realizó cada servicio", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(await fixture.Db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == fixture.CompanyId).ToListAsync());
     }
 
     [Fact]
@@ -97,12 +120,7 @@ public sealed class ProformaIntegrityTests
                 .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Estado, EstadoProforma.Anulada), cancellationToken));
         var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, failingBilling);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(new ConvertirProformaAFacturaDto
-        {
-            ProformaId = fixture.ProformaId,
-            PuntoEmisionId = fixture.PointId,
-            FormaPagoId = "01"
-        }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId)));
 
         Assert.Equal(EstadoProforma.Pendiente, (await fixture.Db.Proformas.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == fixture.ProformaId)).Estado);
         Assert.Empty(await fixture.Db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == fixture.CompanyId).ToListAsync());
@@ -110,6 +128,16 @@ public sealed class ProformaIntegrityTests
 
     private static ProformaService CreateService(TestDeIaDbContext db, TenantContextAccessor tenant, Guid userId, IFacturacionUseCase billing) =>
         new(db, tenant, new CurrentUser(userId, tenant.EmpresaId!.Value), billing, NullLogger<ProformaService>.Instance);
+
+    private static ConvertirProformaAFacturaDto ConversionRequest(SqliteFixture fixture, Guid pointId) => new()
+    {
+        ProformaId = fixture.ProformaId,
+        PuntoEmisionId = pointId,
+        FormaPagoId = "01",
+        MontoRecibido = 11.5m,
+        VueltoEntregado = 0m,
+        OperadoresServicios = [new ConvertirProformaOperadorRequest { ProformaDetalleId = fixture.DetailId, UsuarioIdOperador = fixture.UserId }]
+    };
 
     private static ProformaRequest ValidRequest(QueryData data) => new()
     {
@@ -201,6 +229,8 @@ public sealed class ProformaIntegrityTests
         TestDeIaDbContext db, Guid companyId, Guid warehouseId, Guid customerId, Guid userId,
         Func<CancellationToken, Task<int>>? beforeReturn = null) : IFacturacionUseCase
     {
+        public EmitirFacturaRequest? LastRequest { get; private set; }
+
         public Task<PagedResultResponse<PosClienteResponse>> SearchClientesAsync(string term, int skip, int take, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<PagedResultResponse<PosProductoResponse>> SearchProductosAsync(string term, int skip, int take, Guid? bodegaId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyCollection<PosPuntoEmisionResponse>> GetPuntosEmisionAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -209,6 +239,7 @@ public sealed class ProformaIntegrityTests
 
         public async Task<FacturaEmissionResponse> EmitirFacturaAsync(EmitirFacturaRequest request, CancellationToken cancellationToken = default)
         {
+            LastRequest = request;
             var id = Guid.NewGuid();
             db.Facturas.Add(new FacturaEntity
             {
@@ -237,6 +268,7 @@ public sealed class ProformaIntegrityTests
         public Guid ProductId { get; } = Guid.NewGuid();
         public Guid ProformaId { get; } = Guid.NewGuid();
         public Guid PointId { get; } = Guid.NewGuid();
+        public Guid DetailId { get; } = Guid.NewGuid();
 
         private SqliteFixture(SqliteConnection connection)
         {
@@ -299,8 +331,9 @@ public sealed class ProformaIntegrityTests
             fixture.Db.Proformas.Add(new ProformaEntity
             {
                 Id = fixture.ProformaId, EmpresaId = fixture.CompanyId, ClienteId = fixture.CustomerId, UsuarioId = fixture.UserId, BodegaId = fixture.WarehouseId,
-                Secuencial = "000000001", FechaEmision = DateTimeOffset.UtcNow, Estado = EstadoProforma.Pendiente, CreatedAt = DateTimeOffset.UtcNow,
-                Detalles = [new ProformaDetalleEntity { Id = Guid.NewGuid(), ProductoId = fixture.ProductId, Cantidad = 1, PrecioUnitario = 10, TarifaIVA = 15, ValorIVA = 1.5m, Subtotal = 10 }]
+                Secuencial = "000000001", FechaEmision = DateTimeOffset.UtcNow, Estado = EstadoProforma.Pendiente,
+                SubtotalSinImpuestos = 10m, SubtotalIVA = 1.5m, Total = 11.5m, CreatedAt = DateTimeOffset.UtcNow,
+                Detalles = [new ProformaDetalleEntity { Id = fixture.DetailId, ProductoId = fixture.ProductId, Cantidad = 1, PrecioUnitario = 10, TarifaIVA = 15, ValorIVA = 1.5m, Subtotal = 10 }]
             });
             await fixture.Db.SaveChangesAsync();
             return fixture;

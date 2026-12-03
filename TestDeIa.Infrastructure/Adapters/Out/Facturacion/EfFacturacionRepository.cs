@@ -6,6 +6,7 @@ using TestDeIa.Application.Modules.Inventario.Ports.Out;
 using TestDeIa.Application.Modules.Saas.Ports.In;
 using TestDeIa.Domain.Modules.Caja.Entities;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
+using TestDeIa.Domain.Modules.Proformas.Enums;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Shared.Requests.Facturacion;
@@ -203,6 +204,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
         return puntos.Select(current => new PosPuntoEmisionResponse
         {
+            Id = current.Id,
             BodegaId = current.BodegaId ?? Guid.Empty,
             BodegaNombre = current.Bodega == null ? "Sin bodega asignada" : current.Bodega.Nombre,
             Establecimiento = current.Establecimiento,
@@ -332,6 +334,26 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         await using var transaction = ownsTransaction
             ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
             : null;
+
+        if (request.ProformaId.HasValue)
+        {
+            var proformaPendiente = await dbContext.Proformas
+                .AsNoTracking()
+                .AnyAsync(current =>
+                    current.Id == request.ProformaId.Value &&
+                    current.EmpresaId == empresaActivaId &&
+                    current.Estado == EstadoProforma.Pendiente &&
+                    current.FacturaId == null &&
+                    current.ClienteId == cliente.PersonaId &&
+                    current.BodegaId == operationalBodegaId,
+                    cancellationToken);
+
+            if (!proformaPendiente)
+            {
+                throw new InvalidOperationException("La proforma ya no está pendiente o sus datos no corresponden al cliente y bodega seleccionados.");
+            }
+        }
+
         await quotaValidationService.ReservarCupoFacturaAsync(empresa.Id, facturaId, cancellationToken);
         var secuencial = await ReserveNextSecuencialAsync(
             empresa.Id,
@@ -480,6 +502,29 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
             Monto = Math.Round(factura.Total, 2)
         });
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (request.ProformaId.HasValue)
+        {
+            var conversionTime = DateTimeOffset.UtcNow;
+            var linkedRows = await dbContext.Proformas
+                .Where(current =>
+                    current.Id == request.ProformaId.Value &&
+                    current.EmpresaId == empresaActivaId &&
+                    current.Estado == EstadoProforma.Pendiente &&
+                    current.FacturaId == null &&
+                    current.ClienteId == cliente.PersonaId &&
+                    current.BodegaId == operationalBodegaId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(current => current.Estado, EstadoProforma.Facturada)
+                    .SetProperty(current => current.FacturaId, facturaId)
+                    .SetProperty(current => current.UpdatedAt, conversionTime), cancellationToken);
+
+            if (linkedRows != 1)
+            {
+                throw new InvalidOperationException("La proforma fue procesada por otra operación; no se completó la factura.");
+            }
+        }
+
         dbContext.ChangeTracker.Clear();
 
         var persistedFactura = await dbContext.Set<FacturaEntity>()

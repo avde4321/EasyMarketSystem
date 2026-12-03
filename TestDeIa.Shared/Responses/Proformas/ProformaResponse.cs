@@ -10,6 +10,16 @@ public sealed class ProformaResponse
 
     public string ClienteNombre { get; set; } = string.Empty;
 
+    public string ClienteTipoIdentificacion { get; set; } = string.Empty;
+
+    public string ClienteIdentificacion { get; set; } = string.Empty;
+
+    public string? ClienteEmail { get; set; }
+
+    public string? ClienteTelefono { get; set; }
+
+    public string? ClienteDireccion { get; set; }
+
     public Guid UsuarioId { get; set; }
 
     public string UsuarioNombre { get; set; } = string.Empty;
