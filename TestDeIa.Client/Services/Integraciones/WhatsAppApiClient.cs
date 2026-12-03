@@ -7,7 +7,8 @@ public sealed class WhatsAppApiClient(HttpClient httpClient, IConfiguration conf
 {
     public async Task<(bool Succeeded, string? ErrorMessage, WhatsAppEnvioResponseDto? Data)> EnviarComprobanteAsync(EnviarWhatsAppDto request)
     {
-        if (!string.Equals(request.TipoDoc, "Factura", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(request.TipoDoc, "Factura", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(request.TipoDoc, "Proforma", StringComparison.OrdinalIgnoreCase))
         {
             if (!TryResolveLink(request.LinkPdfRide, out var pdf) || !TryResolveLink(request.LinkXml, out var xml))
                 return (false, "Configura Integraciones:PublicDocumentBaseUrl con la URL pública de documentos antes de enviar por WhatsApp.", null);

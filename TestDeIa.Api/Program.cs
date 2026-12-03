@@ -47,6 +47,7 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
 builder.Services.AddSingleton<SimpleRidePdfRenderer>();
+builder.Services.AddScoped<ProformaRidePdfService>();
 builder.Services.AddOpenApi();
 if (args.Contains("--bootstrap-superadmin", StringComparer.OrdinalIgnoreCase))
 {

@@ -24,7 +24,8 @@ public sealed class WhatsAppController(
     IDataProtectionProvider dataProtectionProvider,
     TestDeIaDbContext db,
     FacturaDocumentQueryService documentQuery,
-    FacturaRideRdlcRenderer rideRenderer) : ControllerBase
+    FacturaRideRdlcRenderer rideRenderer,
+    ProformaRidePdfService proformaRidePdfService) : ControllerBase
 {
     private readonly IDataProtector publicLinkProtector = dataProtectionProvider.CreateProtector("EasyMarket.WhatsApp.CloudApiToken.v1");
 
@@ -42,9 +43,15 @@ public sealed class WhatsAppController(
         { return NotFound(); }
 
         if (link is null || link.EmpresaId == Guid.Empty || link.DocumentoId == Guid.Empty || link.ExpiraUtc <= DateTimeOffset.UtcNow ||
-            link.Formato is not ("pdf" or "xml")) return NotFound();
+            link.Formato is not ("pdf" or "xml" or "proforma-pdf")) return NotFound();
 
         Response.Headers.CacheControl = "private, no-store";
+        if (link.Formato == "proforma-pdf")
+        {
+            var proformaRide = await proformaRidePdfService.RenderAsync(link.EmpresaId, link.DocumentoId, cancellationToken);
+            return proformaRide is null ? NotFound() : File(proformaRide.Content, "application/pdf", proformaRide.FileName);
+        }
+
         tenantContextAccessor.EmpresaId = link.EmpresaId;
         try
         {

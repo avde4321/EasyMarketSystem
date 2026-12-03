@@ -255,6 +255,16 @@ public sealed class WhatsAppService(
 
     private async Task<(string? Pdf, string? Xml)> ResolveDocumentLinksAsync(EnviarWhatsAppDto dto, Guid empresaId, CancellationToken cancellationToken)
     {
+        if (string.Equals(dto.TipoDoc, "Proforma", StringComparison.OrdinalIgnoreCase))
+        {
+            if (dto.DocumentoId is null) throw new InvalidOperationException("No se identificó la proforma que se quiere compartir.");
+            var proformaExists = await dbContext.Proformas.IgnoreQueryFilters().AsNoTracking()
+                .AnyAsync(item => item.Id == dto.DocumentoId && item.EmpresaId == empresaId, cancellationToken);
+            if (!proformaExists) throw new InvalidOperationException("No se encontró la proforma para esta empresa.");
+            var baseUri = GetPublicDocumentBaseUri();
+            return (BuildPublicDocumentUrl(baseUri, empresaId, dto.DocumentoId.Value, "proforma-pdf"), null);
+        }
+
         if (!string.Equals(dto.TipoDoc, "Factura", StringComparison.OrdinalIgnoreCase) || dto.DocumentoId is null)
         {
             return (ValidatePublicHttpsLink(dto.LinkPdfRide), ValidatePublicHttpsLink(dto.LinkXml));
@@ -266,11 +276,16 @@ public sealed class WhatsAppService(
         if (factura.Estado != Domain.Modules.Facturacion.Entities.FacturaEstado.AUTORIZADO || string.IsNullOrWhiteSpace(factura.XmlFirmado))
             throw new InvalidOperationException("Solo se puede compartir por WhatsApp una factura autorizada por el SRI.");
 
-        if (!Uri.TryCreate(whatsAppOptions.PublicDocumentBaseUrl, UriKind.Absolute, out var baseUri) || baseUri.Scheme != Uri.UriSchemeHttps || baseUri.IsLoopback)
-            throw new InvalidOperationException("Configura Integraciones:WhatsApp:PublicDocumentBaseUrl con el origen HTTPS público de la API.");
+        var publicBaseUri = GetPublicDocumentBaseUri();
 
-        return (BuildPublicDocumentUrl(baseUri, empresaId, factura.Id, "pdf"), BuildPublicDocumentUrl(baseUri, empresaId, factura.Id, "xml"));
+        return (BuildPublicDocumentUrl(publicBaseUri, empresaId, factura.Id, "pdf"), BuildPublicDocumentUrl(publicBaseUri, empresaId, factura.Id, "xml"));
     }
+
+    private Uri GetPublicDocumentBaseUri() =>
+        Uri.TryCreate(whatsAppOptions.PublicDocumentBaseUrl, UriKind.Absolute, out var baseUri) &&
+        baseUri.Scheme == Uri.UriSchemeHttps && !baseUri.IsLoopback
+            ? baseUri
+            : throw new InvalidOperationException("Configura Integraciones:WhatsApp:PublicDocumentBaseUrl con el origen HTTPS público de la API.");
 
     private string BuildPublicDocumentUrl(Uri baseUri, Guid empresaId, Guid documentoId, string format)
     {

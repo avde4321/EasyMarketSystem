@@ -7,37 +7,38 @@ public sealed class SimpleRidePdfRenderer
 {
     public byte[] Render(string title, IReadOnlyCollection<string> lines)
     {
-        var sanitizedLines = lines
-            .Select(Sanitize)
-            .Chunk(48)
-            .FirstOrDefault() ?? Array.Empty<string>();
-
-        var content = new StringBuilder();
-        content.AppendLine("BT");
-        content.AppendLine("/F1 18 Tf");
-        content.AppendLine("50 790 Td");
-        content.AppendLine($"({Sanitize(title)}) Tj");
-        content.AppendLine("/F1 10 Tf");
-
-        var yOffset = -28;
-        foreach (var line in sanitizedLines)
-        {
-            content.AppendLine($"0 {yOffset.ToString(CultureInfo.InvariantCulture)} Td");
-            content.AppendLine($"({line}) Tj");
-            yOffset = -16;
-        }
-
-        content.AppendLine("ET");
-        var contentBytes = Encoding.ASCII.GetBytes(content.ToString());
-
+        var pages = lines.Select(Sanitize).Chunk(48).ToArray();
+        if (pages.Length == 0) pages = [Array.Empty<string>()];
+        var pageObjectIds = Enumerable.Range(0, pages.Length).Select(index => 4 + index * 2).ToArray();
         var objects = new List<string>
         {
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-            $"<< /Length {contentBytes.Length} >>\nstream\n{content}endstream"
+            $"<< /Type /Pages /Kids [{string.Join(" ", pageObjectIds.Select(id => $"{id} 0 R"))}] /Count {pages.Length} >>",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
         };
+
+        foreach (var pageLines in pages)
+        {
+            var content = new StringBuilder();
+            content.AppendLine("BT");
+            content.AppendLine("/F1 18 Tf");
+            content.AppendLine("50 790 Td");
+            content.AppendLine($"({Sanitize(title)}) Tj");
+            content.AppendLine("/F1 10 Tf");
+            var yOffset = -28;
+            foreach (var line in pageLines)
+            {
+                content.AppendLine($"0 {yOffset.ToString(CultureInfo.InvariantCulture)} Td");
+                content.AppendLine($"({line}) Tj");
+                yOffset = -16;
+            }
+            content.AppendLine("ET");
+            var contentBytes = Encoding.ASCII.GetBytes(content.ToString());
+            var pageId = 4 + objects.Count - 3;
+            var contentId = pageId + 1;
+            objects.Add($"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {contentId} 0 R >>");
+            objects.Add($"<< /Length {contentBytes.Length} >>\nstream\n{content}endstream");
+        }
 
         using var stream = new MemoryStream();
         using var writer = new StreamWriter(stream, Encoding.ASCII, leaveOpen: true);
@@ -75,7 +76,11 @@ public sealed class SimpleRidePdfRenderer
 
     private static string Sanitize(string? value)
     {
-        return (value ?? string.Empty)
+        var normalized = (value ?? string.Empty).Normalize(NormalizationForm.FormD);
+        var ascii = new string(normalized
+            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark && character <= 127)
+            .ToArray());
+        return ascii
             .Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("(", "\\(", StringComparison.Ordinal)
             .Replace(")", "\\)", StringComparison.Ordinal)

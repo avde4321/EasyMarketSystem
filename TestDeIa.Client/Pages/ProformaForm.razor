@@ -180,6 +180,7 @@
                     Estado = proforma.Estado,
                     Observacion = proforma.Observacion
                 };
+                clienteTerm = proforma.ClienteNombre;
                 fechaVencimientoText = proforma.FechaVencimiento?.ToString("yyyy-MM-dd");
                 lineas = proforma.Detalles.Select(current => new ProformaLineModel
                 {

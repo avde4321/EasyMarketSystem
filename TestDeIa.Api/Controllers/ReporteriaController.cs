@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using TestDeIa.Application.Common;
 using TestDeIa.Api.Reporting;
 using TestDeIa.Infrastructure.Persistence;
 
@@ -16,20 +17,26 @@ public sealed class ReporteriaController : ControllerBase
     private readonly FacturaRideRdlcRenderer facturaRideRdlcRenderer;
     private readonly NotaCreditoRideRdlcRenderer notaCreditoRideRdlcRenderer;
     private readonly SimpleRidePdfRenderer simpleRidePdfRenderer;
+    private readonly ProformaRidePdfService proformaRidePdfService;
     private readonly TestDeIaDbContext dbContext;
+    private readonly ITenantContextAccessor tenantContextAccessor;
 
     public ReporteriaController(
         FacturaDocumentQueryService facturaDocumentQueryService,
         FacturaRideRdlcRenderer facturaRideRdlcRenderer,
         NotaCreditoRideRdlcRenderer notaCreditoRideRdlcRenderer,
         SimpleRidePdfRenderer simpleRidePdfRenderer,
-        TestDeIaDbContext dbContext)
+        ProformaRidePdfService proformaRidePdfService,
+        TestDeIaDbContext dbContext,
+        ITenantContextAccessor tenantContextAccessor)
     {
         this.facturaDocumentQueryService = facturaDocumentQueryService;
         this.facturaRideRdlcRenderer = facturaRideRdlcRenderer;
         this.notaCreditoRideRdlcRenderer = notaCreditoRideRdlcRenderer;
         this.simpleRidePdfRenderer = simpleRidePdfRenderer;
+        this.proformaRidePdfService = proformaRidePdfService;
         this.dbContext = dbContext;
+        this.tenantContextAccessor = tenantContextAccessor;
     }
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri)]
@@ -162,38 +169,17 @@ public sealed class ReporteriaController : ControllerBase
     [HttpGet("proformas/{proformaId:guid}/ride")]
     public async Task<IActionResult> GetProformaRide(Guid proformaId, CancellationToken cancellationToken)
     {
-        var proforma = await dbContext.Proformas
+        if (tenantContextAccessor.EmpresaId is not { } empresaId) return BadRequest(new { message = "Selecciona una empresa activa." });
+
+        var proformaEmpresaId = await dbContext.Proformas
             .AsNoTracking()
-            .Include(current => current.Detalles)
-            .FirstOrDefaultAsync(current => current.Id == proformaId, cancellationToken);
+            .Where(current => current.Id == proformaId && current.EmpresaId == empresaId)
+            .Select(current => (Guid?)current.EmpresaId)
+            .SingleOrDefaultAsync(cancellationToken);
 
-        if (proforma is null)
-        {
-            return NotFound();
-        }
-
-        var lines = new List<string>
-        {
-            "EASYMARKET SYSTEMS - PROFORMA / COTIZACION",
-            $"Secuencial: {proforma.Secuencial}",
-            $"Fecha emision: {proforma.FechaEmision:dd/MM/yyyy}",
-            $"Fecha vencimiento: {proforma.FechaVencimiento:dd/MM/yyyy}",
-            $"ClienteId: {proforma.ClienteId}",
-            $"BodegaId: {proforma.BodegaId}",
-            $"Estado: {proforma.Estado}",
-            $"Observacion: {proforma.Observacion}",
-            "DETALLE"
-        };
-
-        lines.AddRange(proforma.Detalles.Select(detalle =>
-            $"Producto {detalle.ProductoId} | Cant: {detalle.Cantidad:N2} | Precio: {detalle.PrecioUnitario:N2} | IVA: {detalle.ValorIVA:N2} | Subtotal: {detalle.Subtotal:N2}"));
-        lines.Add($"Subtotal: {proforma.SubtotalSinImpuestos:N2}");
-        lines.Add($"Descuento: {proforma.DescuentoTotal:N2}");
-        lines.Add($"IVA: {proforma.SubtotalIVA:N2}");
-        lines.Add($"TOTAL: {proforma.Total:N2}");
-
-        var pdfBytes = simpleRidePdfRenderer.Render($"PROFORMA {proforma.Secuencial}", lines);
-        return File(pdfBytes, "application/pdf", $"PROFORMA-{proforma.Secuencial}.pdf");
+        if (!proformaEmpresaId.HasValue) return NotFound();
+        var ride = await proformaRidePdfService.RenderAsync(empresaId, proformaId, cancellationToken);
+        return ride is null ? NotFound() : File(ride.Content, "application/pdf", ride.FileName);
     }
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri)]

@@ -326,7 +326,12 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         var formaPagoCodigo = MapFormaPagoSriCodigo(request.FormaPago);
         var formaPago = SriCatalogCodes.GetFormaPagoName(formaPagoCodigo);
         var facturaId = Guid.NewGuid();
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        // When an upper-level workflow (e.g. proforma conversion) owns a transaction,
+        // keep quota, invoice, stock and outbox writes inside it instead of committing here.
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction
+            ? await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            : null;
         await quotaValidationService.ReservarCupoFacturaAsync(empresa.Id, facturaId, cancellationToken);
         var secuencial = await ReserveNextSecuencialAsync(
             empresa.Id,
@@ -527,7 +532,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
             await dbContext.SaveChangesAsync(cancellationToken);
             await quotaValidationService.ConfirmarFacturaAutorizadaAsync(empresa.Id, facturaId, cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
+            if (ownsTransaction) await transaction!.CommitAsync(cancellationToken);
 
             return new FacturaEmissionResponse
             {
@@ -564,7 +569,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        await transaction.CommitAsync(cancellationToken);
+        if (ownsTransaction) await transaction!.CommitAsync(cancellationToken);
 
         return new FacturaEmissionResponse
         {
