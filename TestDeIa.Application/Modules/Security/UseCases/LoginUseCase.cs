@@ -97,7 +97,8 @@ public sealed class LoginUseCase : ILoginUseCase
             user.Email,
             user.EmpresasAcceso.FirstOrDefault(current => current.IsDefault)?.EmpresaId ?? user.EmpresasAcceso.FirstOrDefault()?.EmpresaId,
             user.Roles,
-            user.Permissions);
+            user.Permissions,
+            user.TenantPermissions);
 
         var token = tokenGenerator.Generate(authenticatedUser);
 

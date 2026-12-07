@@ -11,7 +11,8 @@ public static class SecurityPolicyCatalog
                 SecurityPermissions.PersonasView,
                 SecurityPermissions.ClientesView,
                 SecurityPermissions.EmpleadosView,
-                SecurityPermissions.ProveedoresView
+                SecurityPermissions.ProveedoresView,
+                SecurityPermissions.PosFacturar
             ],
             [SecurityPolicyNames.OperacionesAccess] =
             [
@@ -48,13 +49,53 @@ public static class SecurityPolicyCatalog
             [SecurityPolicyNames.ComprasCuentasPorPagar] = [SecurityPermissions.ComprasCuentasPorPagar],
             [SecurityPolicyNames.ComprasEstudioMercado] = [SecurityPermissions.ComprasEstudioMercado],
             [SecurityPolicyNames.PosFacturar] = [SecurityPermissions.PosFacturar],
+            [SecurityPolicyNames.ProformasConsultar] = [SecurityPermissions.ProformasConsultar],
+            [SecurityPolicyNames.ProformasCrear] = [SecurityPermissions.ProformasCrear],
+            [SecurityPolicyNames.ProformasEditar] = [SecurityPermissions.ProformasEditar],
+            [SecurityPolicyNames.ProformasAnular] = [SecurityPermissions.ProformasAnular],
+            [SecurityPolicyNames.ProformasManage] =
+            [
+                SecurityPermissions.ProformasConsultar,
+                SecurityPermissions.ProformasCrear,
+                SecurityPermissions.ProformasEditar
+            ],
+            [SecurityPolicyNames.ProformasConvertir] = [SecurityPermissions.ProformasConvertir],
             [SecurityPolicyNames.FacturacionMonitor] = [SecurityPermissions.FacturacionMonitor],
             [SecurityPolicyNames.EmpresaConfigurar] = [SecurityPermissions.EmpresaConfigurar],
             [SecurityPolicyNames.CatalogosAdministrar] = [SecurityPermissions.CatalogosAdministrar],
             [SecurityPolicyNames.FinancieroIva] = [SecurityPermissions.FinancieroIva],
             [SecurityPolicyNames.UsuariosAdministrar] = [SecurityPermissions.SeguridadUsuarios],
-            [SecurityPolicyNames.CajaOperar] = [SecurityPermissions.CajaOperar]
-            ,
-            [SecurityPolicyNames.ReporteriaVentas] = [SecurityPermissions.ReporteriaVentas]
+            [SecurityPolicyNames.CajaOperar] = [SecurityPermissions.CajaOperar],
+            [SecurityPolicyNames.ReporteriaVentas] = [SecurityPermissions.ReporteriaVentas],
+            [SecurityPolicyNames.MenuComercialAccess] =
+            [
+                SecurityPermissions.PersonasView,
+                SecurityPermissions.ClientesView,
+                SecurityPermissions.EmpleadosView,
+                SecurityPermissions.ProveedoresView,
+                SecurityPermissions.PosFacturar
+            ],
+            [SecurityPolicyNames.MenuVentasCajaAccess] =
+            [
+                SecurityPermissions.PosFacturar,
+                SecurityPermissions.CajaOperar
+            ],
+            [SecurityPolicyNames.MenuComprasAccess] =
+            [
+                SecurityPermissions.ComprasRegistrar,
+                SecurityPermissions.ComprasLiquidaciones,
+                SecurityPermissions.ComprasCuentasPorPagar,
+                SecurityPermissions.ComprasEstudioMercado
+            ],
+            [SecurityPolicyNames.MenuFinanzasAccess] =
+            [
+                SecurityPermissions.EmpresaConfigurar,
+                SecurityPermissions.FinancieroIva
+            ],
+            [SecurityPolicyNames.MenuConfiguracionAccess] =
+            [
+                SecurityPermissions.EmpresaConfigurar,
+                SecurityPermissions.CatalogosAdministrar
+            ]
         };
 }

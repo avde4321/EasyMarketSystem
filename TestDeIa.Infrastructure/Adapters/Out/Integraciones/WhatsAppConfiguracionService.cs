@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +42,39 @@ public sealed class WhatsAppConfiguracionService(
         return Map(entity);
     }
 
+    /// <summary>Lista solo las empresas propias o asignadas al usuario autenticado; luego limita las configuraciones a esos identificadores.</summary>
+    public async Task<IReadOnlyCollection<WhatsAppConfiguracionResponse>> ObtenerAsignadasAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = tenant.UserId
+            ?? throw new UnauthorizedAccessException("Se requiere una sesión válida para consultar las empresas asignadas.");
+        var platformOwner = tenant.IsPlatformOwner;
+
+        var companies = await db.EmpresasEmisoras.IgnoreQueryFilters().AsNoTracking()
+            .Where(company => company.OwnerUserId == userId ||
+                (!platformOwner && db.SecurityUserEmpresas.IgnoreQueryFilters()
+                    .Any(assignment => assignment.EmpresaId == company.Id && assignment.SecurityUserId == userId)))
+            .OrderBy(company => company.RazonSocial)
+            .Select(company => new { company.Id, company.RazonSocial, company.Ruc })
+            .ToListAsync(cancellationToken);
+
+        if (companies.Count == 0) return [];
+        var companyIds = companies.Select(company => company.Id).ToArray();
+        var settings = await db.EmpresaConfiguracionServicios.IgnoreQueryFilters().AsNoTracking()
+            .Where(setting => companyIds.Contains(setting.EmpresaId))
+            .ToDictionaryAsync(setting => setting.EmpresaId, cancellationToken);
+
+        return companies.Select(company =>
+        {
+            var response = settings.TryGetValue(company.Id, out var setting)
+                ? Map(setting)
+                : new WhatsAppConfiguracionResponse { EmpresaId = company.Id };
+            response.ConfiguracionRegistrada = settings.ContainsKey(company.Id);
+            response.EmpresaNombre = company.RazonSocial;
+            response.EmpresaRuc = company.Ruc;
+            return response;
+        }).ToArray();
+    }
+
     public async Task<WhatsAppConfiguracionResponse> GuardarAsync(WhatsAppConfiguracionRequest request, CancellationToken cancellationToken = default)
     {
         var empresaId = GetEmpresaId();
@@ -81,10 +113,13 @@ public sealed class WhatsAppConfiguracionService(
         if (request.Habilitado && !entity.WhatsAppHabilitado) entity.WhatsAppHabilitadoDesde = DateTimeOffset.UtcNow;
         if (!request.Habilitado) entity.WhatsAppHabilitadoDesde = null;
         entity.WhatsAppPhoneId = phoneId;
+        // El número visible se obtiene de Meta durante la prueba; nunca se acepta como dato manipulable del formulario.
         entity.WhatsAppBusinessAccountId = string.IsNullOrWhiteSpace(request.BusinessAccountId) ? null : request.BusinessAccountId.Trim();
         entity.WhatsAppComprobanteTemplateName = templateFactura;
         entity.WhatsAppRecordatorioTemplateName = templateRecordatorio;
         entity.WhatsAppHabilitado = request.Habilitado;
+        entity.WhatsAppEnviarComprobantesAutomaticamente = request.EnviarComprobantesAutomaticamente;
+        entity.WhatsAppPermitirRecordatoriosCobro = request.PermitirRecordatoriosCobro;
         if (!string.IsNullOrWhiteSpace(token)) entity.WhatsAppApiToken = Protect(token);
         entity.UpdatedAt = DateTimeOffset.UtcNow;
         if (db.Entry(entity).State == EntityState.Detached) db.EmpresaConfiguracionServicios.Add(entity);
@@ -105,24 +140,18 @@ public sealed class WhatsAppConfiguracionService(
     private WhatsAppConfiguracionResponse Map(EmpresaConfiguracionServiciosEntity entity)
     {
         var hasToken = !string.IsNullOrWhiteSpace(entity.WhatsAppApiToken);
-        if (hasToken && entity.WhatsAppApiToken!.StartsWith(ProtectedPrefix, StringComparison.Ordinal))
-        {
-            try { _ = protector.Unprotect(entity.WhatsAppApiToken[ProtectedPrefix.Length..]); }
-            catch (CryptographicException exception)
-            {
-                logger.LogError(exception, "Las claves de Data Protection no permiten validar la credencial WhatsApp. EmpresaId={EmpresaId}", entity.EmpresaId);
-                throw new InvalidOperationException("No se pudo validar el token guardado. Reingrésalo para reemplazarlo.", exception);
-            }
-        }
-
         return new WhatsAppConfiguracionResponse
         {
             EmpresaId = entity.EmpresaId,
+            ConfiguracionRegistrada = true,
             PhoneNumberId = entity.WhatsAppPhoneId ?? string.Empty,
+            DisplayPhoneNumber = entity.WhatsAppDisplayPhoneNumber,
             BusinessAccountId = entity.WhatsAppBusinessAccountId,
             ComprobanteTemplateName = entity.WhatsAppComprobanteTemplateName ?? "easy_market_comprobante",
             RecordatorioPagoTemplateName = entity.WhatsAppRecordatorioTemplateName ?? "easy_market_recordatorio_pago",
             Habilitado = entity.WhatsAppHabilitado,
+            EnviarComprobantesAutomaticamente = entity.WhatsAppEnviarComprobantesAutomaticamente,
+            PermitirRecordatoriosCobro = entity.WhatsAppPermitirRecordatoriosCobro,
             TokenConfigurado = hasToken,
             Actualizado = entity.UpdatedAt
         };

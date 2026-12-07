@@ -250,11 +250,14 @@ public sealed class EfContabilidadRepository(
                 current.FechaContable <= fechaHasta)
             .SelectMany(current => current.Detalles.Select(detail => new LibroDiarioLineaResponse
             {
+                AsientoId = current.Id,
                 FechaContable = current.FechaContable,
                 NumeroAsiento = current.NumeroAsiento,
                 CuentaCodigo = detail.CuentaContable.Codigo,
                 CuentaNombre = detail.CuentaContable.Nombre,
                 Concepto = current.Concepto,
+                ModuloOrigen = current.ModuloOrigen.ToString(),
+                Estado = current.Estado.ToString(),
                 DocumentoSoporte = current.DocumentoSoporte,
                 Debe = detail.Debe,
                 Haber = detail.Haber
@@ -305,9 +308,12 @@ public sealed class EfContabilidadRepository(
             .ThenBy(detail => detail.AsientoContable.NumeroAsiento)
             .Select(detail => new
             {
+                AsientoId = detail.AsientoContableId,
                 detail.AsientoContable.FechaContable,
                 detail.AsientoContable.NumeroAsiento,
                 detail.AsientoContable.Concepto,
+                ModuloOrigen = detail.AsientoContable.ModuloOrigen.ToString(),
+                Estado = detail.AsientoContable.Estado.ToString(),
                 detail.AsientoContable.DocumentoSoporte,
                 detail.Debe,
                 detail.Haber
@@ -321,9 +327,12 @@ public sealed class EfContabilidadRepository(
                 saldoAcumulado = ApplySaldo(cuenta.TipoCuenta, saldoAcumulado, current.Debe, current.Haber);
                 return new LibroMayorMovimientoResponse
                 {
+                    AsientoId = current.AsientoId,
                     FechaContable = current.FechaContable,
                     NumeroAsiento = current.NumeroAsiento,
                     Concepto = current.Concepto,
+                    ModuloOrigen = current.ModuloOrigen,
+                    Estado = current.Estado,
                     DocumentoSoporte = current.DocumentoSoporte,
                     Debe = current.Debe,
                     Haber = current.Haber,

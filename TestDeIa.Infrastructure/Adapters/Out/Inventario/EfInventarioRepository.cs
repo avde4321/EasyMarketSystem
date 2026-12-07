@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Inventario.Ports.Out;
 using TestDeIa.Domain.Modules.Inventario;
@@ -14,7 +15,7 @@ namespace TestDeIa.Infrastructure.Adapters.Out.Inventario;
 
 public sealed class EfInventarioRepository : IInventarioRepository
 {
-    private const int MaxConcurrencyRetries = 3;
+    private const int MaxConcurrencyRetries = 8;
     private const string PrincipalBodegaName = "Principal";
     private readonly TestDeIaDbContext dbContext;
     private readonly ITenantContextAccessor tenantContextAccessor;
@@ -126,45 +127,154 @@ public sealed class EfInventarioRepository : IInventarioRepository
         return MapBodega(entity);
     }
 
-    public async Task<IReadOnlyCollection<Producto>> GetProductosAsync(Guid? bodegaId = null, CancellationToken cancellationToken = default)
-    {
-        var query = ApplyBodegaFilter(
-            dbContext.Productos
-                .AsNoTracking()
-                .Include(producto => producto.ProductosBodega),
-            bodegaId);
-
-        var productos = await query
-            .OrderBy(producto => producto.Nombre)
-            .ToListAsync(cancellationToken);
-
-        return productos.Select(producto => MapProducto(producto, bodegaId)).ToArray();
-    }
-
     public async Task<PagedResultResponse<Producto>> GetProductosPagedAsync(string? term, int skip, int take, Guid? bodegaId = null, CancellationToken cancellationToken = default)
     {
-        var query = ApplyBodegaFilter(
-            ApplyFilter(
-                dbContext.Productos
-                    .AsNoTracking()
-                    .Include(producto => producto.ProductosBodega),
-                term),
-            bodegaId);
+        var empresaId = tenantContextAccessor.EmpresaId
+            ?? throw new InvalidOperationException("No existe una empresa activa para consultar productos.");
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, 50);
+
+        var query = BuildProductReadQuery(empresaId, term, bodegaId);
 
         var totalCount = await query.CountAsync(cancellationToken);
         var productos = await query
             .OrderBy(producto => producto.Nombre)
+            .ThenBy(producto => producto.Id)
             .Skip(skip)
             .Take(take)
+            .Select(producto => new ProductoPageProjection
+            {
+                Id = producto.Id,
+                Codigo = producto.Codigo,
+                Nombre = producto.Nombre,
+                Descripcion = producto.Descripcion,
+                CategoriaId = producto.CategoriaId,
+                UnidadMedida = producto.UnidadMedida,
+                NaturalezaItem = producto.NaturalezaItem,
+                CodigoIva = producto.CodigoIva,
+                PorcentajeIva = producto.PorcentajeIva,
+                PrecioVenta = producto.PrecioVenta,
+                CostoReferencial = producto.CostoReferencial,
+                StockActual = bodegaId.HasValue && bodegaId.Value != Guid.Empty
+                    ? producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId && stock.BodegaId == bodegaId.Value)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .FirstOrDefault() ?? 0m
+                    : producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .Sum() ?? 0m,
+                StockMinimo = producto.StockMinimo,
+                CostoPromedio = producto.CostoPromedio,
+                ControlaStock = producto.ControlaStock,
+                AplicaComision = producto.AplicaComision,
+                TipoComision = producto.TipoComision,
+                ValorComision = producto.ValorComision,
+                IsActive = producto.IsActive,
+                CreatedAt = producto.CreatedAt,
+                UpdatedAt = producto.UpdatedAt
+            })
             .ToListAsync(cancellationToken);
 
         return new PagedResultResponse<Producto>
         {
-            Items = productos.Select(producto => MapProducto(producto, bodegaId)).ToArray(),
+            Items = productos.Select(MapProducto).ToArray(),
             TotalCount = totalCount,
             Skip = skip,
             Take = take
         };
+    }
+
+    public async Task<PagedResultResponse<ProductoInventarioListaResponse>> GetProductosConsultaPagedAsync(
+        string? term,
+        int skip,
+        int take,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId
+            ?? throw new InvalidOperationException("No existe una empresa activa para consultar productos.");
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, 50);
+
+        var query = BuildProductReadQuery(empresaId, term, bodegaId)
+            .Where(producto => producto.ControlaStock || producto.NaturalezaItem.ToUpper() == "MERCADERIA");
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var productos = await query
+            .OrderBy(producto => producto.Nombre)
+            .ThenBy(producto => producto.Id)
+            .Skip(skip)
+            .Take(take)
+            .Select(producto => new ProductoInventarioListaResponse
+            {
+                Id = producto.Id,
+                Codigo = producto.Codigo,
+                Nombre = producto.Nombre,
+                CategoriaId = producto.CategoriaId,
+                UnidadMedida = producto.UnidadMedida,
+                NaturalezaItem = producto.NaturalezaItem,
+                StockActual = bodegaId.HasValue && bodegaId.Value != Guid.Empty
+                    ? producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId && stock.BodegaId == bodegaId.Value)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .FirstOrDefault() ?? 0m
+                    : producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .Sum() ?? 0m,
+                StockMinimo = producto.StockMinimo,
+                CostoPromedio = producto.CostoPromedio,
+                ControlaStock = producto.ControlaStock
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResultResponse<ProductoInventarioListaResponse>
+        {
+            Items = productos,
+            TotalCount = totalCount,
+            Skip = skip,
+            Take = take
+        };
+    }
+
+    public async Task<InventarioConsultaResumenResponse> GetResumenConsultaAsync(
+        string? term,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId
+            ?? throw new InvalidOperationException("No existe una empresa activa para consultar el inventario.");
+        var query = BuildProductReadQuery(empresaId, term, bodegaId)
+            .Where(producto => producto.ControlaStock || producto.NaturalezaItem.ToUpper() == "MERCADERIA")
+            .Select(producto => new
+            {
+                producto.CostoPromedio,
+                producto.StockMinimo,
+                StockActual = bodegaId.HasValue && bodegaId.Value != Guid.Empty
+                    ? producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId && stock.BodegaId == bodegaId.Value)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .FirstOrDefault() ?? 0m
+                    : producto.ProductosBodega
+                        .Where(stock => stock.EmpresaId == empresaId)
+                        .Select(stock => (decimal?)stock.StockActual)
+                        .Sum() ?? 0m
+            });
+
+        return await query
+            .GroupBy(_ => 1)
+            .Select(group => new InventarioConsultaResumenResponse
+            {
+                ValorTotalInventario = group.Sum(producto => producto.CostoPromedio * producto.StockActual),
+                ItemsCriticos = group.Count(producto =>
+                    producto.StockActual > 0 &&
+                    producto.StockMinimo.HasValue &&
+                    producto.StockActual <= producto.StockMinimo.Value),
+                ProductosAgotados = group.Count(producto => producto.StockActual == 0)
+            })
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? new InventarioConsultaResumenResponse();
     }
 
     public async Task<Producto?> GetProductoByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -1004,10 +1114,13 @@ public sealed class EfInventarioRepository : IInventarioRepository
     {
         for (var attempt = 1; attempt <= MaxConcurrencyRetries; attempt++)
         {
+            var operationWatch = Stopwatch.StartNew();
+            var transactionWait = Stopwatch.StartNew();
             var ownsTransaction = dbContext.Database.CurrentTransaction is null;
             await using var transaction = ownsTransaction
                 ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
                 : null;
+            transactionWait.Stop();
 
             try
             {
@@ -1018,6 +1131,15 @@ public sealed class EfInventarioRepository : IInventarioRepository
                 {
                     await transaction.CommitAsync(cancellationToken);
                 }
+
+                operationWatch.Stop();
+                logger.LogDebug(
+                    "Operación de inventario confirmada. Operacion: {Operation}, EmpresaId: {EmpresaId}, Intento: {Attempt}, EsperaTransaccionMs: {TransactionWaitMs}, DuracionMs: {DurationMs}.",
+                    operationName,
+                    tenantContextAccessor.EmpresaId,
+                    attempt,
+                    transactionWait.Elapsed.TotalMilliseconds,
+                    operationWatch.Elapsed.TotalMilliseconds);
 
                 return;
             }
@@ -1039,7 +1161,9 @@ public sealed class EfInventarioRepository : IInventarioRepository
                 }
 
                 dbContext.ChangeTracker.Clear();
-                await Task.Delay(TimeSpan.FromMilliseconds(60 * attempt), cancellationToken);
+                var backoffMilliseconds = 25 * (1 << Math.Min(attempt - 1, 4));
+                var jitterMilliseconds = Random.Shared.Next(10, 60);
+                await Task.Delay(TimeSpan.FromMilliseconds(backoffMilliseconds + jitterMilliseconds), cancellationToken);
             }
             catch (Exception exception)
             {
@@ -1167,14 +1291,19 @@ public sealed class EfInventarioRepository : IInventarioRepository
             producto.CodigoIva.Contains(normalizedTerm));
     }
 
-    private static IQueryable<ProductoEntity> ApplyBodegaFilter(IQueryable<ProductoEntity> query, Guid? bodegaId)
+    private IQueryable<ProductoEntity> BuildProductReadQuery(Guid empresaId, string? term, Guid? bodegaId)
     {
+        var query = ApplyFilter(
+            dbContext.Productos.AsNoTracking().Where(producto => producto.EmpresaId == empresaId),
+            term);
+
         if (!bodegaId.HasValue || bodegaId.Value == Guid.Empty)
         {
             return query;
         }
 
-        return query.Where(producto => producto.ProductosBodega.Any(existencia => existencia.BodegaId == bodegaId.Value));
+        return query.Where(producto => producto.ProductosBodega.Any(stock =>
+            stock.EmpresaId == empresaId && stock.BodegaId == bodegaId.Value));
     }
 
     private IQueryable<TransferenciaInventarioEntity> BuildTransferenciasQuery()
@@ -1241,6 +1370,54 @@ public sealed class EfInventarioRepository : IInventarioRepository
             entity.IsActive,
             entity.CreatedAt,
             entity.UpdatedAt);
+    }
+
+    private static Producto MapProducto(ProductoPageProjection row) => new(
+        row.Id,
+        row.Codigo,
+        row.Nombre,
+        row.Descripcion,
+        row.CategoriaId,
+        row.UnidadMedida,
+        row.NaturalezaItem,
+        row.CodigoIva,
+        row.PorcentajeIva,
+        row.PrecioVenta,
+        row.CostoReferencial,
+        row.StockActual,
+        row.StockMinimo,
+        row.CostoPromedio,
+        row.ControlaStock,
+        row.AplicaComision,
+        row.TipoComision,
+        row.ValorComision,
+        row.IsActive,
+        row.CreatedAt,
+        row.UpdatedAt);
+
+    private sealed class ProductoPageProjection
+    {
+        public Guid Id { get; init; }
+        public string Codigo { get; init; } = string.Empty;
+        public string Nombre { get; init; } = string.Empty;
+        public string? Descripcion { get; init; }
+        public Guid? CategoriaId { get; init; }
+        public string UnidadMedida { get; init; } = string.Empty;
+        public string NaturalezaItem { get; init; } = string.Empty;
+        public string CodigoIva { get; init; } = string.Empty;
+        public decimal PorcentajeIva { get; init; }
+        public decimal PrecioVenta { get; init; }
+        public decimal CostoReferencial { get; init; }
+        public decimal StockActual { get; init; }
+        public decimal? StockMinimo { get; init; }
+        public decimal CostoPromedio { get; init; }
+        public bool ControlaStock { get; init; }
+        public bool AplicaComision { get; init; }
+        public string? TipoComision { get; init; }
+        public decimal? ValorComision { get; init; }
+        public bool IsActive { get; init; }
+        public DateTimeOffset CreatedAt { get; init; }
+        public DateTimeOffset? UpdatedAt { get; init; }
     }
 
     private ProductoEntity MapProductoEntity(Producto producto)

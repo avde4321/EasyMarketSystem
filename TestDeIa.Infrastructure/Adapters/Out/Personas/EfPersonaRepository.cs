@@ -20,16 +20,6 @@ public sealed class EfPersonaRepository : IPersonaRepository
         this.tenantContextAccessor = tenantContextAccessor;
     }
 
-    public async Task<IReadOnlyCollection<Persona>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        var personas = await BaseQuery()
-            .Where(persona => !persona.IsSystemRecord)
-            .OrderBy(persona => persona.RazonSocialONombresCompletos)
-            .ToListAsync(cancellationToken);
-
-        return personas.Select(MapToDomain).ToArray();
-    }
-
     public async Task<PagedResultResponse<Persona>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {
         var normalizedTerm = term?.Trim();
@@ -65,6 +55,22 @@ public sealed class EfPersonaRepository : IPersonaRepository
             Skip = skip,
             Take = take
         };
+    }
+
+    public async Task<IReadOnlyCollection<Persona>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var boundedIds = ids.Distinct().Take(50).ToArray();
+        var personas = await BaseQuery()
+            .Where(persona => !persona.IsSystemRecord && boundedIds.Contains(persona.Id))
+            .OrderBy(persona => persona.Id)
+            .ToListAsync(cancellationToken);
+
+        return personas.Select(MapToDomain).ToArray();
     }
 
     public async Task<Persona?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

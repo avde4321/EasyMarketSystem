@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using TestDeIa.Application.Modules.Compras.Ports.In;
 using TestDeIa.Application.Modules.Compras.Ports.Out;
 
@@ -29,22 +30,39 @@ public sealed class CompraBackgroundWorker : BackgroundService
         {
             try
             {
-                var dequeueTask = backgroundQueue.DequeueAsync(stoppingToken).AsTask();
-                var timerTask = Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-                var completedTask = await Task.WhenAny(dequeueTask, timerTask);
+                using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                readTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+                Guid? queuedCompraId = null;
+                var queueWait = Stopwatch.StartNew();
+                try
+                {
+                    queuedCompraId = await backgroundQueue.DequeueAsync(readTimeout.Token);
+                }
+                catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
+                {
+                    // El timeout solo activa el sondeo durable. No deja lectores pendientes en el Channel.
+                }
+                queueWait.Stop();
 
                 using var scope = scopeFactory.CreateScope();
                 var coordinator = scope.ServiceProvider.GetRequiredService<ICompraBackgroundCoordinator>();
+                var processing = Stopwatch.StartNew();
 
-                if (completedTask == dequeueTask)
+                if (queuedCompraId.HasValue)
                 {
-                    var compraId = await dequeueTask;
-                    await coordinator.ProcessCompraAsync(compraId, workerId, stoppingToken);
+                    await coordinator.ProcessCompraAsync(queuedCompraId.Value, workerId, stoppingToken);
                 }
                 else
                 {
                     await coordinator.ProcessPendingBatchAsync(10, workerId, stoppingToken);
                 }
+                processing.Stop();
+                logger.LogDebug(
+                    "Lote de liquidaciones procesado. Worker: {WorkerId}, Modo: {Modo}, EsperaColaMs: {EsperaColaMs}, DuracionMs: {DuracionMs}.",
+                    workerId,
+                    queuedCompraId.HasValue ? "senal" : "barrido_durable",
+                    queueWait.Elapsed.TotalMilliseconds,
+                    processing.Elapsed.TotalMilliseconds);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

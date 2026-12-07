@@ -79,6 +79,54 @@ public sealed class SecurityController : ControllerBase
         return Ok(await securityManagementUseCase.GetRolesAsync(cancellationToken));
     }
 
+    [HttpGet("roles/administracion")]
+    [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+    [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+    public async Task<IActionResult> GetRolesAdministracion(CancellationToken cancellationToken)
+    {
+        return Ok(await securityManagementUseCase.GetManagedRolesAsync(cancellationToken));
+    }
+
+    [HttpGet("roles/permisos")]
+    [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+    [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+    public async Task<IActionResult> GetRolePermissionCatalog(CancellationToken cancellationToken)
+    {
+        return Ok(await securityManagementUseCase.GetRolePermissionCatalogAsync(cancellationToken));
+    }
+
+    [HttpPost("roles")]
+    [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+    [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+    public async Task<IActionResult> CreateRole([FromBody] SecurityRoleRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await securityManagementUseCase.CreateRoleAsync(request, cancellationToken)); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPut("roles/{id:guid}")]
+    [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+    [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+    public async Task<IActionResult> UpdateRole(Guid id, [FromBody] SecurityRoleRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var role = await securityManagementUseCase.UpdateRoleAsync(id, request, cancellationToken);
+            return role is null ? NotFound() : Ok(role);
+        }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPut("roles/{id:guid}/estado")]
+    [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+    [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+    public async Task<IActionResult> SetRoleActive(Guid id, [FromBody] SecurityRoleEstadoRequest request, CancellationToken cancellationToken)
+    {
+        return await securityManagementUseCase.SetRoleActiveAsync(id, request.IsActive, cancellationToken)
+            ? NoContent()
+            : NotFound();
+    }
+
     [HttpGet("auditoria")]
     [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
     [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]

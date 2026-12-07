@@ -1,11 +1,13 @@
 @page "/contabilidad/registro-asiento"
 @attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
 @using TestDeIa.Client.Services.Contabilidad
 @using TestDeIa.Shared.Requests.Contabilidad
 @using TestDeIa.Shared.Responses.Contabilidad
 @using TestDeIa.Shared.Security
 @inject ContabilidadApiClient ContabilidadApiClient
+@inject IJSRuntime JsRuntime
 @inject TestDeIa.Client.Services.PopupNotificationService PopupNotificationService
 
 <PageTitle>Registro de Asiento</PageTitle>
@@ -148,7 +150,12 @@
                 <h2>Libro diario reciente</h2>
                 <p>Consulta de los últimos asientos manuales y originados desde otros módulos.</p>
             </div>
-            <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Actualizando..." : "Actualizar")</button>
+            <div class="row-actions">
+                <span class="summary-pill">@selectedAsientoIds.Count seleccionado(s)</span>
+                <button class="secondary-action" type="button" @onclick="ExportSelectedAsync" disabled="@(selectedAsientoIds.Count == 0)">Exportar selección TXT</button>
+                <button class="ghost-button" type="button" @onclick="ToggleAll">@(AllSelected ? "Quitar selección" : "Seleccionar todos")</button>
+                <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Actualizando..." : "Actualizar")</button>
+            </div>
         </header>
 
         @if (isLoading && libroDiario.Count == 0)
@@ -165,6 +172,7 @@
                 <table class="data-table responsive-table">
                     <thead>
                         <tr>
+                            <th><input type="checkbox" aria-label="Seleccionar todos los asientos visibles" checked="@AllSelected" @onchange="ToggleAll" /></th>
                             <th>Número</th>
                             <th>Fecha</th>
                             <th>Concepto</th>
@@ -172,12 +180,14 @@
                             <th>Estado</th>
                             <th>Debe</th>
                             <th>Haber</th>
+                            <th>Exportar</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var asiento in libroDiario)
                         {
                             <tr>
+                                <td data-label="Seleccionar"><input type="checkbox" aria-label="Seleccionar asiento @asiento.NumeroAsiento" checked="@selectedAsientoIds.Contains(asiento.Id)" @onchange="() => ToggleAsiento(asiento.Id)" /></td>
                                 <td data-label="Número">@asiento.NumeroAsiento</td>
                                 <td data-label="Fecha">@asiento.FechaContable.ToString("yyyy-MM-dd")</td>
                                 <td data-label="Concepto">@asiento.Concepto</td>
@@ -185,6 +195,7 @@
                                 <td data-label="Estado"><span class="status-pill @(asiento.Estado == "Posteado" ? "is-active" : string.Empty)">@asiento.Estado</span></td>
                                 <td data-label="Debe">@asiento.TotalDebe.ToString("0.00")</td>
                                 <td data-label="Haber">@asiento.TotalHaber.ToString("0.00")</td>
+                                <td data-label="Exportar"><button class="ghost-button" type="button" @onclick="() => ExportAsientoAsync(asiento)">TXT</button></td>
                             </tr>
                         }
                     </tbody>
@@ -197,6 +208,7 @@
 @code {
     private readonly List<CuentaContableResponse> cuentasAceptables = [];
     private readonly List<AsientoContableResponse> libroDiario = [];
+    private readonly HashSet<Guid> selectedAsientoIds = [];
     private CrearAsientoRequest request = BuildEmptyRequest();
     private bool isLoading;
     private bool isSaving;
@@ -206,6 +218,7 @@
     private decimal TotalHaber => decimal.Round(request.Detalles.Sum(current => current.Haber), 2, MidpointRounding.AwayFromZero);
     private decimal Diferencia => decimal.Round(TotalDebe - TotalHaber, 2, MidpointRounding.AwayFromZero);
     private bool CanSave => Diferencia == 0m && request.Detalles.Any(current => current.CuentaContableId != Guid.Empty && (current.Debe > 0m || current.Haber > 0m));
+    private bool AllSelected => libroDiario.Count > 0 && libroDiario.All(asiento => selectedAsientoIds.Contains(asiento.Id));
 
     protected override async Task OnInitializedAsync()
     {
@@ -222,6 +235,7 @@
             cuentasAceptables.Clear();
             cuentasAceptables.AddRange(await ContabilidadApiClient.GetCuentasAceptablesAsync());
             libroDiario.Clear();
+            selectedAsientoIds.Clear();
             libroDiario.AddRange(await ContabilidadApiClient.GetLibroDiarioAsync());
         }
         catch (HttpRequestException)
@@ -232,6 +246,33 @@
         {
             isLoading = false;
         }
+    }
+
+    private void ToggleAsiento(Guid asientoId)
+    {
+        if (!selectedAsientoIds.Add(asientoId)) selectedAsientoIds.Remove(asientoId);
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected) selectedAsientoIds.Clear();
+        else
+        {
+            selectedAsientoIds.Clear();
+            selectedAsientoIds.UnionWith(libroDiario.Select(asiento => asiento.Id));
+        }
+    }
+
+    private async Task ExportSelectedAsync()
+    {
+        var selected = libroDiario.Where(asiento => selectedAsientoIds.Contains(asiento.Id)).ToArray();
+        if (selected.Length == 0) return;
+        await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName("asientos_seleccionados"), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromAsientos(selected)));
+    }
+
+    private async Task ExportAsientoAsync(AsientoContableResponse asiento)
+    {
+        await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName($"asiento_{asiento.NumeroAsiento}"), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromAsientos([asiento])));
     }
 
     private void AddRow() => request.Detalles.Add(new CrearAsientoDetalleRequest());

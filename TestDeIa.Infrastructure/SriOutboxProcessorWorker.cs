@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Diagnostics;
 using TestDeIa.Application.Modules.Sri.Ports.Out;
 using TestDeIa.Domain.Modules.Sri;
 using TestDeIa.Infrastructure.Options;
@@ -101,6 +102,7 @@ public sealed class SriOutboxProcessorWorker(
         CancellationToken stoppingToken)
     {
         var now = DateTimeOffset.UtcNow;
+        var claimWait = Stopwatch.StartNew();
         var claimed = await dbContext.ColaProcesamientoSRI
             .IgnoreQueryFilters()
             .Where(current =>
@@ -120,6 +122,7 @@ public sealed class SriOutboxProcessorWorker(
                 .SetProperty(current => current.ProcessingStartedAt, now)
                 .SetProperty(current => current.UpdatedAt, now),
                 stoppingToken);
+        claimWait.Stop();
 
         if (claimed == 0)
         {
@@ -128,8 +131,17 @@ public sealed class SriOutboxProcessorWorker(
 
         try
         {
+            var processing = Stopwatch.StartNew();
             await processor.ProcessAsync(candidateId, workerId, stoppingToken);
             await dbContext.SaveChangesAsync(stoppingToken);
+            processing.Stop();
+            logger.LogDebug(
+                "Outbox SRI procesado. ColaId: {ColaId}, EmpresaId: {EmpresaId}, Worker: {WorkerId}, EsperaReclamoMs: {ClaimWaitMs}, DuracionMs: {DurationMs}.",
+                candidateId,
+                empresaId,
+                workerId,
+                claimWait.Elapsed.TotalMilliseconds,
+                processing.Elapsed.TotalMilliseconds);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -35,7 +35,7 @@ public sealed class FacturacionWhatsAppNotifier(IServiceScopeFactory scopeFactor
         var batch = await db.Facturas.AsNoTracking()
             .Join(db.EmpresaConfiguracionServicios.AsNoTracking(), f => f.EmpresaId, c => c.EmpresaId,
                 (f, c) => new { Factura = f, Config = c })
-            .Where(x => x.Config.WhatsAppHabilitado && x.Config.WhatsAppHabilitadoDesde != null &&
+            .Where(x => x.Config.WhatsAppHabilitado && x.Config.WhatsAppEnviarComprobantesAutomaticamente && x.Config.WhatsAppHabilitadoDesde != null &&
                         x.Config.WhatsAppApiToken != null && x.Config.WhatsAppPhoneId != null &&
                         x.Factura.Estado == FacturaEstado.AUTORIZADO && x.Factura.FechaAutorizacion >= x.Config.WhatsAppHabilitadoDesde &&
                         x.Factura.XmlFirmado != null && x.Factura.ClienteTelefono != null)

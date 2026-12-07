@@ -352,6 +352,12 @@
                 <InputText class="form-control rounded-control" @bind-Value="observacion" placeholder="Comentario interno opcional" />
             </section>
 
+            @if (isFromProforma && !canConvertProformas)
+            {
+                <p class="status-banner">La conversión de proformas a factura solo puede realizarla un usuario con perfil de Cajero.</p>
+            }
+            else
+            {
             <button @ref="checkoutButton" class="checkout-button" type="button" @onclick="CobrarAsync" disabled="@isSubmitting">
                 @if (isSubmitting)
                 {
@@ -362,6 +368,7 @@
                     <span>@(isOnline ? (isFromProforma ? "Emitir factura de proforma" : "Emitir factura") : "Guardar venta offline")</span>
                 }
             </button>
+            }
 
             @if (lastFactura is not null)
             {

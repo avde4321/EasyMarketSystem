@@ -12,9 +12,15 @@ public sealed class EmpresaConfiguracionServiciosEntity : ITenantEntity
 
     public string? WhatsAppPhoneId { get; set; }
 
+    public string? WhatsAppDisplayPhoneNumber { get; set; }
+
     public string? WhatsAppBusinessAccountId { get; set; }
 
     public bool WhatsAppHabilitado { get; set; }
+
+    public bool WhatsAppEnviarComprobantesAutomaticamente { get; set; } = true;
+
+    public bool WhatsAppPermitirRecordatoriosCobro { get; set; } = true;
 
     public DateTimeOffset? WhatsAppHabilitadoDesde { get; set; }
 

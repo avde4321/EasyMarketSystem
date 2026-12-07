@@ -5,9 +5,9 @@ namespace TestDeIa.Application.Modules.Personas.Ports.Out;
 
 public interface IPersonaRepository
 {
-    Task<IReadOnlyCollection<Persona>> GetAllAsync(CancellationToken cancellationToken = default);
-
     Task<PagedResultResponse<Persona>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<Persona>> GetByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
 
     Task<Persona?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

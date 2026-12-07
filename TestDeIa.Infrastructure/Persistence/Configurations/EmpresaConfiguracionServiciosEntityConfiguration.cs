@@ -14,6 +14,9 @@ public sealed class EmpresaConfiguracionServiciosEntityConfiguration : IEntityTy
 
         builder.Property(entity => entity.WhatsAppApiToken).HasMaxLength(2048);
         builder.Property(entity => entity.WhatsAppPhoneId).HasMaxLength(80);
+        builder.Property(entity => entity.WhatsAppDisplayPhoneNumber).HasMaxLength(40);
+        builder.Property(entity => entity.WhatsAppEnviarComprobantesAutomaticamente).HasDefaultValue(true);
+        builder.Property(entity => entity.WhatsAppPermitirRecordatoriosCobro).HasDefaultValue(true);
         builder.Property(entity => entity.WhatsAppBusinessAccountId).HasMaxLength(80);
         builder.Property(entity => entity.WhatsAppComprobanteTemplateName).HasMaxLength(100);
         builder.Property(entity => entity.WhatsAppRecordatorioTemplateName).HasMaxLength(100);

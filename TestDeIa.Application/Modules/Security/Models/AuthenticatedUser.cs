@@ -8,4 +8,5 @@ public sealed record AuthenticatedUser(
     string Email,
     Guid? DefaultEmpresaId,
     IReadOnlyCollection<string> Roles,
-    IReadOnlyCollection<string> Permissions);
+    IReadOnlyCollection<string> Permissions,
+    IReadOnlyCollection<TestDeIa.Domain.Modules.Security.Entities.SecurityTenantPermission>? TenantPermissions = null);

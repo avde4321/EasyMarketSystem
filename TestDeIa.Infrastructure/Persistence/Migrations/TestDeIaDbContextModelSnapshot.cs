@@ -2293,11 +2293,25 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("WhatsAppDisplayPhoneNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<bool>("WhatsAppEnviarComprobantesAutomaticamente")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("WhatsAppHabilitado")
                         .HasColumnType("bit");
 
                     b.Property<DateTimeOffset?>("WhatsAppHabilitadoDesde")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("WhatsAppPermitirRecordatoriosCobro")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("WhatsAppPhoneId")
                         .HasMaxLength(80)
@@ -4692,6 +4706,41 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = "proformas.consultar",
+                            Descripcion = "Consultar proformas y descargar sus documentos.",
+                            Modulo = "Proformas",
+                            NombrePermiso = "proformas.consultar"
+                        },
+                        new
+                        {
+                            Id = "proformas.crear",
+                            Descripcion = "Crear proformas.",
+                            Modulo = "Proformas",
+                            NombrePermiso = "proformas.crear"
+                        },
+                        new
+                        {
+                            Id = "proformas.editar",
+                            Descripcion = "Editar proformas pendientes.",
+                            Modulo = "Proformas",
+                            NombrePermiso = "proformas.editar"
+                        },
+                        new
+                        {
+                            Id = "proformas.anular",
+                            Descripcion = "Anular proformas pendientes.",
+                            Modulo = "Proformas",
+                            NombrePermiso = "proformas.anular"
+                        },
+                        new
+                        {
+                            Id = "proformas.convertir",
+                            Descripcion = "Convertir proformas a facturas desde el POS.",
+                            Modulo = "Ventas",
+                            NombrePermiso = "proformas.convertir"
+                        },
+                        new
+                        {
                             Id = "facturacion.monitor",
                             Descripcion = "Consulta del monitor de comprobantes.",
                             Modulo = "Ventas",
@@ -4830,6 +4879,26 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "proformas.anular"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
                             PermisoId = "facturacion.monitor"
                         },
                         new
@@ -4935,6 +5004,26 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "proformas.anular"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
                             PermisoId = "facturacion.monitor"
                         },
                         new
@@ -5040,6 +5129,26 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "proformas.anular"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
                             PermisoId = "facturacion.monitor"
                         },
                         new
@@ -5140,6 +5249,26 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "proformas.anular"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
                             PermisoId = "facturacion.monitor"
                         },
                         new
@@ -5190,6 +5319,31 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
+                            PermisoId = "proformas.anular"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
+                            PermisoId = "proformas.convertir"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("44444444-4444-4444-4444-444444444444"),
                             PermisoId = "facturacion.monitor"
                         },
                         new
@@ -5211,6 +5365,26 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
                             PermisoId = "pos.facturar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
+                            PermisoId = "proformas.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
+                            PermisoId = "proformas.crear"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
+                            PermisoId = "proformas.editar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
+                            PermisoId = "proformas.anular"
                         },
                         new
                         {
@@ -5295,6 +5469,9 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -5311,7 +5488,13 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("NormalizedName")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasDatabaseName("IX_SecurityRoles_NormalizedName_Global")
+                        .HasFilter("[EmpresaId] IS NULL");
+
+                    b.HasIndex("EmpresaId", "NormalizedName")
+                        .IsUnique()
+                        .HasFilter("[EmpresaId] IS NOT NULL");
 
                     b.ToTable("SecurityRoles", (string)null);
 
@@ -6670,6 +6853,16 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Permiso");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SecurityRoleEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", "Empresa")
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Empresa");
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEmpresaEntity", b =>

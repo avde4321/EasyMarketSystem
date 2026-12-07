@@ -50,6 +50,8 @@ public sealed class JwtSecurityTokenGenerator : ISecurityTokenGenerator
         claims.AddRange(user.Roles.Select(role => new Claim(ClaimTypes.Role, role)));
         claims.AddRange(user.Permissions.Distinct(StringComparer.OrdinalIgnoreCase)
             .Select(permission => new Claim(SecurityClaimTypes.Permission, permission)));
+        claims.AddRange((user.TenantPermissions ?? [])
+            .Select(permission => new Claim(SecurityClaimTypes.TenantPermission, $"{permission.EmpresaId:D}|{permission.Permission}")));
 
         var signingKey = JwtSigningKeyResolver.ResolvePrimarySigningKey(configuration);
         var credentials = new SigningCredentials(signingKey.SecurityKey, SecurityAlgorithms.HmacSha256);

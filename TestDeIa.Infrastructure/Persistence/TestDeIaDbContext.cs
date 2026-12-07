@@ -100,6 +100,10 @@ public sealed class TestDeIaDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TestDeIaDbContext).Assembly);
+        modelBuilder.Entity<SecurityRoleEntity>()
+            .HasQueryFilter(role => role.EmpresaId == null || role.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<SecurityRolPermisoEntity>()
+            .HasQueryFilter(link => tenantContextAccessor.IsSystemContext || link.Role.EmpresaId == null || link.Role.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<SaasPagoRegistroEntity>()
             .HasQueryFilter(x => tenantContextAccessor.IsSystemContext || x.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<SaasFacturaCupoEntity>()

@@ -21,8 +21,18 @@ public sealed class SecurityRoleEntityConfiguration : IEntityTypeConfiguration<S
             .HasMaxLength(80)
             .IsRequired();
 
-        builder.HasIndex(role => role.NormalizedName)
+        builder.HasIndex(role => new { role.EmpresaId, role.NormalizedName })
             .IsUnique();
+
+        builder.HasIndex(role => role.NormalizedName)
+            .HasDatabaseName("IX_SecurityRoles_NormalizedName_Global")
+            .HasFilter("[EmpresaId] IS NULL")
+            .IsUnique();
+
+        builder.HasOne(role => role.Empresa)
+            .WithMany()
+            .HasForeignKey(role => role.EmpresaId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasData(
             new SecurityRoleEntity

@@ -1,10 +1,12 @@
 @page "/contabilidad/libro-mayor"
 @attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
 @using TestDeIa.Client.Services.Contabilidad
 @using TestDeIa.Shared.Responses.Contabilidad
 @using TestDeIa.Shared.Security
 @inject ContabilidadApiClient ContabilidadApiClient
+@inject IJSRuntime JsRuntime
 
 <PageTitle>Libro Mayor</PageTitle>
 
@@ -60,11 +62,17 @@
                 <h2>@(mayor is null ? "Movimientos" : $"{mayor.CuentaCodigo} - {mayor.CuentaNombre}")</h2>
                 <p>Libro mayor acumulado en el período seleccionado.</p>
             </div>
+            <div class="row-actions">
+                <span class="summary-pill">@selectedAsientoIds.Count asiento(s) seleccionado(s) en esta cuenta</span>
+                <button class="secondary-action" type="button" @onclick="ExportSelectedAsync" disabled="@(selectedAsientoIds.Count == 0 || mayor is null)">Exportar movimientos TXT</button>
+                <button class="ghost-button" type="button" @onclick="ToggleAll" disabled="@(mayor is null || mayor.Movimientos.Count == 0)">@(AllSelected ? "Quitar selección" : "Seleccionar todos")</button>
+            </div>
         </header>
         <div class="table-responsive">
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th>Seleccionar</th>
                         <th>Fecha</th>
                         <th>Asiento</th>
                         <th>Concepto</th>
@@ -72,18 +80,20 @@
                         <th class="amount-cell">Debe</th>
                         <th class="amount-cell">Haber</th>
                         <th class="amount-cell">Saldo</th>
+                        <th>Exportar</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="7" class="empty-state">Cargando libro mayor...</td></tr>
+                        <tr><td colspan="9" class="empty-state">Cargando libro mayor...</td></tr>
                     }
                     else if (mayor?.Movimientos.Count > 0)
                     {
                         @foreach (var movimiento in mayor.Movimientos)
                         {
                             <tr>
+                                <td><input type="checkbox" aria-label="Seleccionar asiento @movimiento.NumeroAsiento" checked="@selectedAsientoIds.Contains(movimiento.AsientoId)" @onchange="() => ToggleAsiento(movimiento.AsientoId)" /></td>
                                 <td>@movimiento.FechaContable.ToString("dd/MM/yyyy")</td>
                                 <td>@movimiento.NumeroAsiento</td>
                                 <td>@movimiento.Concepto</td>
@@ -91,12 +101,13 @@
                                 <td class="amount-cell">@movimiento.Debe.ToString("N2")</td>
                                 <td class="amount-cell">@movimiento.Haber.ToString("N2")</td>
                                 <td class="amount-cell">@movimiento.SaldoAcumulado.ToString("N2")</td>
+                                <td><button class="ghost-button" type="button" title="Exportar el movimiento de esta cuenta" @onclick="() => ExportAsientoAsync(movimiento.AsientoId)">TXT movimiento</button></td>
                             </tr>
                         }
                     }
                     else
                     {
-                        <tr><td colspan="7" class="empty-state">Seleccione una cuenta y consulte movimientos.</td></tr>
+                        <tr><td colspan="9" class="empty-state">Seleccione una cuenta y consulte movimientos.</td></tr>
                     }
                 </tbody>
             </table>
@@ -106,12 +117,14 @@
 
 @code {
     private readonly List<CuentaContableResponse> cuentas = [];
+    private readonly HashSet<Guid> selectedAsientoIds = [];
     private Guid cuentaSeleccionadaId;
     private DateTime desde = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private DateTime hasta = DateTime.Today;
     private LibroMayorResponse? mayor;
     private bool isLoading;
     private string? errorMessage;
+    private bool AllSelected => mayor is not null && mayor.Movimientos.Count > 0 && mayor.Movimientos.All(movimiento => selectedAsientoIds.Contains(movimiento.AsientoId));
 
     protected override async Task OnInitializedAsync()
     {
@@ -133,6 +146,7 @@
 
         isLoading = true;
         errorMessage = null;
+        selectedAsientoIds.Clear();
 
         try
         {
@@ -146,5 +160,37 @@
         {
             isLoading = false;
         }
+    }
+
+    private void ToggleAsiento(Guid asientoId)
+    {
+        if (!selectedAsientoIds.Add(asientoId)) selectedAsientoIds.Remove(asientoId);
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected) selectedAsientoIds.Clear();
+        else if (mayor is not null)
+        {
+            selectedAsientoIds.Clear();
+            selectedAsientoIds.UnionWith(mayor.Movimientos.Select(movimiento => movimiento.AsientoId));
+        }
+    }
+
+    private Task ExportSelectedAsync() => mayor is null
+        ? Task.CompletedTask
+        : ExportAsync(mayor.Movimientos.Where(movimiento => selectedAsientoIds.Contains(movimiento.AsientoId)), "libro_mayor_seleccion");
+
+    private string GetNumeroAsiento(Guid asientoId) => mayor?.Movimientos.FirstOrDefault(movimiento => movimiento.AsientoId == asientoId)?.NumeroAsiento ?? asientoId.ToString("N");
+
+    private Task ExportAsientoAsync(Guid asientoId) => mayor is null
+        ? Task.CompletedTask
+        : ExportAsync(mayor.Movimientos.Where(movimiento => movimiento.AsientoId == asientoId), $"asiento_{GetNumeroAsiento(asientoId)}");
+
+    private async Task ExportAsync(IEnumerable<LibroMayorMovimientoResponse> source, string name)
+    {
+        var selected = source.ToArray();
+        if (selected.Length == 0 || mayor is null) return;
+        await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName(name), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromLibroMayor(mayor.CuentaCodigo, mayor.CuentaNombre, selected)));
     }
 }

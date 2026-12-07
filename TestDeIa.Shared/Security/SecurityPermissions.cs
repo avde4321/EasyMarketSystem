@@ -16,6 +16,11 @@ public static class SecurityPermissions
     public const string ComprasCuentasPorPagar = "compras.cuentas-por-pagar";
     public const string ComprasEstudioMercado = "compras.estudio-mercado";
     public const string PosFacturar = "pos.facturar";
+    public const string ProformasConsultar = "proformas.consultar";
+    public const string ProformasCrear = "proformas.crear";
+    public const string ProformasEditar = "proformas.editar";
+    public const string ProformasAnular = "proformas.anular";
+    public const string ProformasConvertir = "proformas.convertir";
     public const string FacturacionMonitor = "facturacion.monitor";
     public const string EmpresaConfigurar = "empresa.configurar";
     public const string CatalogosAdministrar = "catalogos.administrar";

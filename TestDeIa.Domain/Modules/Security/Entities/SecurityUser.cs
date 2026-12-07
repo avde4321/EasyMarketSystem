@@ -21,7 +21,8 @@ public sealed class SecurityUser
         DateTimeOffset? bloqueadoHasta,
         DateTimeOffset? ultimoAcceso,
         bool bloqueadoManualmente,
-        DateTimeOffset? tokensInvalidosDesde)
+        DateTimeOffset? tokensInvalidosDesde,
+        IReadOnlyCollection<SecurityTenantPermission>? tenantPermissions = null)
     {
         Id = id;
         EmpresaId = empresaId;
@@ -42,6 +43,7 @@ public sealed class SecurityUser
         UltimoAcceso = ultimoAcceso;
         BloqueadoManualmente = bloqueadoManualmente;
         TokensInvalidosDesde = tokensInvalidosDesde;
+        TenantPermissions = tenantPermissions ?? [];
     }
 
     public Guid Id { get; }
@@ -81,4 +83,6 @@ public sealed class SecurityUser
     public bool BloqueadoManualmente { get; }
 
     public DateTimeOffset? TokensInvalidosDesde { get; }
+
+    public IReadOnlyCollection<SecurityTenantPermission> TenantPermissions { get; }
 }

@@ -1,12 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data.Common;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Facturacion.Ports.In;
 using TestDeIa.Application.Modules.Proformas.Ports.In;
 using TestDeIa.Application.Modules.Security.Ports.Out;
 using TestDeIa.Domain.Modules.Proformas.Enums;
+using TestDeIa.Domain.Modules.Proformas.Services;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Shared.Requests.Facturacion;
@@ -101,7 +103,7 @@ public sealed class ProformaService(
             FechaVencimiento = request.FechaVencimiento.HasValue
                 ? new DateTimeOffset(DateTime.SpecifyKind(request.FechaVencimiento.Value.Date, DateTimeKind.Unspecified), TimeSpan.Zero)
                 : null,
-            Estado = ParseCreateState(request.Estado),
+            Estado = ProformaRules.ParseCreateState(request.Estado),
             Observacion = NormalizeOptional(request.Observacion),
             CreatedAt = now,
             UpdatedAt = now
@@ -109,19 +111,19 @@ public sealed class ProformaService(
 
         foreach (var detail in request.Detalles)
         {
-            var subtotal = CalculateLineSubtotal(detail.Cantidad, detail.PrecioUnitario, detail.Descuento);
-            var iva = CalculateLineTax(subtotal, detail.TarifaIVA);
+            var amounts = ProformaRules.CalculateLine(
+                detail.ProductoId, detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA);
             entity.Detalles.Add(new ProformaDetalleEntity
             {
                 Id = Guid.NewGuid(),
                 ProformaId = entity.Id,
                 ProductoId = detail.ProductoId,
-                Cantidad = Round(detail.Cantidad),
-                PrecioUnitario = Round(detail.PrecioUnitario),
-                Descuento = Round(detail.Descuento),
-                TarifaIVA = Round(detail.TarifaIVA),
-                ValorIVA = iva,
-                Subtotal = subtotal
+                Cantidad = amounts.Cantidad,
+                PrecioUnitario = amounts.PrecioUnitario,
+                Descuento = amounts.Descuento,
+                TarifaIVA = amounts.TarifaIva,
+                ValorIVA = amounts.ValorIva,
+                Subtotal = amounts.Subtotal
             });
         }
 
@@ -148,7 +150,7 @@ public sealed class ProformaService(
             return null;
         }
 
-        EnsureEditableStateTransition(entity.Estado, request.Estado);
+        ProformaRules.EnsureEditableStateTransition(entity.Estado, request.Estado);
 
         await EnsureReferencesAsync(empresaId, request.ClienteId, currentUserAccessor.GetRequiredUserId(), request.BodegaId, request.Detalles, cancellationToken);
 
@@ -158,7 +160,7 @@ public sealed class ProformaService(
         entity.FechaVencimiento = request.FechaVencimiento.HasValue
             ? new DateTimeOffset(DateTime.SpecifyKind(request.FechaVencimiento.Value.Date, DateTimeKind.Unspecified), TimeSpan.Zero)
             : null;
-        entity.Estado = ParseUpdateState(entity.Estado, request.Estado);
+        entity.Estado = ProformaRules.ResolveUpdateState(entity.Estado, request.Estado);
         entity.Observacion = NormalizeOptional(request.Observacion);
         entity.UpdatedAt = DateTimeOffset.UtcNow;
 
@@ -167,18 +169,19 @@ public sealed class ProformaService(
 
         foreach (var detail in request.Detalles)
         {
-            var subtotal = CalculateLineSubtotal(detail.Cantidad, detail.PrecioUnitario, detail.Descuento);
+            var amounts = ProformaRules.CalculateLine(
+                detail.ProductoId, detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA);
             entity.Detalles.Add(new ProformaDetalleEntity
             {
                 Id = Guid.NewGuid(),
                 ProformaId = entity.Id,
                 ProductoId = detail.ProductoId,
-                Cantidad = Round(detail.Cantidad),
-                PrecioUnitario = Round(detail.PrecioUnitario),
-                Descuento = Round(detail.Descuento),
-                TarifaIVA = Round(detail.TarifaIVA),
-                ValorIVA = CalculateLineTax(subtotal, detail.TarifaIVA),
-                Subtotal = subtotal
+                Cantidad = amounts.Cantidad,
+                PrecioUnitario = amounts.PrecioUnitario,
+                Descuento = amounts.Descuento,
+                TarifaIVA = amounts.TarifaIva,
+                ValorIVA = amounts.ValorIva,
+                Subtotal = amounts.Subtotal
             });
         }
 
@@ -226,8 +229,11 @@ public sealed class ProformaService(
         }
 
         var empresaActivaId = ResolveEmpresaId();
+        var transactionWait = Stopwatch.StartNew();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         await AcquireConversionLockAsync(empresaActivaId, request.ProformaId, cancellationToken);
+        transactionWait.Stop();
+        var transactionDuration = Stopwatch.StartNew();
 
         var proforma = await dbContext.Proformas
             .AsNoTracking()
@@ -317,11 +323,15 @@ public sealed class ProformaService(
             throw new InvalidOperationException("La proforma ya fue convertida o cambió de estado. No se creó una segunda factura.");
 
         await transaction.CommitAsync(cancellationToken);
+        transactionDuration.Stop();
 
         logger.LogInformation(
-            "Proforma {ProformaId} convertida a factura {FacturaId}.",
+            "Proforma {ProformaId} convertida a factura {FacturaId}. EmpresaId: {EmpresaId}, EsperaBloqueoMs: {LockWaitMs}, DuracionTransaccionMs: {TransactionDurationMs}.",
             proforma.Id,
-            factura.FacturaId);
+            factura.FacturaId,
+            empresaActivaId,
+            transactionWait.Elapsed.TotalMilliseconds,
+            transactionDuration.Elapsed.TotalMilliseconds);
 
         return factura;
     }
@@ -461,9 +471,10 @@ public sealed class ProformaService(
             throw new InvalidOperationException("La proforma debe tener al menos un detalle.");
         }
 
-        if (request.Detalles.Any(current => current.ProductoId == Guid.Empty || current.Cantidad <= 0 || current.PrecioUnitario < 0 || current.Descuento < 0 || current.Descuento > current.Cantidad * current.PrecioUnitario || current.TarifaIVA < 0 || current.TarifaIVA > 100))
+        foreach (var detail in request.Detalles)
         {
-            throw new InvalidOperationException("La proforma contiene detalles invalidos.");
+            _ = ProformaRules.CalculateLine(
+                detail.ProductoId, detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA);
         }
     }
 
@@ -475,43 +486,14 @@ public sealed class ProformaService(
             : null;
     }
 
-    private static EstadoProforma ParseCreateState(int value)
-    {
-        var state = (EstadoProforma)value;
-        if (!Enum.IsDefined(typeof(EstadoProforma), value) || state is not (EstadoProforma.Borrador or EstadoProforma.Pendiente))
-            throw new InvalidOperationException("Una proforma nueva solo puede crearse como Borrador o Pendiente. Facturada se asigna exclusivamente al convertirla a factura.");
-        return state;
-    }
-
-    private static EstadoProforma ParseUpdateState(EstadoProforma current, int requested)
-    {
-        if (!Enum.IsDefined(typeof(EstadoProforma), requested))
-            throw new InvalidOperationException("El estado solicitado no es válido.");
-        var target = (EstadoProforma)requested;
-        var allowed = current == target || (current == EstadoProforma.Borrador && target == EstadoProforma.Pendiente);
-        if (!allowed)
-            throw new InvalidOperationException("Transición de estado no permitida. Use Convertir para facturar o Anular para cancelar la proforma.");
-        return target;
-    }
-
-    private static void EnsureEditableStateTransition(EstadoProforma current, int requested)
-    {
-        if (current is EstadoProforma.Facturada or EstadoProforma.Anulada)
-            throw new InvalidOperationException("Una proforma facturada o anulada no se puede editar.");
-        _ = ParseUpdateState(current, requested);
-    }
-
-    private static decimal CalculateLineSubtotal(decimal quantity, decimal unitPrice, decimal discount) =>
-        Round((quantity * unitPrice) - discount);
-
-    private static decimal CalculateLineTax(decimal subtotal, decimal taxRate) => Round(subtotal * taxRate / 100m);
-
     private static void RecalculateTotals(ProformaEntity entity)
     {
-        entity.SubtotalSinImpuestos = Round(entity.Detalles.Sum(detail => detail.Subtotal));
-        entity.SubtotalIVA = Round(entity.Detalles.Sum(detail => detail.ValorIVA));
-        entity.DescuentoTotal = Round(entity.Detalles.Sum(detail => detail.Descuento));
-        entity.Total = Round(entity.SubtotalSinImpuestos + entity.SubtotalIVA);
+        var totals = ProformaRules.CalculateTotals(entity.Detalles.Select(detail => new ProformaLineAmounts(
+            detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA, detail.ValorIVA, detail.Subtotal)));
+        entity.SubtotalSinImpuestos = totals.SubtotalSinImpuestos;
+        entity.SubtotalIVA = totals.SubtotalIva;
+        entity.DescuentoTotal = totals.DescuentoTotal;
+        entity.Total = totals.Total;
     }
 
     private static string NormalizeSecuencial(string? secuencial)
@@ -524,8 +506,6 @@ public sealed class ProformaService(
 
         return normalized.PadLeft(9, '0');
     }
-
-    private static decimal Round(decimal value) => Math.Round(value, 4, MidpointRounding.AwayFromZero);
 
     private static string? NormalizeOptional(string? value)
     {

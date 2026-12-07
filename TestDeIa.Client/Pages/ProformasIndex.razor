@@ -1,4 +1,5 @@
 @page "/proformas"
+@attribute [Authorize(Policy = SecurityPolicyNames.ProformasConsultar)]
 @using Microsoft.JSInterop
 @using TestDeIa.Client.Services
 @using TestDeIa.Client.Services.Proformas
@@ -14,9 +15,13 @@
         <div>
             <span class="eyebrow">Cotizaciones</span>
             <h1>Proformas</h1>
-            <p>Gestiona cotizaciones, revisa su estado y conviertelas a factura cuando el cliente confirme.</p>
+            <p>Crea y consulta cotizaciones. Cuando el cliente confirme, un usuario Cajero podrá continuar el proceso en el POS.</p>
         </div>
-        <button class="primary-action" type="button" @onclick="CreateNew">Nueva proforma</button>
+        <AuthorizeView Policy="@SecurityPolicyNames.ProformasCrear">
+            <Authorized>
+                <button class="primary-action" type="button" @onclick="CreateNew">Nueva proforma</button>
+            </Authorized>
+        </AuthorizeView>
     </div>
 
     <div class="filter-card">
@@ -58,11 +63,23 @@
                             <td><span class="status-badge @GetStatusClass(proforma.Estado)">@proforma.EstadoNombre</span></td>
                             <td>@Money(proforma.Total)</td>
                             <td class="row-actions">
-                                <button type="button" class="ghost-button compact" @onclick="() => Edit(proforma.Id)">Ver detalle</button>
+                                <AuthorizeView Policy="@SecurityPolicyNames.ProformasEditar">
+                                    <Authorized>
+                                        <button type="button" class="ghost-button compact" @onclick="() => Edit(proforma.Id)">Ver detalle</button>
+                                    </Authorized>
+                                </AuthorizeView>
                                 <button type="button" class="ghost-button compact" @onclick="() => DownloadRideAsync(proforma)">RIDE PDF</button>
                                 <button type="button" class="ghost-button compact whatsapp-row-action" @onclick="() => OpenWhatsAppModal(proforma)">WhatsApp</button>
-                                <button type="button" class="ghost-button compact" @onclick="() => OpenInPos(proforma)" disabled="@(proforma.Estado != 1)">Convertir en POS</button>
-                                <button type="button" class="danger-button compact" @onclick="() => RequestAnulacion(proforma)" disabled="@(proforma.Estado is 2 or 3 || isProcessing)">Anular</button>
+                                <AuthorizeView Policy="@SecurityPolicyNames.ProformasConvertir">
+                                    <Authorized>
+                                        <button type="button" class="ghost-button compact" @onclick="() => OpenInPos(proforma)" disabled="@(proforma.Estado != 1)">Convertir en POS</button>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.ProformasAnular">
+                                    <Authorized>
+                                        <button type="button" class="danger-button compact" @onclick="() => RequestAnulacion(proforma)" disabled="@(proforma.Estado is 2 or 3 || isProcessing)">Anular</button>
+                                    </Authorized>
+                                </AuthorizeView>
                             </td>
                         </tr>
                     }

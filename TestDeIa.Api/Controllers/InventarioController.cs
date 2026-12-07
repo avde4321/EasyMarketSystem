@@ -72,6 +72,29 @@ public sealed class InventarioController : ControllerBase
         return Ok(productos);
     }
 
+    [HttpGet("productos/consulta")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    public async Task<IActionResult> GetProductosConsulta(
+        [FromQuery] string? term,
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 10,
+        [FromQuery] Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        (skip, take) = QueryDefaults.NormalizePaging(skip, take);
+        return Ok(await inventarioUseCase.GetConsultaProductosPagedAsync(term, skip, take, bodegaId, cancellationToken));
+    }
+
+    [HttpGet("productos/resumen")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    public async Task<IActionResult> GetResumenProductosConsulta(
+        [FromQuery] string? term,
+        [FromQuery] Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Ok(await inventarioUseCase.GetResumenConsultaAsync(term, bodegaId, cancellationToken));
+    }
+
     [HttpGet("productos/{id:guid}")]
     [Authorize(Policy = SecurityPolicyNames.InventarioView)]
     public async Task<IActionResult> GetProductoById(Guid id, CancellationToken cancellationToken)

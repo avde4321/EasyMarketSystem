@@ -15,6 +15,7 @@ using TestDeIa.Infrastructure.Options;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Shared.Requests.Integraciones;
+using TestDeIa.Shared.Responses.Integraciones;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Integraciones;
 
@@ -28,7 +29,7 @@ public sealed class WhatsAppService(
     private readonly WhatsAppCloudApiOptions whatsAppOptions = options.Value.WhatsApp;
     private readonly IDataProtector tokenProtector = protectionProvider.CreateProtector("EasyMarket.WhatsApp.CloudApiToken.v1");
 
-    public async Task<string> ProbarConfiguracionAsync(Guid empresaId, CancellationToken cancellationToken = default)
+    public async Task<WhatsAppConfiguracionPruebaResponse> ProbarConfiguracionAsync(Guid empresaId, CancellationToken cancellationToken = default)
     {
         var config = await GetConfigAsync(empresaId, cancellationToken);
         var token = ReadToken(config.WhatsAppApiToken);
@@ -45,8 +46,32 @@ public sealed class WhatsAppService(
             logger.LogWarning("Falló la validación de credenciales WhatsApp. EmpresaId={EmpresaId}; HttpStatus={Status}; Error={Error}", empresaId, (int)response.StatusCode, details);
             throw new InvalidOperationException($"Meta rechazó la configuración ({(int)response.StatusCode}): {details}");
         }
-        logger.LogInformation("Configuración WhatsApp validada con Meta. EmpresaId={EmpresaId}; PhoneNumberId={PhoneNumberId}", empresaId, config.WhatsAppPhoneId);
-        return "Meta aceptó el token y el Phone Number ID.";
+        using var metadata = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        var root = metadata.RootElement;
+        var verifiedName = root.TryGetProperty("verified_name", out var verifiedNameElement)
+            ? verifiedNameElement.GetString()
+            : null;
+        var displayPhoneNumber = root.TryGetProperty("display_phone_number", out var displayPhoneElement)
+            ? displayPhoneElement.GetString()
+            : null;
+
+        if (!string.IsNullOrWhiteSpace(displayPhoneNumber) &&
+            !string.Equals(config.WhatsAppDisplayPhoneNumber, displayPhoneNumber, StringComparison.Ordinal))
+        {
+            config.WhatsAppDisplayPhoneNumber = displayPhoneNumber.Trim();
+            config.UpdatedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        logger.LogInformation("Configuración WhatsApp validada con Meta. EmpresaId={EmpresaId}; PhoneNumberId={PhoneNumberId}; DisplayPhoneNumberAvailable={DisplayPhoneNumberAvailable}",
+            empresaId, config.WhatsAppPhoneId, !string.IsNullOrWhiteSpace(displayPhoneNumber));
+        return new WhatsAppConfiguracionPruebaResponse
+        {
+            Message = "Meta validó las credenciales del número.",
+            PhoneNumberId = config.WhatsAppPhoneId,
+            DisplayPhoneNumber = displayPhoneNumber,
+            VerifiedName = verifiedName
+        };
     }
 
     public async Task<WhatsAppEnvioResponseDto> EnviarComprobanteWhatsAppAsync(
@@ -135,6 +160,8 @@ public sealed class WhatsAppService(
         {
             var config = await GetConfigAsync(empresaId, cancellationToken);
             EnsureEnabled(config);
+            if (!config.WhatsAppPermitirRecordatoriosCobro)
+                throw new InvalidOperationException("Los recordatorios de cobro están desactivados para esta empresa.");
             var paymentLink = ValidatePublicHttpsLink(dto.LinkPago);
             var payload = BuildTemplatePayload(
                 phone,

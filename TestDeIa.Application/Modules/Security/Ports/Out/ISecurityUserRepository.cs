@@ -7,13 +7,19 @@ public interface ISecurityUserRepository
 {
     Task<SecurityUser?> FindByUserNameAsync(string userName, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyCollection<SecurityUser>> GetAllAsync(CancellationToken cancellationToken = default);
-
     Task<PagedResultResponse<SecurityUser>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default);
 
     Task<SecurityUser?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyCollection<SecurityRole>> GetRolesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyCollection<SecurityRole>> GetManagedRolesAsync(CancellationToken cancellationToken = default);
+
+    Task<SecurityRole> CreateRoleAsync(string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default);
+
+    Task<SecurityRole?> UpdateRoleAsync(Guid id, string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default);
+
+    Task<bool> SetRoleActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default);
 
     Task<PagedResultResponse<SecurityAuditLogEntry>> GetAuditLogsPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default);
 

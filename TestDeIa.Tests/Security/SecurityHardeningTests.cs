@@ -85,7 +85,9 @@ public sealed class SecurityHardeningTests
 
         foreach (var policyPermissions in SecurityPolicyCatalog.Policies.Values)
         {
-            Assert.True(SecurityAuthorizationRules.HasAccessToAnyPermission(owner, policyPermissions));
+            Assert.Equal(
+                !policyPermissions.Contains(SecurityPermissions.ProformasConvertir, StringComparer.OrdinalIgnoreCase),
+                SecurityAuthorizationRules.HasAccessToAnyPermission(owner, policyPermissions));
         }
 
         Assert.False(SecurityAuthorizationRules.HasAccessToAnyPermission(
@@ -93,6 +95,95 @@ public sealed class SecurityHardeningTests
         Assert.True(SecurityAuthorizationRules.HasAccessToAnyPermission(
             tenantUser, [SecurityPermissions.PosFacturar]));
     }
+
+    [Fact]
+    public void OnlyCashierCanConvertProformasWhileAdvisorCanKeepCreatingThem()
+    {
+        var cashier = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, SecurityRoleNames.Cajero),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.ProformasConvertir)
+            ], "test"));
+        var advisor = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, SecurityRoleNames.AsesorComercial),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.PosFacturar),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.ProformasConvertir)
+            ], "test"));
+        var owner = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.Role, SecurityRoleNames.SuperAdministrador)], "test"));
+
+        Assert.True(SecurityAuthorizationRules.CanConvertProforma(cashier));
+        Assert.False(SecurityAuthorizationRules.CanConvertProforma(advisor));
+        Assert.False(SecurityAuthorizationRules.CanConvertProforma(owner));
+        Assert.Contains(SecurityPermissions.PosFacturar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.Contains(SecurityPermissions.ProformasCrear, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.Contains(SecurityPermissions.ProformasConsultar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.DoesNotContain(SecurityPermissions.ProformasConvertir, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.DoesNotContain(SecurityPermissions.ProformasConvertir, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.SuperAdministrador]);
+    }
+
+    [Fact]
+    public void TenantRolePermissionsApplyOnlyToTheSelectedCompany()
+    {
+        var empresaA = Guid.NewGuid();
+        var empresaB = Guid.NewGuid();
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, "SupervisorVentas"),
+                new Claim(SecurityClaimTypes.TenantPermission, $"{empresaA:D}|{SecurityPermissions.ProformasConvertir}"),
+                new Claim(SecurityClaimTypes.ActiveEmpresaId, empresaA.ToString("D"))
+            ], "test"));
+
+        Assert.True(SecurityAuthorizationRules.CanConvertProforma(user));
+        user.Identities.First().RemoveClaim(user.FindFirst(SecurityClaimTypes.ActiveEmpresaId)!);
+        user.Identities.First().AddClaim(new Claim(SecurityClaimTypes.ActiveEmpresaId, empresaB.ToString("D")));
+        Assert.False(SecurityAuthorizationRules.CanConvertProforma(user));
+    }
+
+    [Fact]
+    public void NavigationGroupPoliciesShowOnlyGroupsWithAtLeastOneGrantedPermission()
+    {
+        var supplierOnly = UserWithPermission(SecurityPermissions.ProveedoresView);
+        var purchaseOnly = UserWithPermission(SecurityPermissions.ComprasRegistrar);
+        var inventoryOnly = UserWithPermission(SecurityPermissions.InventarioView);
+        var posOnly = UserWithPermission(SecurityPermissions.PosFacturar);
+        var sriOnly = UserWithPermission(SecurityPermissions.FacturacionMonitor);
+        var securityOnly = UserWithPermission(SecurityPermissions.SeguridadUsuarios);
+
+        Assert.True(CanSeeMenu(supplierOnly, SecurityPolicyNames.ComercialAccess));
+        Assert.True(CanSeeMenu(supplierOnly, SecurityPolicyNames.MenuComercialAccess));
+        Assert.False(CanSeeMenu(supplierOnly, SecurityPolicyNames.MenuComprasAccess));
+        Assert.True(CanSeeMenu(purchaseOnly, SecurityPolicyNames.OperacionesAccess));
+        Assert.True(CanSeeMenu(purchaseOnly, SecurityPolicyNames.MenuComprasAccess));
+        Assert.False(CanSeeMenu(purchaseOnly, SecurityPolicyNames.MenuVentasCajaAccess));
+        Assert.True(CanSeeMenu(inventoryOnly, SecurityPolicyNames.OperacionesAccess));
+        Assert.False(CanSeeMenu(inventoryOnly, SecurityPolicyNames.MenuVentasCajaAccess));
+        Assert.True(CanSeeMenu(posOnly, SecurityPolicyNames.ComercialAccess));
+        Assert.True(CanSeeMenu(posOnly, SecurityPolicyNames.MenuComercialAccess));
+        Assert.True(CanSeeMenu(posOnly, SecurityPolicyNames.MenuVentasCajaAccess));
+        Assert.False(CanSeeMenu(sriOnly, SecurityPolicyNames.MenuConfiguracionAccess));
+        Assert.True(CanSeeMenu(sriOnly, SecurityPolicyNames.FacturacionMonitor));
+        Assert.True(CanSeeMenu(securityOnly, SecurityPolicyNames.UsuariosAdministrar));
+        Assert.False(CanSeeMenu(securityOnly, SecurityPolicyNames.MenuConfiguracionAccess));
+    }
+
+    [Fact]
+    public void SupplierEndpointsUseTheSamePermissionAsTheSupplierPageAndMenu()
+    {
+        var source = File.ReadAllText(GetRepositoryFile("TestDeIa.Api", "Controllers", "ProveedoresController.cs"));
+        var page = File.ReadAllText(GetRepositoryFile("TestDeIa.Client", "Pages", "Proveedores.razor"));
+
+        Assert.Contains($"[Authorize(Policy = SecurityPolicyNames.{nameof(SecurityPolicyNames.ProveedoresView)})]", source, StringComparison.Ordinal);
+        Assert.Contains($"@attribute [Authorize(Policy = SecurityPolicyNames.{nameof(SecurityPolicyNames.ProveedoresView)})]", page, StringComparison.Ordinal);
+    }
+
+    private static ClaimsPrincipal UserWithPermission(string permission) => new(new ClaimsIdentity(
+        [new Claim(SecurityClaimTypes.Permission, permission)], "test"));
+
+    private static bool CanSeeMenu(ClaimsPrincipal user, string policyName) =>
+        SecurityPolicyCatalog.Policies.TryGetValue(policyName, out var permissions) &&
+        SecurityAuthorizationRules.HasAccessToAnyPermission(user, permissions);
 
     [Fact]
     public void LoginEndpointHasDedicatedRateLimitingPolicy()

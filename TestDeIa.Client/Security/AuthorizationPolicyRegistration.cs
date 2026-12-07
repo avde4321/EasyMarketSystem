@@ -17,7 +17,7 @@ internal static class AuthorizationPolicyRegistration
             {
                 builder.RequireAuthenticatedUser();
                 builder.RequireAssertion(context =>
-                    SecurityAuthorizationRules.HasAccessToAnyPermission(context.User, requiredPermissions));
+                    SecurityAuthorizationRules.HasAnyPermissionForClient(context.User, requiredPermissions));
             });
         }
     }

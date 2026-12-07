@@ -92,12 +92,6 @@ public sealed class InventarioUseCase : IInventarioUseCase
         return updated is null ? null : MapBodega(updated);
     }
 
-    public async Task<IReadOnlyCollection<ProductoResponse>> GetCatalogoAsync(Guid? bodegaId = null, CancellationToken cancellationToken = default)
-    {
-        var productos = await inventarioRepository.GetProductosAsync(bodegaId, cancellationToken);
-        return productos.Select(MapProducto).ToArray();
-    }
-
     public async Task<PagedResultResponse<ProductoResponse>> GetCatalogoPagedAsync(string? term, int skip, int take, Guid? bodegaId = null, CancellationToken cancellationToken = default)
     {
         var page = await inventarioRepository.GetProductosPagedAsync(term, skip, take, bodegaId, cancellationToken);
@@ -109,6 +103,20 @@ public sealed class InventarioUseCase : IInventarioUseCase
             Take = page.Take
         };
     }
+
+    public Task<PagedResultResponse<ProductoInventarioListaResponse>> GetConsultaProductosPagedAsync(
+        string? term,
+        int skip,
+        int take,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default) =>
+        inventarioRepository.GetProductosConsultaPagedAsync(term, skip, take, bodegaId, cancellationToken);
+
+    public Task<InventarioConsultaResumenResponse> GetResumenConsultaAsync(
+        string? term,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default) =>
+        inventarioRepository.GetResumenConsultaAsync(term, bodegaId, cancellationToken);
 
     public async Task<ProductoResponse?> GetProductoByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {

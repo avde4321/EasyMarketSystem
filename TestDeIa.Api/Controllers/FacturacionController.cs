@@ -101,6 +101,11 @@ public sealed class FacturacionController : ControllerBase
     [EnableRateLimiting(SecurityRateLimitPolicyNames.IntegracionMasiva)]
     public async Task<IActionResult> EmitirFactura([FromBody] EmitirFacturaRequest request, CancellationToken cancellationToken)
     {
+        if (request.ProformaId.HasValue && !SecurityAuthorizationRules.CanConvertProforma(User))
+        {
+            return Forbid();
+        }
+
         try
         {
             var response = await facturacionUseCase.EmitirFacturaAsync(request, cancellationToken);

@@ -21,12 +21,6 @@ public sealed class PersonaUseCase : IPersonaUseCase
         this.catalogoRepository = catalogoRepository;
     }
 
-    public async Task<IReadOnlyCollection<PersonaResponse>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        var personas = await personaRepository.GetAllAsync(cancellationToken);
-        return personas.Select(MapToResponse).ToArray();
-    }
-
     public async Task<PagedResultResponse<PersonaResponse>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {
         var page = await personaRepository.GetPagedAsync(term, skip, take, cancellationToken);

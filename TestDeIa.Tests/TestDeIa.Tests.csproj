@@ -23,6 +23,7 @@
     <Compile Include="..\TestDeIa.Client\Services\Saas\PublicTenantApiClient.cs" Link="Client\PublicTenantApiClient.cs" />
     <Compile Include="..\TestDeIa.Client\Services\Saas\SaasBillingApiClient.cs" Link="Client\SaasBillingApiClient.cs" />
     <Compile Include="..\TestDeIa.Client\Services\Clientes\ClientesApiClient.cs" Link="Client\ClientesApiClient.cs" />
+    <Compile Include="..\TestDeIa.Client\Services\Contabilidad\ContabilidadTxtExport.cs" Link="Client\ContabilidadTxtExport.cs" />
   </ItemGroup>
 
   <ItemGroup>

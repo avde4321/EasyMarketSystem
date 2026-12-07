@@ -21,6 +21,7 @@ using TestDeIa.Client.Services.OfflinePos;
 using TestDeIa.Client.Services.Personas;
 using TestDeIa.Client.Services.Proformas;
 using TestDeIa.Client.Services.Reporteria;
+using TestDeIa.Client.Services.Security;
 using TestDeIa.Client.Services.Retenciones;
 using TestDeIa.Client.Services.Saas;
 using TestDeIa.Client.Services.Sri;
@@ -55,6 +56,7 @@ public static class ClientServiceRegistration
 
         services.AddScoped(provider => provider.GetRequiredService<IHttpClientFactory>().CreateClient("Api"));
         services.AddScoped<SecurityApiClient>();
+        services.AddScoped<SecurityRolesApiClient>();
         services.AddScoped<CatalogosApiClient>();
         services.AddScoped<CajaApiClient>();
         services.AddScoped<ActivosFijosApiClient>();

@@ -41,17 +41,11 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
         this.tenant = tenant;
     }
 
-    public async Task<IReadOnlyCollection<SecurityUserResponse>> GetUsersAsync(CancellationToken cancellationToken = default)
-    {
-        var users = await securityUserRepository.GetAllAsync(cancellationToken);
-        var personas = await personaRepository.GetAllAsync(cancellationToken);
-        return users.Select(user => MapUser(user, personas)).ToArray();
-    }
-
     public async Task<PagedResultResponse<SecurityUserResponse>> GetUsersPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {
         var page = await securityUserRepository.GetPagedAsync(term, skip, take, cancellationToken);
-        var personas = await personaRepository.GetAllAsync(cancellationToken);
+        var personaIds = page.Items.Select(user => user.PersonaId).Distinct().ToArray();
+        var personas = await personaRepository.GetByIdsAsync(personaIds, cancellationToken);
 
         return new PagedResultResponse<SecurityUserResponse>
         {
@@ -66,15 +60,104 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
     {
         var roles = await securityUserRepository.GetRolesAsync(cancellationToken);
         return roles
-            .Where(role => role.IsActive)
             .OrderBy(role => role.Name)
-            .Select(role => new SecurityRoleResponse
-            {
-                Name = role.Name,
-                Permissions = role.Permissions
-            })
+            .Select(MapRole)
             .ToArray();
     }
+
+    public async Task<IReadOnlyCollection<SecurityRoleResponse>> GetManagedRolesAsync(CancellationToken cancellationToken = default)
+    {
+        var roles = await securityUserRepository.GetManagedRolesAsync(cancellationToken);
+        return roles.OrderBy(role => role.Name).Select(MapRole).ToArray();
+    }
+
+    public Task<IReadOnlyCollection<SecurityPermissionDefinition>> GetRolePermissionCatalogAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IReadOnlyCollection<SecurityPermissionDefinition> permissions = SecurityPermissionCatalog.Definitions
+            .Where(permission => permission.Id is not SecurityPermissions.CatalogosAdministrar and not SecurityPermissions.SeguridadUsuarios)
+            .OrderBy(permission => permission.Module)
+            .ThenBy(permission => permission.Description)
+            .ToArray();
+        return Task.FromResult(permissions);
+    }
+
+    public async Task<SecurityRoleResponse> CreateRoleAsync(SecurityRoleRequest request, CancellationToken cancellationToken = default)
+    {
+        var permissions = await ValidateRoleRequestAsync(request, cancellationToken);
+        var existingNames = (await securityUserRepository.GetRolesAsync(cancellationToken))
+            .Select(role => role.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (existingNames.Contains(request.Name.Trim()))
+        {
+            throw new InvalidOperationException("Ya existe un rol con ese nombre en esta empresa.");
+        }
+
+        return MapRole(await securityUserRepository.CreateRoleAsync(request.Name.Trim(), permissions, cancellationToken));
+    }
+
+    public async Task<SecurityRoleResponse?> UpdateRoleAsync(Guid id, SecurityRoleRequest request, CancellationToken cancellationToken = default)
+    {
+        var permissions = await ValidateRoleRequestAsync(request, cancellationToken);
+        var existingNames = (await securityUserRepository.GetRolesAsync(cancellationToken))
+            .Where(role => role.Id != id)
+            .Select(role => role.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (existingNames.Contains(request.Name.Trim()))
+        {
+            throw new InvalidOperationException("Ya existe un rol con ese nombre en esta empresa.");
+        }
+
+        var role = await securityUserRepository.UpdateRoleAsync(id, request.Name.Trim(), permissions, cancellationToken);
+        return role is null ? null : MapRole(role);
+    }
+
+    public Task<bool> SetRoleActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default) =>
+        securityUserRepository.SetRoleActiveAsync(id, isActive, cancellationToken);
+
+    private async Task<string[]> ValidateRoleRequestAsync(SecurityRoleRequest request, CancellationToken cancellationToken)
+    {
+        if (!tenant.EmpresaId.HasValue || tenant.EmpresaId.Value == Guid.Empty)
+        {
+            throw new InvalidOperationException("Selecciona una empresa para administrar sus perfiles.");
+        }
+
+        var name = request.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(name) || name.Length is < 3 or > 80)
+        {
+            throw new InvalidOperationException("El nombre del perfil debe tener entre 3 y 80 caracteres.");
+        }
+
+        if (SecurityPermissionCatalog.RoleMappings.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Ese nombre está reservado para un perfil estándar.");
+        }
+
+        var allowedPermissions = (await GetRolePermissionCatalogAsync(cancellationToken))
+            .Select(permission => permission.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var permissions = (request.Permissions ?? [])
+            .Where(permission => !string.IsNullOrWhiteSpace(permission))
+            .Select(permission => permission.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (permissions.Any(permission => !allowedPermissions.Contains(permission)))
+        {
+            throw new InvalidOperationException("El perfil contiene permisos no disponibles o protegidos.");
+        }
+
+        return permissions;
+    }
+
+    private static SecurityRoleResponse MapRole(SecurityRole role) => new()
+    {
+        Id = role.Id,
+        Name = role.Name,
+        EmpresaId = role.EmpresaId,
+        IsSystem = !role.EmpresaId.HasValue,
+        IsActive = role.IsActive,
+        Permissions = role.Permissions
+    };
 
     public async Task<PagedResultResponse<SecurityAuditLogResponse>> GetAuditLogsPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {

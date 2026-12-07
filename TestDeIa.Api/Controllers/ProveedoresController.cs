@@ -2,11 +2,12 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TestDeIa.Application.Modules.Compras.Ports.In;
 using TestDeIa.Shared.Requests.Compras;
+using TestDeIa.Shared.Security;
 
 namespace TestDeIa.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Policy = SecurityPolicyNames.ProveedoresView)]
 [Route("api/[controller]")]
 public sealed class ProveedoresController : ControllerBase
 {

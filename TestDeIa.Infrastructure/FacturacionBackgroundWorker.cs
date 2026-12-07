@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using TestDeIa.Application.Modules.Facturacion.Ports.In;
 using TestDeIa.Application.Modules.Facturacion.Ports.Out;
 
@@ -34,23 +35,37 @@ public sealed class FacturacionBackgroundWorker : BackgroundService
                 Guid? queuedFacturaId = null;
                 try
                 {
+                    var queueWait = System.Diagnostics.Stopwatch.StartNew();
                     queuedFacturaId = await backgroundQueue.DequeueAsync(readTimeout.Token);
+                    queueWait.Stop();
+                    using var scope = scopeFactory.CreateScope();
+                    var coordinator = scope.ServiceProvider.GetRequiredService<IFacturacionBackgroundCoordinator>();
+                    var processing = Stopwatch.StartNew();
+                    await coordinator.ProcessFacturaAsync(queuedFacturaId.Value, workerId, stoppingToken);
+                    processing.Stop();
+                    logger.LogDebug(
+                        "Factura de outbox procesada. Worker: {WorkerId}, FacturaId: {FacturaId}, EsperaColaMs: {EsperaColaMs}, DuracionMs: {DuracionMs}.",
+                        workerId,
+                        queuedFacturaId.Value,
+                        queueWait.Elapsed.TotalMilliseconds,
+                        processing.Elapsed.TotalMilliseconds);
                 }
                 catch (OperationCanceledException) when (!stoppingToken.IsCancellationRequested)
                 {
-                    // La lectura termina antes de iniciar otra; no quedan consumidores huérfanos.
+                    // El timeout activa el barrido durable; no se deja una lectura pendiente.
                 }
-
-                using var scope = scopeFactory.CreateScope();
-                var coordinator = scope.ServiceProvider.GetRequiredService<IFacturacionBackgroundCoordinator>();
-
-                if (queuedFacturaId.HasValue)
+                if (!queuedFacturaId.HasValue)
                 {
-                    await coordinator.ProcessFacturaAsync(queuedFacturaId.Value, workerId, stoppingToken);
-                }
-                else
-                {
+                    using var scope = scopeFactory.CreateScope();
+                    var coordinator = scope.ServiceProvider.GetRequiredService<IFacturacionBackgroundCoordinator>();
+                    var processing = Stopwatch.StartNew();
                     await coordinator.ProcessPendingBatchAsync(10, workerId, stoppingToken);
+                    processing.Stop();
+                    logger.LogDebug(
+                        "Barrido durable de facturas completado. Worker: {WorkerId}, EsperaColaMs: {EsperaColaMs}, DuracionMs: {DuracionMs}.",
+                        workerId,
+                        TimeSpan.FromSeconds(5).TotalMilliseconds,
+                        processing.Elapsed.TotalMilliseconds);
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

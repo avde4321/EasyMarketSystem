@@ -1,10 +1,12 @@
 @page "/contabilidad/libro-diario"
 @attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
 @using TestDeIa.Client.Services.Contabilidad
 @using TestDeIa.Shared.Responses.Contabilidad
 @using TestDeIa.Shared.Security
 @inject ContabilidadApiClient ContabilidadApiClient
+@inject IJSRuntime JsRuntime
 
 <PageTitle>Libro Diario</PageTitle>
 
@@ -41,13 +43,19 @@
                 <h2>Movimientos oficiales</h2>
                 <p>Incluye documento soporte SRI, cuenta, debe y haber.</p>
             </div>
-            <div class="summary-pill"><span>Total líneas</span><strong>@lineas.Count</strong></div>
+            <div class="row-actions">
+                <div class="summary-pill"><span>Total líneas</span><strong>@lineas.Count</strong></div>
+                <div class="summary-pill"><span>Asientos seleccionados</span><strong>@selectedAsientoIds.Count</strong></div>
+                <button class="secondary-action" type="button" @onclick="ExportSelectedAsync" disabled="@(selectedAsientoIds.Count == 0)">Exportar selección TXT</button>
+                <button class="ghost-button" type="button" @onclick="ToggleAll">@(AllSelected ? "Quitar selección" : "Seleccionar todos")</button>
+            </div>
         </header>
 
         <div class="table-responsive">
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th>Seleccionar</th>
                         <th>Fecha</th>
                         <th>Asiento</th>
                         <th>Cuenta</th>
@@ -55,22 +63,24 @@
                         <th>Documento SRI</th>
                         <th class="amount-cell">Debe</th>
                         <th class="amount-cell">Haber</th>
+                        <th>Exportar</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="7" class="empty-state">Cargando libro diario...</td></tr>
+                        <tr><td colspan="9" class="empty-state">Cargando libro diario...</td></tr>
                     }
                     else if (lineas.Count == 0)
                     {
-                        <tr><td colspan="7" class="empty-state">No existen asientos posteados en el rango seleccionado.</td></tr>
+                        <tr><td colspan="9" class="empty-state">No existen asientos posteados en el rango seleccionado.</td></tr>
                     }
                     else
                     {
                         @foreach (var linea in lineas)
                         {
                             <tr>
+                                <td><input type="checkbox" aria-label="Seleccionar asiento @linea.NumeroAsiento" checked="@selectedAsientoIds.Contains(linea.AsientoId)" @onchange="() => ToggleAsiento(linea.AsientoId)" /></td>
                                 <td>@linea.FechaContable.ToString("dd/MM/yyyy")</td>
                                 <td>@linea.NumeroAsiento</td>
                                 <td><strong>@linea.CuentaCodigo</strong> @linea.CuentaNombre</td>
@@ -78,6 +88,7 @@
                                 <td>@(linea.DocumentoSoporte ?? "—")</td>
                                 <td class="amount-cell">@linea.Debe.ToString("N2")</td>
                                 <td class="amount-cell">@linea.Haber.ToString("N2")</td>
+                                <td><button class="ghost-button" type="button" @onclick="() => ExportAsientoAsync(linea.AsientoId)">TXT</button></td>
                             </tr>
                         }
                     }
@@ -89,10 +100,12 @@
 
 @code {
     private readonly List<LibroDiarioLineaResponse> lineas = [];
+    private readonly HashSet<Guid> selectedAsientoIds = [];
     private DateTime desde = new(DateTime.Today.Year, DateTime.Today.Month, 1);
     private DateTime hasta = DateTime.Today;
     private bool isLoading;
     private string? errorMessage;
+    private bool AllSelected => lineas.Count > 0 && lineas.All(linea => selectedAsientoIds.Contains(linea.AsientoId));
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -104,6 +117,7 @@
         try
         {
             lineas.Clear();
+            selectedAsientoIds.Clear();
             lineas.AddRange(await ContabilidadApiClient.GetLibroDiarioAsync(desde, hasta));
         }
         catch (HttpRequestException)
@@ -114,5 +128,33 @@
         {
             isLoading = false;
         }
+    }
+
+    private void ToggleAsiento(Guid asientoId)
+    {
+        if (!selectedAsientoIds.Add(asientoId)) selectedAsientoIds.Remove(asientoId);
+    }
+
+    private void ToggleAll()
+    {
+        if (AllSelected) selectedAsientoIds.Clear();
+        else
+        {
+            selectedAsientoIds.Clear();
+            selectedAsientoIds.UnionWith(lineas.Select(linea => linea.AsientoId));
+        }
+    }
+
+    private Task ExportSelectedAsync() => ExportAsync(lineas.Where(linea => selectedAsientoIds.Contains(linea.AsientoId)), "libro_diario_seleccion");
+
+    private Task ExportAsientoAsync(Guid asientoId) => ExportAsync(lineas.Where(linea => linea.AsientoId == asientoId), $"asiento_{GetNumeroAsiento(asientoId)}");
+
+    private string GetNumeroAsiento(Guid asientoId) => lineas.FirstOrDefault(linea => linea.AsientoId == asientoId)?.NumeroAsiento ?? asientoId.ToString("N");
+
+    private async Task ExportAsync(IEnumerable<LibroDiarioLineaResponse> source, string name)
+    {
+        var selected = source.ToArray();
+        if (selected.Length == 0) return;
+        await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName(name), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromLibroDiario(selected)));
     }
 }

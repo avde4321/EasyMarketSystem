@@ -103,6 +103,11 @@ public sealed class TenantResolutionMiddleware
 
                 tenantContextAccessor.EmpresaId = requestedEmpresaId.Value;
                 tenantContextAccessor.IsSystemContext = false;
+                var identity = context.User.Identities.FirstOrDefault();
+                if (identity is not null)
+                {
+                    identity.AddClaim(new Claim(TestDeIa.Shared.Security.SecurityClaimTypes.ActiveEmpresaId, requestedEmpresaId.Value.ToString("D")));
+                }
             }
         }
 

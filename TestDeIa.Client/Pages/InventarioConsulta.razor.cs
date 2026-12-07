@@ -9,11 +9,11 @@ public partial class InventarioConsulta
     [Inject]
     private InventarioApiClient InventarioApiClient { get; set; } = default!;
 
-    private readonly List<ProductoResponse> productos = [];
-    private readonly List<ProductoResponse> kpiProductos = [];
+    private readonly List<ProductoInventarioListaResponse> productos = [];
     private readonly List<BodegaResponse> bodegas = [];
     private readonly List<KardexMovimientoResponse> kardex = [];
-    private ProductoResponse? selectedProduct;
+    private ProductoInventarioListaResponse? selectedProduct;
+    private InventarioConsultaResumenResponse resumen = new();
     private bool isLoading = true;
     private bool isKardexLoading;
     private bool isKardexModalOpen;
@@ -29,9 +29,9 @@ public partial class InventarioConsulta
     private bool CanGoNext => currentSkip + PageSize < totalCount;
     private int PageNumber => (currentSkip / PageSize) + 1;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
-    private decimal ValorTotalInventario => kpiProductos.Where(IsInventariable).Sum(producto => producto.StockActual * producto.CostoPromedio);
-    private int ItemsCriticos => kpiProductos.Count(producto => IsInventariable(producto) && producto.StockActual > 0 && producto.StockMinimo.HasValue && producto.StockActual <= producto.StockMinimo.Value);
-    private int ProductosAgotados => kpiProductos.Count(producto => IsInventariable(producto) && producto.StockActual == 0);
+    private decimal ValorTotalInventario => resumen.ValorTotalInventario;
+    private int ItemsCriticos => resumen.ItemsCriticos;
+    private int ProductosAgotados => resumen.ProductosAgotados;
     private string StockScopeLabel => selectedBodegaId.HasValue
         ? $"Stock visible: {activeBodegas.FirstOrDefault(bodega => bodega.Id == selectedBodegaId.Value)?.Nombre ?? "Bodega seleccionada"}"
         : "Stock visible: todas las bodegas";
@@ -58,14 +58,14 @@ public partial class InventarioConsulta
         isLoading = true;
         try
         {
-            var page = await InventarioApiClient.GetProductosAsync(searchTerm, currentSkip, PageSize, selectedBodegaId);
+            var pageTask = InventarioApiClient.GetProductosConsultaAsync(searchTerm, currentSkip, PageSize, selectedBodegaId);
+            var resumenTask = InventarioApiClient.GetResumenConsultaAsync(searchTerm, selectedBodegaId);
+            await Task.WhenAll(pageTask, resumenTask);
+            var page = await pageTask;
             productos.Clear();
-            productos.AddRange(page.Items.Where(IsInventariable));
+            productos.AddRange(page.Items);
             totalCount = page.TotalCount;
-
-            var kpiPage = await InventarioApiClient.GetProductosAsync(searchTerm, 0, 1000, selectedBodegaId);
-            kpiProductos.Clear();
-            kpiProductos.AddRange(kpiPage.Items.Where(IsInventariable));
+            resumen = await resumenTask;
         }
         finally
         {
@@ -99,7 +99,7 @@ public partial class InventarioConsulta
         await LoadAsync();
     }
 
-    private async Task OpenKardexModalAsync(ProductoResponse producto)
+    private async Task OpenKardexModalAsync(ProductoInventarioListaResponse producto)
     {
         selectedProduct = producto;
         isKardexModalOpen = true;
@@ -126,10 +126,7 @@ public partial class InventarioConsulta
         kardex.Clear();
     }
 
-    private static bool IsInventariable(ProductoResponse producto) =>
-        producto.ControlaStock || string.Equals(producto.NaturalezaItem, "Mercaderia", StringComparison.OrdinalIgnoreCase);
-
-    private static string GetStockStatus(ProductoResponse producto)
+    private static string GetStockStatus(ProductoInventarioListaResponse producto)
     {
         if (producto.StockActual == 0)
         {
@@ -144,7 +141,7 @@ public partial class InventarioConsulta
         return "En stock";
     }
 
-    private static string GetStockBadgeClass(ProductoResponse producto)
+    private static string GetStockBadgeClass(ProductoInventarioListaResponse producto)
     {
         if (producto.StockActual == 0)
         {

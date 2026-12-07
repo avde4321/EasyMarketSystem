@@ -89,6 +89,7 @@ public partial class FacturacionPos : IDisposable
     private bool isSyncingOfflineQueue;
     private bool isLoadingProforma;
     private bool isFromProforma;
+    private bool canConvertProformas;
     private Guid? proformaId;
     private string? proformaSecuencial;
 
@@ -318,6 +319,7 @@ public partial class FacturacionPos : IDisposable
 
         var authenticationState = await AuthenticationStateTask;
         var user = authenticationState.User;
+        canConvertProformas = SecurityAuthorizationRules.HasAnyPermissionForClient(user, [SecurityPermissions.ProformasConvertir]);
         canEditServicePrice = user.Identity?.IsAuthenticated == true &&
             (user.IsInRole(SecurityRoleNames.SuperAdministrador) ||
              user.IsInRole(SecurityRoleNames.Administrador) ||

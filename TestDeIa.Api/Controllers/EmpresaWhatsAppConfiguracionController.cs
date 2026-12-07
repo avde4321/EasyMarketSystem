@@ -19,6 +19,10 @@ public sealed class EmpresaWhatsAppConfiguracionController(
     public async Task<IActionResult> Obtener(CancellationToken cancellationToken) =>
         Ok(await service.ObtenerAsync(cancellationToken));
 
+    [HttpGet("consulta")]
+    public async Task<IActionResult> ObtenerAsignadas(CancellationToken cancellationToken) =>
+        Ok(await service.ObtenerAsignadasAsync(cancellationToken));
+
     [HttpPut]
     public async Task<IActionResult> Guardar([FromBody] WhatsAppConfiguracionRequest request, CancellationToken cancellationToken)
     {
@@ -32,7 +36,7 @@ public sealed class EmpresaWhatsAppConfiguracionController(
     {
         if (tenant.EmpresaId is not { } empresaId || empresaId == Guid.Empty)
             return BadRequest(new { message = "Selecciona una empresa antes de probar WhatsApp." });
-        try { return Ok(new { message = await whatsAppService.ProbarConfiguracionAsync(empresaId, cancellationToken) }); }
+        try { return Ok(await whatsAppService.ProbarConfiguracionAsync(empresaId, cancellationToken)); }
         catch (InvalidOperationException exception) { return BadRequest(new { message = exception.Message }); }
         catch (HttpRequestException exception) { return Problem(statusCode: 502, title: "No se pudo conectar con Meta", detail: exception.Message); }
     }

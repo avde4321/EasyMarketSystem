@@ -26,11 +26,34 @@
                                 <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3 20 7v5c0 4-3 7-8 9-5-2-8-5-8-9V7Z" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></span>
                                 <span class="nav-text">Administración SaaS</span>
                             </span>
-                            <span class="nav-caret" aria-hidden="true">⌄</span>
+                            <span class="nav-caret" aria-hidden="true">
+                                <svg viewBox="0 0 20 20" class="caret-svg">
+                                    <path d="M6 8.5 10 12.5 14 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                </svg>
+                            </span>
                         </button>
                         <div class="nav-group-panel"><div class="nav-submenu">
-                            <NavLink class="nav-sublink" href="saas/dashboard" title="Dashboard SaaS"><span class="nav-text">Dashboard SaaS</span></NavLink>
-                            <NavLink class="nav-sublink" href="saas/consumo" title="Consumo y crecimiento"><span class="nav-text">Consumo y crecimiento</span></NavLink>
+                            <NavLink class="nav-sublink" href="saas/dashboard" title="Dashboard SaaS">
+                                <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" class="icon-svg">
+                                        <rect x="4.5" y="4.5" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                        <rect x="13.5" y="4.5" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                        <rect x="4.5" y="13.5" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                        <path d="M14 17h5m-2.5-2.5V20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                    </svg>
+                                </span>
+                                <span class="nav-text">Dashboard SaaS</span>
+                            </NavLink>
+                            <NavLink class="nav-sublink" href="saas/consumo" title="Consumo y crecimiento">
+                                <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" class="icon-svg">
+                                        <path d="M4.5 19.5h15M6.5 16v-4m5 4V8m5 8V5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                        <path d="m5.5 8.5 4-3 4 2 5-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                        <path d="M16 3.5h2.5V6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                    </svg>
+                                </span>
+                                <span class="nav-text">Consumo y crecimiento</span>
+                            </NavLink>
                             <NavLink class="nav-sublink" href="saas/solicitudes-pago" title="Solicitudes de pago">
                                 <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M7 15h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
                                 <span class="nav-text">Solicitudes de pago</span>
@@ -58,11 +81,13 @@
 
             <AuthorizeView Policy="@SecurityPolicyNames.ComercialAccess">
                 <Authorized Context="commercialAuth">
+                    <AuthorizeView Policy="@SecurityPolicyNames.MenuComercialAccess">
+                        <Authorized Context="commercialMenuAuth">
                     <section class="nav-group @(IsExpanded("comercial") ? "is-open" : string.Empty)">
                         <button type="button"
                                 class="nav-group-trigger"
                                 @onclick='() => ToggleGroup("comercial")'
-                                title="Comercial">
+                                title="Relaciones comerciales">
                             <span class="nav-link nav-link-root">
                                 <span class="nav-icon" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" class="icon-svg">
@@ -70,7 +95,7 @@
                                         <circle cx="17.5" cy="16.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8" />
                                     </svg>
                                 </span>
-                                <span class="nav-text">Comercial</span>
+                                <span class="nav-text">Relaciones comerciales</span>
                             </span>
                             <span class="nav-caret" aria-hidden="true">
                                 <svg viewBox="0 0 20 20" class="caret-svg">
@@ -107,7 +132,7 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
-                                <AuthorizeView Policy="@SecurityPolicyNames.PosFacturar">
+                                <AuthorizeView Policy="@SecurityPolicyNames.ProformasConsultar">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="proformas" title="Proformas">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
@@ -151,11 +176,15 @@
                             </div>
                         </div>
                     </section>
+                        </Authorized>
+                    </AuthorizeView>
                 </Authorized>
             </AuthorizeView>
 
             <AuthorizeView Policy="@SecurityPolicyNames.OperacionesAccess">
                 <Authorized Context="operationsAuth">
+                    <AuthorizeView Policy="@SecurityPolicyNames.MenuVentasCajaAccess">
+                        <Authorized Context="salesMenuAuth">
                     <section class="nav-group @(IsExpanded("operaciones") ? "is-open" : string.Empty)">
                         <button type="button"
                                 class="nav-group-trigger"
@@ -284,6 +313,8 @@
                             </div>
                         </div>
                     </section>
+                        </Authorized>
+                    </AuthorizeView>
                 </Authorized>
             </AuthorizeView>
 
@@ -291,6 +322,8 @@
 
             <AuthorizeView Policy="@SecurityPolicyNames.OperacionesAccess">
                 <Authorized Context="purchaseAuth">
+                    <AuthorizeView Policy="@SecurityPolicyNames.MenuComprasAccess">
+                        <Authorized Context="purchaseMenuAuth">
                     <section class="nav-group @(IsExpanded("compras") ? "is-open" : string.Empty)">
                         <button type="button"
                                 class="nav-group-trigger"
@@ -415,12 +448,16 @@
                             </div>
                         </div>
                     </section>
+                        </Authorized>
+                    </AuthorizeView>
                 </Authorized>
             </AuthorizeView>
 
             <section class="nav-section-divider" aria-hidden="true"></section>
             <AuthorizeView Policy="@SecurityPolicyNames.ConfiguracionAccess">
                 <Authorized Context="accountingAuth">
+                    <AuthorizeView Policy="@SecurityPolicyNames.MenuFinanzasAccess">
+                        <Authorized Context="financeMenuAuth">
                     <section class="nav-group @(IsExpanded("contabilidad") ? "is-open" : string.Empty)">
                         <button type="button"
                                 class="nav-group-trigger"
@@ -586,6 +623,8 @@
                             </div>
                         </div>
                     </section>
+                        </Authorized>
+                    </AuthorizeView>
                 </Authorized>
             </AuthorizeView>
 
@@ -636,8 +675,81 @@
                 </Authorized>
             </AuthorizeView>
 
+            <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
+                <Authorized Context="securityMenuAuth">
+                    <section class="nav-group @(IsExpanded("seguridad") ? "is-open" : string.Empty)">
+                        <button type="button"
+                                class="nav-group-trigger"
+                                @onclick='() => ToggleGroup("seguridad")'
+                                title="Seguridad">
+                            <span class="nav-link nav-link-root">
+                                <span class="nav-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" class="icon-svg">
+                                        <path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                        <path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                    </svg>
+                                </span>
+                                <span class="nav-text">Seguridad</span>
+                            </span>
+                            <span class="nav-caret" aria-hidden="true">
+                                <svg viewBox="0 0 20 20" class="caret-svg">
+                                    <path d="M6 8.5 10 12.5 14 8.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                </svg>
+                            </span>
+                        </button>
+
+                        <div class="nav-group-panel">
+                            <div class="nav-submenu">
+                                <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="usuarios" title="Usuarios">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <circle cx="9" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                                    <circle cx="16.5" cy="9.5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                                    <path d="M4.8 18.5c1.1-2.8 3.2-4.2 5.7-4.2s4.6 1.4 5.7 4.2M14.8 18.2c.5-1.8 1.8-2.9 3.6-3.2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Usuarios</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="seguridad/roles" title="Roles y permisos">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                    <path d="M9 12h6M12 9v6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Roles y permisos</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="seguridad/auditoria" title="Auditoria seguridad">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <path d="M12 3.8 18.5 6v5.3c0 4.2-2.4 7.7-6.5 9-4.1-1.3-6.5-4.8-6.5-9V6L12 3.8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                    <path d="M9 11.8 11 13.8l4-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Auditoria seguridad</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </div>
+                        </div>
+                    </section>
+                </Authorized>
+            </AuthorizeView>
+
             <AuthorizeView Policy="@SecurityPolicyNames.ConfiguracionAccess">
                 <Authorized Context="configAuth">
+                    <AuthorizeView Policy="@SecurityPolicyNames.MenuConfiguracionAccess">
+                        <Authorized Context="settingsMenuAuth">
                     <section class="nav-group @(IsExpanded("configuracion") ? "is-open" : string.Empty)">
                         <button type="button"
                                 class="nav-group-trigger"
@@ -700,20 +812,6 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
-                                <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
-                                    <Authorized>
-                                        <NavLink class="nav-sublink" href="usuarios" title="Usuarios">
-                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" class="icon-svg">
-                                                    <circle cx="9" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
-                                                    <circle cx="16.5" cy="9.5" r="2.1" fill="none" stroke="currentColor" stroke-width="1.8" />
-                                                    <path d="M4.8 18.5c1.1-2.8 3.2-4.2 5.7-4.2s4.6 1.4 5.7 4.2M14.8 18.2c.5-1.8 1.8-2.9 3.6-3.2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
-                                                </svg>
-                                            </span>
-                                            <span class="nav-text">Usuarios</span>
-                                        </NavLink>
-                                    </Authorized>
-                                </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.CatalogosAdministrar">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="catalogos" title="Catalogos">
@@ -739,22 +837,11 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
-                                <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
-                                    <Authorized>
-                                        <NavLink class="nav-sublink" href="seguridad/auditoria" title="Auditoria seguridad">
-                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
-                                                <svg viewBox="0 0 24 24" class="icon-svg">
-                                                    <path d="M12 3.8 18.5 6v5.3c0 4.2-2.4 7.7-6.5 9-4.1-1.3-6.5-4.8-6.5-9V6L12 3.8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
-                                                    <path d="M9 11.8 11 13.8l4-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
-                                                </svg>
-                                            </span>
-                                            <span class="nav-text">Auditoria seguridad</span>
-                                        </NavLink>
-                                    </Authorized>
-                                </AuthorizeView>
                             </div>
                         </div>
                     </section>
+                        </Authorized>
+                    </AuthorizeView>
                 </Authorized>
             </AuthorizeView>
             }
@@ -845,7 +932,8 @@
             "contabilidad/plan-cuentas" or "contabilidad/registro-asiento" or "contabilidad/libro-diario" or "contabilidad/libro-mayor" or "contabilidad/balance-general" or "contabilidad/estado-resultados" or "contabilidad/cierre-periodo" or "financiero/reportes/iva" or "facturacion/comisiones" => "contabilidad",
             "facturacion/monitor" => "sri",
             "reporteria/ventas" or "reporteria/compras-ventas" => "reporteria",
-            "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "usuarios" or "catalogos" or "sri/catalogo-errores" or "seguridad/auditoria" => "configuracion",
+            "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "catalogos" or "sri/catalogo-errores" => "configuracion",
+            "usuarios" or "seguridad/auditoria" => "seguridad",
             _ => expandedGroup
         };
     }

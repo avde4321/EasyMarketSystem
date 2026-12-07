@@ -1,5 +1,6 @@
 @page "/proformas/nueva"
 @page "/proformas/{ProformaId:guid}"
+@attribute [Authorize(Policy = SecurityPolicyNames.ProformasManage)]
 @using Microsoft.AspNetCore.Components.Web
 @using TestDeIa.Client.Services
 @using TestDeIa.Client.Services.Facturacion

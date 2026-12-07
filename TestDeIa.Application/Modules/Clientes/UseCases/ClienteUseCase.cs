@@ -34,12 +34,6 @@ public sealed class ClienteUseCase : IClienteUseCase
         this.currentUserAccessor = currentUserAccessor;
     }
 
-    public async Task<IReadOnlyCollection<ClienteResponse>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        var clientes = await clienteRepository.GetAllAsync(cancellationToken);
-        return clientes.Select(MapToResponse).ToArray();
-    }
-
     public async Task<PagedResultResponse<ClienteResponse>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {
         var page = await clienteRepository.GetPagedAsync(term, skip, take, cancellationToken);

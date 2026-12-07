@@ -20,4 +20,8 @@ public sealed class WhatsAppConfiguracionRequest
     public string RecordatorioPagoTemplateName { get; set; } = string.Empty;
 
     public bool Habilitado { get; set; }
+
+    public bool EnviarComprobantesAutomaticamente { get; set; } = true;
+
+    public bool PermitirRecordatoriosCobro { get; set; } = true;
 }

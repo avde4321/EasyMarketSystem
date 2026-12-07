@@ -41,6 +41,33 @@ public sealed class InventarioApiClient
             ?? new PagedResultResponse<ProductoResponse> { Skip = skip, Take = take };
     }
 
+    public async Task<PagedResultResponse<ProductoInventarioListaResponse>> GetProductosConsultaAsync(
+        string? term,
+        int skip,
+        int take,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var encodedTerm = Uri.EscapeDataString(term ?? string.Empty);
+        var bodegaQuery = bodegaId.HasValue && bodegaId.Value != Guid.Empty ? $"&bodegaId={bodegaId.Value}" : string.Empty;
+        return await httpClient.GetFromJsonAsync<PagedResultResponse<ProductoInventarioListaResponse>>(
+            $"api/inventario/productos/consulta?term={encodedTerm}&skip={skip}&take={take}{bodegaQuery}",
+            cancellationToken)
+            ?? new PagedResultResponse<ProductoInventarioListaResponse> { Skip = skip, Take = take };
+    }
+
+    public async Task<InventarioConsultaResumenResponse> GetResumenConsultaAsync(
+        string? term,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var encodedTerm = Uri.EscapeDataString(term ?? string.Empty);
+        var bodegaQuery = bodegaId.HasValue && bodegaId.Value != Guid.Empty ? $"&bodegaId={bodegaId.Value}" : string.Empty;
+        return await httpClient.GetFromJsonAsync<InventarioConsultaResumenResponse>(
+            $"api/inventario/productos/resumen?term={encodedTerm}{bodegaQuery}",
+            cancellationToken) ?? new InventarioConsultaResumenResponse();
+    }
+
     public async Task<IReadOnlyCollection<KardexMovimientoResponse>> GetKardexAsync(Guid productoId, Guid? bodegaId = null)
     {
         var bodegaQuery = bodegaId.HasValue && bodegaId.Value != Guid.Empty ? $"?bodegaId={bodegaId.Value}" : string.Empty;

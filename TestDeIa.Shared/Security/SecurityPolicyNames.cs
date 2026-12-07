@@ -17,6 +17,12 @@ public static class SecurityPolicyNames
     public const string ComprasCuentasPorPagar = "compras.cxp";
     public const string ComprasEstudioMercado = "compras.estudio";
     public const string PosFacturar = "pos.facturar";
+    public const string ProformasConsultar = "proformas.consultar";
+    public const string ProformasCrear = "proformas.crear";
+    public const string ProformasEditar = "proformas.editar";
+    public const string ProformasAnular = "proformas.anular";
+    public const string ProformasManage = "proformas.manage";
+    public const string ProformasConvertir = "proformas.convertir";
     public const string FacturacionMonitor = "facturacion.monitor";
     public const string EmpresaConfigurar = "empresa.configurar";
     public const string CatalogosAdministrar = "catalogos.administrar";
@@ -24,4 +30,9 @@ public static class SecurityPolicyNames
     public const string UsuariosAdministrar = "usuarios.administrar";
     public const string CajaOperar = "caja.operar";
     public const string ReporteriaVentas = "reporteria.ventas";
+    public const string MenuComercialAccess = "menu.comercial.access";
+    public const string MenuVentasCajaAccess = "menu.ventas-caja.access";
+    public const string MenuComprasAccess = "menu.compras.access";
+    public const string MenuFinanzasAccess = "menu.finanzas.access";
+    public const string MenuConfiguracionAccess = "menu.configuracion.access";
 }

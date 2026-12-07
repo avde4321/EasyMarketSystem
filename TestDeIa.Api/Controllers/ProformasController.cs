@@ -12,7 +12,7 @@ namespace TestDeIa.Api.Controllers;
 public sealed class ProformasController(IProformaService proformaService) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasConsultar)]
     public async Task<IActionResult> GetPaged(
         [FromQuery] string? term,
         [FromQuery] int skip = 0,
@@ -24,7 +24,7 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
     }
 
     [HttpGet("{id:guid}")]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasConsultar)]
     public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken = default)
     {
         var proforma = await proformaService.GetByIdAsync(id, cancellationToken);
@@ -32,7 +32,7 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
     }
 
     [HttpPost]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasCrear)]
     public async Task<IActionResult> Create([FromBody] ProformaRequest request, CancellationToken cancellationToken = default)
     {
         try
@@ -46,7 +46,7 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasEditar)]
     public async Task<IActionResult> Update(Guid id, [FromBody] ProformaRequest request, CancellationToken cancellationToken = default)
     {
         try
@@ -61,7 +61,7 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
     }
 
     [HttpPost("{id:guid}/anular")]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasAnular)]
     public async Task<IActionResult> Anular(Guid id, CancellationToken cancellationToken = default)
     {
         try
@@ -76,7 +76,7 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri)]
     [HttpPost("{id:guid}/convertir-a-factura")]
-    [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+    [Authorize(Policy = SecurityPolicyNames.ProformasConvertir)]
     public async Task<IActionResult> ConvertirAFactura(
         Guid id,
         [FromBody] ConvertirProformaAFacturaDto request,

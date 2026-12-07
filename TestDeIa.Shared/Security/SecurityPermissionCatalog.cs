@@ -18,6 +18,11 @@ public static class SecurityPermissionCatalog
         new(SecurityPermissions.ComprasCuentasPorPagar, "Control de cuentas por pagar y abonos.", "Compras"),
         new(SecurityPermissions.ComprasEstudioMercado, "Analitica IA y estudio de mercado.", "Compras"),
         new(SecurityPermissions.PosFacturar, "Operacion del punto de venta y facturacion.", "Ventas"),
+        new(SecurityPermissions.ProformasConsultar, "Consultar proformas y descargar sus documentos.", "Proformas"),
+        new(SecurityPermissions.ProformasCrear, "Crear proformas.", "Proformas"),
+        new(SecurityPermissions.ProformasEditar, "Editar proformas pendientes.", "Proformas"),
+        new(SecurityPermissions.ProformasAnular, "Anular proformas pendientes.", "Proformas"),
+        new(SecurityPermissions.ProformasConvertir, "Convertir proformas a facturas desde el POS.", "Ventas"),
         new(SecurityPermissions.FacturacionMonitor, "Consulta del monitor de comprobantes.", "Ventas"),
         new(SecurityPermissions.EmpresaConfigurar, "Configuracion de empresa emisora y puntos de emision.", "Configuracion"),
         new(SecurityPermissions.CatalogosAdministrar, "Administracion de catalogos internos.", "Configuracion"),
@@ -30,15 +35,20 @@ public static class SecurityPermissionCatalog
     public static readonly IReadOnlyDictionary<string, IReadOnlyCollection<string>> RoleMappings =
         new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase)
         {
-            [SecurityRoleNames.SuperAdministrador] = Definitions.Select(current => current.Id).ToArray(),
-            [SecurityRoleNames.Administrador] = Definitions.Select(current => current.Id).ToArray(),
-            [SecurityRoleNames.AdministradorEmpresa] = Definitions.Where(current => current.Id != SecurityPermissions.CatalogosAdministrar).Select(current => current.Id).ToArray(),
-            [SecurityRoleNames.Gerente] = Definitions.Select(current => current.Id).ToArray(),
+            [SecurityRoleNames.SuperAdministrador] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
+            [SecurityRoleNames.Administrador] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
+            [SecurityRoleNames.AdministradorEmpresa] = Definitions.Where(current => current.Id != SecurityPermissions.CatalogosAdministrar && current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
+            [SecurityRoleNames.Gerente] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
             [SecurityRoleNames.Cajero] =
             [
                 SecurityPermissions.DashboardView,
                 SecurityPermissions.ClientesView,
                 SecurityPermissions.PosFacturar,
+                SecurityPermissions.ProformasConsultar,
+                SecurityPermissions.ProformasCrear,
+                SecurityPermissions.ProformasEditar,
+                SecurityPermissions.ProformasAnular,
+                SecurityPermissions.ProformasConvertir,
                 SecurityPermissions.FacturacionMonitor,
                 SecurityPermissions.CajaOperar
             ],
@@ -47,6 +57,10 @@ public static class SecurityPermissionCatalog
                 SecurityPermissions.DashboardView,
                 SecurityPermissions.ClientesView,
                 SecurityPermissions.PosFacturar,
+                SecurityPermissions.ProformasConsultar,
+                SecurityPermissions.ProformasCrear,
+                SecurityPermissions.ProformasEditar,
+                SecurityPermissions.ProformasAnular,
                 SecurityPermissions.FacturacionMonitor
             ],
             [SecurityRoleNames.Bodeguero] =

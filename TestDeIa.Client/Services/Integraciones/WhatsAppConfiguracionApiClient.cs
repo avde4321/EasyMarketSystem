@@ -9,6 +9,9 @@ public sealed class WhatsAppConfiguracionApiClient(HttpClient httpClient)
     public async Task<WhatsAppConfiguracionResponse?> ObtenerAsync(CancellationToken cancellationToken = default) =>
         await httpClient.GetFromJsonAsync<WhatsAppConfiguracionResponse?>("api/empresa/whatsapp", cancellationToken);
 
+    public async Task<IReadOnlyCollection<WhatsAppConfiguracionResponse>> ObtenerAsignadasAsync(CancellationToken cancellationToken = default) =>
+        await httpClient.GetFromJsonAsync<IReadOnlyCollection<WhatsAppConfiguracionResponse>>("api/empresa/whatsapp/consulta", cancellationToken) ?? [];
+
     public async Task<WhatsAppConfiguracionResponse> GuardarAsync(WhatsAppConfiguracionRequest request, CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PutAsJsonAsync("api/empresa/whatsapp", request, cancellationToken);
@@ -19,10 +22,12 @@ public sealed class WhatsAppConfiguracionApiClient(HttpClient httpClient)
         throw new HttpRequestException(string.IsNullOrWhiteSpace(detail) ? "No se pudo guardar la configuración de WhatsApp." : detail, null, response.StatusCode);
     }
 
-    public async Task ProbarAsync(CancellationToken cancellationToken = default)
+    public async Task<WhatsAppConfiguracionPruebaResponse> ProbarAsync(CancellationToken cancellationToken = default)
     {
         using var response = await httpClient.PostAsync("api/empresa/whatsapp/probar", null, cancellationToken);
-        if (response.IsSuccessStatusCode) return;
+        if (response.IsSuccessStatusCode)
+            return await response.Content.ReadFromJsonAsync<WhatsAppConfiguracionPruebaResponse>(cancellationToken: cancellationToken)
+                ?? throw new InvalidOperationException("Meta validó el número, pero no se recibió su información.");
         var detail = await response.Content.ReadAsStringAsync(cancellationToken);
         throw new HttpRequestException(string.IsNullOrWhiteSpace(detail) ? "No se pudo probar la conexión con Meta." : detail, null, response.StatusCode);
     }

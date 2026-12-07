@@ -19,9 +19,19 @@ public interface IInventarioRepository
 
     Task<Bodega?> UpdateBodegaAsync(Bodega bodega, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyCollection<Producto>> GetProductosAsync(Guid? bodegaId = null, CancellationToken cancellationToken = default);
-
     Task<PagedResultResponse<Producto>> GetProductosPagedAsync(string? term, int skip, int take, Guid? bodegaId = null, CancellationToken cancellationToken = default);
+
+    Task<PagedResultResponse<ProductoInventarioListaResponse>> GetProductosConsultaPagedAsync(
+        string? term,
+        int skip,
+        int take,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<InventarioConsultaResumenResponse> GetResumenConsultaAsync(
+        string? term,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default);
 
     Task<Producto?> GetProductoByIdAsync(Guid id, CancellationToken cancellationToken = default);
 

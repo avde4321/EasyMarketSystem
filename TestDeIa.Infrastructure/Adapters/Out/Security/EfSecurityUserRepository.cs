@@ -36,15 +36,6 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         return user is null ? null : MapUser(user);
     }
 
-    public async Task<IReadOnlyCollection<SecurityUser>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        var users = await BaseQuery()
-            .OrderBy(current => current.DisplayName)
-            .ToListAsync(cancellationToken);
-
-        return users.Select(MapUser).ToArray();
-    }
-
     public async Task<PagedResultResponse<SecurityUser>> GetPagedAsync(string? term, int skip, int take, CancellationToken cancellationToken = default)
     {
         var normalizedTerm = term?.Trim();
@@ -86,18 +77,140 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
 
     public async Task<IReadOnlyCollection<SecurityRole>> GetRolesAsync(CancellationToken cancellationToken = default)
     {
-        var roles = await dbContext.SecurityRoles
+        return (await GetVisibleRoleEntitiesAsync(cancellationToken))
+            .Where(role => role.IsActive)
+            .Select(MapRole)
+            .ToArray();
+    }
+
+    public async Task<IReadOnlyCollection<SecurityRole>> GetManagedRolesAsync(CancellationToken cancellationToken = default)
+    {
+        return (await GetVisibleRoleEntitiesAsync(cancellationToken)).Select(MapRole).ToArray();
+    }
+
+    private async Task<List<SecurityRoleEntity>> GetVisibleRoleEntitiesAsync(CancellationToken cancellationToken)
+    {
+        return await dbContext.SecurityRoles
             .AsNoTracking()
             .Where(x => x.Name != SecurityRoleNames.SuperAdministrador)
+            .Where(role => role.EmpresaId == null || role.EmpresaId == tenantContextAccessor.EmpresaId)
             .Include(current => current.RolePermissions)
             .OrderBy(current => current.Name)
             .ToListAsync(cancellationToken);
+    }
 
-        return roles.Select(role => new SecurityRole(
-            role.Id,
-            role.Name,
-            role.IsActive,
-            role.RolePermissions.Select(current => current.PermisoId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray())).ToArray();
+    private static SecurityRole MapRole(SecurityRoleEntity role) => new(
+        role.Id,
+        role.Name,
+        role.IsActive,
+        role.RolePermissions.Select(current => current.PermisoId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
+        role.EmpresaId);
+
+    public async Task<SecurityRole> CreateRoleAsync(string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId;
+        if (!empresaId.HasValue || empresaId.Value == Guid.Empty)
+            throw new InvalidOperationException("Selecciona una empresa para crear un perfil personalizado.");
+
+        var normalizedName = name.Trim().ToUpperInvariant();
+        var duplicate = await dbContext.SecurityRoles.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(role => role.EmpresaId == empresaId.Value && role.NormalizedName == normalizedName, cancellationToken);
+        if (duplicate)
+            throw new InvalidOperationException("Ya existe un perfil con ese nombre en esta empresa.");
+
+        var role = new SecurityRoleEntity
+        {
+            Id = Guid.NewGuid(),
+            EmpresaId = empresaId.Value,
+            Name = name.Trim(),
+            NormalizedName = normalizedName,
+            IsActive = true
+        };
+        foreach (var permission in permissions.Distinct(StringComparer.OrdinalIgnoreCase))
+            role.RolePermissions.Add(new SecurityRolPermisoEntity { RoleId = role.Id, PermisoId = permission });
+
+        dbContext.SecurityRoles.Add(role);
+        if (tenantContextAccessor.UserId is { } actorId)
+            dbContext.SecurityAuditLogs.Add(BuildAudit(empresaId.Value, actorId, SecurityAuditEventType.CambioPerfil, null,
+                $"Perfil personalizado '{role.Name}' creado con {permissions.Distinct(StringComparer.OrdinalIgnoreCase).Count()} permisos."));
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            throw new InvalidOperationException("Ya existe un perfil con ese nombre en esta empresa.", exception);
+        }
+
+        return new SecurityRole(role.Id, role.Name, role.IsActive, permissions, role.EmpresaId);
+    }
+
+    public async Task<SecurityRole?> UpdateRoleAsync(Guid id, string name, IReadOnlyCollection<string> permissions, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId;
+        if (!empresaId.HasValue || empresaId.Value == Guid.Empty) return null;
+
+        var role = await dbContext.SecurityRoles
+            .Include(current => current.RolePermissions)
+            .FirstOrDefaultAsync(current => current.Id == id && current.EmpresaId == empresaId.Value, cancellationToken);
+        if (role is null) return null;
+
+        var normalizedName = name.Trim().ToUpperInvariant();
+        if (await dbContext.SecurityRoles.AsNoTracking()
+            .AnyAsync(current => current.EmpresaId == empresaId.Value && current.Id != id && current.NormalizedName == normalizedName, cancellationToken))
+            throw new InvalidOperationException("Ya existe un perfil con ese nombre en esta empresa.");
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        role.Name = name.Trim();
+        role.NormalizedName = normalizedName;
+        dbContext.SecurityRolPermisos.RemoveRange(role.RolePermissions);
+        role.RolePermissions.Clear();
+        foreach (var permission in permissions.Distinct(StringComparer.OrdinalIgnoreCase))
+            role.RolePermissions.Add(new SecurityRolPermisoEntity { RoleId = role.Id, PermisoId = permission });
+        if (tenantContextAccessor.UserId is { } actorId)
+            dbContext.SecurityAuditLogs.Add(BuildAudit(empresaId.Value, actorId, SecurityAuditEventType.CambioPerfil, null,
+                $"Permisos del perfil personalizado '{role.Name}' actualizados ({permissions.Distinct(StringComparer.OrdinalIgnoreCase).Count()} permisos)."));
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await RevokeRoleUsersAsync(role.Id, empresaId.Value, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new SecurityRole(role.Id, role.Name, role.IsActive, permissions, role.EmpresaId);
+    }
+
+    public async Task<bool> SetRoleActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId;
+        if (!empresaId.HasValue || empresaId.Value == Guid.Empty) return false;
+        var role = await dbContext.SecurityRoles
+            .FirstOrDefaultAsync(current => current.Id == id && current.EmpresaId == empresaId.Value, cancellationToken);
+        if (role is null) return false;
+        if (role.IsActive == isActive) return true;
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        role.IsActive = isActive;
+        if (tenantContextAccessor.UserId is { } actorId)
+            dbContext.SecurityAuditLogs.Add(BuildAudit(empresaId.Value, actorId, SecurityAuditEventType.CambioPerfil, null,
+                $"Perfil personalizado '{role.Name}' {(isActive ? "reactivado" : "desactivado")}."));
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await RevokeRoleUsersAsync(role.Id, empresaId.Value, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Revoca sesiones de usuarios asignados al rol de la empresa; se omite el filtro global solo con usuarios vinculados explícitamente a esa empresa.</summary>
+    private async Task RevokeRoleUsersAsync(Guid roleId, Guid empresaId, CancellationToken cancellationToken)
+    {
+        var userIds = await dbContext.SecurityUserRoles.AsNoTracking()
+            .Where(link => link.RoleId == roleId)
+            .Select(link => link.UserId)
+            .ToArrayAsync(cancellationToken);
+        if (userIds.Length == 0) return;
+
+        var now = DateTimeOffset.UtcNow;
+        await dbContext.SecurityUsers.IgnoreQueryFilters()
+            .Where(user => userIds.Contains(user.Id) &&
+                (user.EmpresaId == empresaId || user.EmpresasAcceso.Any(link => link.EmpresaId == empresaId)))
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.TokensInvalidosDesde, now), cancellationToken);
     }
 
     /// <summary>
@@ -242,6 +355,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         await using var tx = dbContext.Database.CurrentTransaction is null ? await dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
         var entity = await dbContext.SecurityUsers
             .Include(current => current.UserRoles)
+            .ThenInclude(userRole => userRole.Role)
             .Include(current => current.EmpresasAcceso)
             .FirstOrDefaultAsync(current => current.Id == user.Id, cancellationToken);
 
@@ -277,8 +391,8 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         entity.PasswordHash = user.PasswordHash;
         entity.IsActive = user.IsActive;
         entity.BloqueadoManualmente = user.BloqueadoManualmente;
-        entity.TokensInvalidosDesde = user.TokensInvalidosDesde;
-        entity.UserRoles.Clear();
+        entity.TokensInvalidosDesde = DateTimeOffset.UtcNow;
+        RemoveRoleAssignmentsForActiveEmpresa(entity);
         entity.EmpresasAcceso.Clear();
 
         foreach (var role in roleEntities)
@@ -319,7 +433,8 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         }
 
         var roleEntities = await ResolveRolesAsync(roles, cancellationToken);
-        entity.UserRoles.Clear();
+        RemoveRoleAssignmentsForActiveEmpresa(entity);
+        entity.TokensInvalidosDesde = DateTimeOffset.UtcNow;
 
         foreach (var role in roleEntities)
         {
@@ -579,6 +694,18 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         return roles;
     }
 
+    /// <summary>Reemplaza roles globales y del tenant activo, preservando perfiles personalizados de las otras empresas asociadas al usuario.</summary>
+    private void RemoveRoleAssignmentsForActiveEmpresa(Persistence.Entities.SecurityUserEntity user)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? user.EmpresaId;
+        foreach (var assignment in user.UserRoles
+            .Where(link => link.Role.EmpresaId is null || link.Role.EmpresaId == empresaId)
+            .ToArray())
+        {
+            user.UserRoles.Remove(assignment);
+        }
+    }
+
     private async Task SaveCredentialsAsync(CancellationToken cancellationToken)
     {
         try { await dbContext.SaveChangesAsync(cancellationToken); }
@@ -648,15 +775,22 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
 
     private static SecurityUser MapUser(Persistence.Entities.SecurityUserEntity user)
     {
-        var roles = user.UserRoles
-            .Where(userRole => userRole.Role.IsActive)
+        var activeRoleLinks = user.UserRoles.Where(userRole => userRole.Role.IsActive).ToArray();
+        var roles = activeRoleLinks
             .Select(userRole => userRole.Role.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var assignedPermissions = user.UserRoles
-            .Where(userRole => userRole.Role.IsActive)
+        var assignedPermissions = activeRoleLinks
+            .Where(userRole => userRole.Role.EmpresaId is null)
             .SelectMany(userRole => userRole.Role.RolePermissions.Select(current => current.PermisoId))
             .ToArray();
         var permissions = ResolvePermissions(roles, assignedPermissions);
+        var tenantPermissions = activeRoleLinks
+            .Where(userRole => userRole.Role.EmpresaId.HasValue)
+            .SelectMany(userRole => userRole.Role.RolePermissions.Select(permission =>
+                new SecurityTenantPermission(userRole.Role.EmpresaId!.Value, permission.PermisoId)))
+            .Distinct()
+            .ToArray();
 
         var personaRoles = new List<string> { "Usuario" };
 
@@ -701,7 +835,8 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
             user.BloqueadoHasta,
             user.UltimoAcceso,
             user.BloqueadoManualmente,
-            user.TokensInvalidosDesde);
+            user.TokensInvalidosDesde,
+            tenantPermissions);
     }
 
     internal static string[] ResolvePermissions(IEnumerable<string> roles, IEnumerable<string> assignedPermissions)

@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -18,11 +19,16 @@ using TestDeIa.Shared.Requests.Facturacion;
 using TestDeIa.Shared.Requests.Proformas;
 using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Facturacion;
+using TestDeIa.Tests.Saas;
 
 namespace TestDeIa.Tests.Proformas;
 
 public sealed class ProformaIntegrityTests
 {
+    private readonly Xunit.Abstractions.ITestOutputHelper output;
+
+    public ProformaIntegrityTests(Xunit.Abstractions.ITestOutputHelper output) => this.output = output;
+
     [Fact]
     public async Task QuerySearchesByCustomerAndStatusAndReturnsTenantScopedFriendlyNames()
     {
@@ -66,7 +72,9 @@ public sealed class ProformaIntegrityTests
         var fakeBilling = new PersistingFacturacionUseCase(fixture.Db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
         var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, fakeBilling);
 
+        var conversion = Stopwatch.StartNew();
         var result = await service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId));
+        conversion.Stop();
 
         var saved = await fixture.Db.Proformas.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == fixture.ProformaId && item.EmpresaId == fixture.CompanyId);
         Assert.Equal(EstadoProforma.Facturada, saved.Estado);
@@ -75,6 +83,7 @@ public sealed class ProformaIntegrityTests
         Assert.Equal(11.5m, fakeBilling.LastRequest.MontoRecibido);
         Assert.Equal(0m, fakeBilling.LastRequest.VueltoEntregado);
         Assert.Equal(1, await fixture.Db.Facturas.IgnoreQueryFilters().CountAsync(item => item.EmpresaId == fixture.CompanyId));
+        output.WriteLine($"Conversión proforma→factura (fixture SQLite): duracionTotalMs={conversion.Elapsed.TotalMilliseconds:F2}; facturasCreadas=1; proformaFacturada={saved.Estado == EstadoProforma.Facturada}.");
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId)));
         Assert.Equal(1, await fixture.Db.Facturas.IgnoreQueryFilters().CountAsync(item => item.EmpresaId == fixture.CompanyId));
@@ -124,6 +133,39 @@ public sealed class ProformaIntegrityTests
 
         Assert.Equal(EstadoProforma.Pendiente, (await fixture.Db.Proformas.IgnoreQueryFilters().AsNoTracking().SingleAsync(item => item.Id == fixture.ProformaId)).Estado);
         Assert.Empty(await fixture.Db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == fixture.CompanyId).ToListAsync());
+    }
+
+    [SqlQuotaFact]
+    public async Task ConcurrentSqlConversionsOfSameProformaCreateExactlyOneInvoice()
+    {
+        await using var fixture = await SqlServerFixture.CreateAsync();
+        var elapsed = Stopwatch.StartNew();
+        var conversions = await Task.WhenAll(Enumerable.Range(0, 2).Select(async _ =>
+        {
+            await using var db = fixture.Open();
+            var tenant = new TenantContextAccessor { EmpresaId = fixture.CompanyId, UserId = fixture.UserId };
+            var billing = new PersistingFacturacionUseCase(db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
+            var service = CreateService(db, tenant, fixture.UserId, billing);
+            try
+            {
+                var result = await service.ConvertirProformaAFacturaAsync(fixture.ConversionRequest());
+                return result.FacturaId;
+            }
+            catch (InvalidOperationException)
+            {
+                return (Guid?)null;
+            }
+        }));
+        elapsed.Stop();
+
+        Assert.Single(conversions, id => id.HasValue);
+        await using var verify = fixture.Open();
+        var saved = await verify.Proformas.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(item => item.Id == fixture.ProformaId && item.EmpresaId == fixture.CompanyId);
+        Assert.Equal(EstadoProforma.Facturada, saved.Estado);
+        Assert.NotNull(saved.FacturaId);
+        Assert.Equal(1, await verify.Facturas.IgnoreQueryFilters().CountAsync(item => item.EmpresaId == fixture.CompanyId));
+        output.WriteLine($"Conversión proforma concurrente SQL Server: solicitudes=2; facturasCreadas=1; duracionTotalMs={elapsed.Elapsed.TotalMilliseconds:F2}.");
     }
 
     private static ProformaService CreateService(TestDeIaDbContext db, TenantContextAccessor tenant, Guid userId, IFacturacionUseCase billing) =>
@@ -253,6 +295,109 @@ public sealed class ProformaIntegrityTests
             await db.SaveChangesAsync(cancellationToken);
             if (beforeReturn is not null) await beforeReturn(cancellationToken);
             return new FacturaEmissionResponse { FacturaId = id, Estado = "NO_FIRMADO", Secuencial = 1 };
+        }
+    }
+
+    private sealed class SqlServerFixture : IAsyncDisposable
+    {
+        private readonly string connectionString = Environment.GetEnvironmentVariable("EASYMARKET_TEST_SQL")!;
+        public Guid CompanyId { get; } = Guid.NewGuid();
+        public Guid CustomerId { get; } = Guid.NewGuid();
+        public Guid UserId { get; } = Guid.NewGuid();
+        public Guid WarehouseId { get; } = Guid.NewGuid();
+        public Guid ProductId { get; } = Guid.NewGuid();
+        public Guid PointId { get; } = Guid.NewGuid();
+        public Guid ProformaId { get; } = Guid.NewGuid();
+        public Guid DetailId { get; } = Guid.NewGuid();
+
+        public TestDeIaDbContext Open()
+        {
+            var tenant = new TenantContextAccessor { EmpresaId = CompanyId, UserId = UserId, IsSystemContext = true };
+            return new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>().UseSqlServer(connectionString).Options, tenant);
+        }
+
+        public ConvertirProformaAFacturaDto ConversionRequest() => new()
+        {
+            ProformaId = ProformaId,
+            PuntoEmisionId = PointId,
+            FormaPagoId = "01",
+            MontoRecibido = 11.5m,
+            VueltoEntregado = 0m,
+            OperadoresServicios = [new ConvertirProformaOperadorRequest { ProformaDetalleId = DetailId, UsuarioIdOperador = UserId }]
+        };
+
+        public static async Task<SqlServerFixture> CreateAsync()
+        {
+            var fixture = new SqlServerFixture();
+            await using var db = fixture.Open();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var now = DateTimeOffset.UtcNow;
+            var customerPerson = new PersonaEntity
+            {
+                Id = fixture.CustomerId, EmpresaId = fixture.CompanyId, TipoIdentificacion = "05", Identificacion = $"C{fixture.CompanyId:N}"[..13],
+                RazonSocialONombresCompletos = "Cliente concurrencia", DireccionPrincipal = "Guayaquil", IsActive = true, CreatedAt = now
+            };
+            var userPersonId = Guid.NewGuid();
+            var userPerson = new PersonaEntity
+            {
+                Id = userPersonId, EmpresaId = fixture.CompanyId, TipoIdentificacion = "05", Identificacion = $"U{fixture.CompanyId:N}"[..13],
+                RazonSocialONombresCompletos = "Usuario concurrencia", DireccionPrincipal = "Guayaquil", IsActive = true, CreatedAt = now
+            };
+            db.EmpresasEmisoras.Add(new EmpresaEmisoraEntity
+            {
+                Id = fixture.CompanyId, Ruc = Random.Shared.NextInt64(1000000000000, 9999999999999).ToString(), RazonSocial = "TEST-PROFORMA-" + fixture.CompanyId.ToString("N"),
+                DireccionMatriz = "Guayaquil", Establecimiento = "001", PuntoEmision = "001", AmbienteSri = "PRUEBAS", TipoEmision = "NORMAL", IsActive = true, CreatedAt = now
+            });
+            db.Personas.AddRange(customerPerson, userPerson);
+            db.Clientes.Add(new ClienteEntity
+            {
+                PersonaId = fixture.CustomerId, EmpresaId = fixture.CompanyId, Persona = customerPerson, TipoCliente = "Natural", EstadoCredito = "Activo",
+                IsActive = true, CreatedAt = now, UsuarioCreacionId = fixture.UserId
+            });
+            db.SecurityUsers.Add(new SecurityUserEntity
+            {
+                Id = fixture.UserId, EmpresaId = fixture.CompanyId, PersonaId = userPersonId, Persona = userPerson,
+                UserName = $"test-{fixture.CompanyId:N}", NormalizedUserName = $"TEST-{fixture.CompanyId:N}", DisplayName = "Usuario concurrencia",
+                Email = $"{fixture.CompanyId:N}@example.test", NormalizedEmail = $"{fixture.CompanyId:N}@EXAMPLE.TEST", PasswordHash = "test-hash", IsActive = true, CreatedAt = now
+            });
+            db.Bodegas.Add(new BodegaEntity { Id = fixture.WarehouseId, EmpresaId = fixture.CompanyId, Codigo = "001", Nombre = "Bodega concurrencia", IsActive = true, CreatedAt = now });
+            db.Productos.Add(new ProductoEntity
+            {
+                Id = fixture.ProductId, EmpresaId = fixture.CompanyId, Codigo = "SVC-" + fixture.ProductId.ToString("N")[..8], Nombre = "Servicio de prueba",
+                UnidadMedida = "Unidad", NaturalezaItem = "Servicio", CodigoIva = "4", PorcentajeIva = 15, PrecioVenta = 10, IsActive = true, ControlaStock = false, CreatedAt = now
+            });
+            db.EmpresaPuntosEmision.Add(new EmpresaPuntoEmisionEntity
+            {
+                Id = fixture.PointId, EmpresaEmisoraId = fixture.CompanyId, BodegaId = fixture.WarehouseId, Establecimiento = "001", PuntoEmision = "001", IsDefault = true
+            });
+            db.Proformas.Add(new ProformaEntity
+            {
+                Id = fixture.ProformaId, EmpresaId = fixture.CompanyId, ClienteId = fixture.CustomerId, UsuarioId = fixture.UserId, BodegaId = fixture.WarehouseId,
+                Secuencial = "000000001", FechaEmision = now, Estado = EstadoProforma.Pendiente, SubtotalSinImpuestos = 10m, SubtotalIVA = 1.5m, Total = 11.5m, CreatedAt = now,
+                Detalles = [new ProformaDetalleEntity { Id = fixture.DetailId, ProductoId = fixture.ProductId, Cantidad = 1, PrecioUnitario = 10, TarifaIVA = 15, ValorIVA = 1.5m, Subtotal = 10 }]
+            });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return fixture;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await using var db = Open();
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.ProformaDetalles.IgnoreQueryFilters().Where(item => item.Proforma.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.Proformas.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            var invoices = db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).Select(item => item.Id);
+            await db.FacturaSriEventos.IgnoreQueryFilters().Where(item => invoices.Contains(item.FacturaId)).ExecuteDeleteAsync();
+            await db.Facturas.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.EmpresaPuntosEmision.IgnoreQueryFilters().Where(item => item.EmpresaEmisoraId == CompanyId).ExecuteDeleteAsync();
+            await db.Clientes.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.Bodegas.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.Productos.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.SecurityUsers.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.Personas.IgnoreQueryFilters().Where(item => item.EmpresaId == CompanyId).ExecuteDeleteAsync();
+            await db.EmpresasEmisoras.IgnoreQueryFilters().Where(item => item.Id == CompanyId).ExecuteDeleteAsync();
+            await transaction.CommitAsync();
         }
     }
 
