@@ -8,6 +8,7 @@ public static class SecurityPermissions
     public const string EmpleadosView = "empleados.ver";
     public const string ProveedoresView = "proveedores.ver";
     public const string InventarioView = "inventario.ver";
+    public const string InventarioStockConsultar = "inventario.stock.consultar";
     public const string InventarioProductos = "inventario.productos";
     public const string InventarioAjustar = "inventario.ajustar";
     public const string InventarioBodegas = "inventario.bodegas";

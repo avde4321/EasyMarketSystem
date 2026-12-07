@@ -21,6 +21,27 @@ public sealed class InventarioApiClient
             ?? Array.Empty<BodegaResponse>();
     }
 
+    public async Task<IReadOnlyCollection<BodegaStockConsultaResponse>> GetBodegasStockAsync(CancellationToken cancellationToken = default)
+    {
+        return await httpClient.GetFromJsonAsync<IReadOnlyCollection<BodegaStockConsultaResponse>>(
+            "api/inventario/stock-consulta/bodegas", cancellationToken)
+            ?? Array.Empty<BodegaStockConsultaResponse>();
+    }
+
+    public async Task<PagedResultResponse<ProductoStockConsultaResponse>> GetStockPorBodegaAsync(
+        string? term,
+        int skip,
+        int take,
+        Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var encodedTerm = Uri.EscapeDataString(term ?? string.Empty);
+        var bodegaQuery = bodegaId.HasValue && bodegaId.Value != Guid.Empty ? $"&bodegaId={bodegaId.Value}" : string.Empty;
+        return await httpClient.GetFromJsonAsync<PagedResultResponse<ProductoStockConsultaResponse>>(
+            $"api/inventario/stock-consulta/productos?term={encodedTerm}&skip={skip}&take={take}{bodegaQuery}", cancellationToken)
+            ?? new PagedResultResponse<ProductoStockConsultaResponse> { Skip = skip, Take = take };
+    }
+
     public async Task<(bool Succeeded, string? ErrorMessage)> CreateBodegaAsync(BodegaRequest request)
     {
         var response = await httpClient.PostAsJsonAsync("api/inventario/bodegas", request);

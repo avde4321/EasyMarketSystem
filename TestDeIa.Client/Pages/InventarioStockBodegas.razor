@@ -1,0 +1,87 @@
+@page "/inventario/stock"
+@attribute [Authorize(Policy = SecurityPolicyNames.InventarioStockConsultar)]
+@implements IAsyncDisposable
+
+<PageTitle>Existencias por bodega</PageTitle>
+
+<section class="module-page stock-branch-page">
+    <header class="module-header">
+        <div>
+            <span class="eyebrow">INVENTARIO</span>
+            <h1>Existencias por bodega</h1>
+            <p>Consulta las cantidades disponibles en las bodegas de la empresa activa. La pantalla se actualiza automáticamente cada 30 segundos y es de solo lectura.</p>
+        </div>
+        <button class="secondary-action" type="button" @onclick="RefreshAsync" disabled="@isLoading">
+            @(isLoading ? "Actualizando..." : "Actualizar stock")
+        </button>
+    </header>
+
+    <section class="stock-branch-filters">
+        <div class="context-field">
+            <label for="stock-branch-filter">Bodega</label>
+            <InputSelect id="stock-branch-filter" class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
+                <option value="">Todas las bodegas (stock consolidado)</option>
+                @foreach (var bodega in bodegas)
+                {
+                    <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre@(bodega.EsPrincipal ? " (Principal)" : string.Empty)</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="context-field stock-search-field">
+            <label for="stock-product-search">Producto</label>
+            <div class="stock-search-row">
+                <InputText id="stock-product-search" class="form-control" @bind-Value="searchTerm" placeholder="Buscar por código o nombre" @onkeydown="HandleSearchKeyDownAsync" />
+                <button class="primary-action" type="button" @onclick="SearchAsync" disabled="@isLoading">Buscar</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="table-card">
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="stock-error" role="alert">@errorMessage</div>
+        }
+        else if (isLoading)
+        {
+            <div class="stock-empty-state">Consultando las existencias actuales...</div>
+        }
+        else if (productos.Count == 0)
+        {
+            <div class="stock-empty-state">No hay productos para los filtros seleccionados.</div>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="data-table responsive-table">
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Producto</th>
+                            <th>Unidad</th>
+                            <th class="stock-quantity">Existencia @StockScope</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var producto in productos)
+                        {
+                            <tr>
+                                <td data-label="Código">@producto.Codigo</td>
+                                <td data-label="Producto"><strong>@producto.Nombre</strong></td>
+                                <td data-label="Unidad">@producto.UnidadMedida</td>
+                                <td data-label="Existencia" class="stock-quantity">@producto.StockActual.ToString("0.####")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-footer stock-table-footer">
+                <span class="table-count">Mostrando @productos.Count de @totalCount productos</span>
+                <div class="pager-actions">
+                    <button class="ghost-button" type="button" @onclick="PreviousPageAsync" disabled="@(!CanGoPrevious || isLoading)">Anterior</button>
+                    <span class="pager-meta">Página @PageNumber de @TotalPages</span>
+                    <button class="ghost-button" type="button" @onclick="NextPageAsync" disabled="@(!CanGoNext || isLoading)">Siguiente</button>
+                </div>
+            </div>
+        }
+    </section>
+</section>

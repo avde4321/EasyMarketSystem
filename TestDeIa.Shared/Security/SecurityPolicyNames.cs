@@ -11,6 +11,8 @@ public static class SecurityPolicyNames
     public const string EmpleadosView = "empleados.view";
     public const string ProveedoresView = "proveedores.view";
     public const string InventarioView = "inventario.view";
+    public const string InventarioStockConsultar = "inventario.stock.consultar";
+    public const string MenuInventarioAccess = "menu.inventario.access";
     public const string InventarioManage = "inventario.manage";
     public const string ComprasRegistrar = "compras.registrar";
     public const string ComprasLiquidaciones = "compras.liquidaciones";

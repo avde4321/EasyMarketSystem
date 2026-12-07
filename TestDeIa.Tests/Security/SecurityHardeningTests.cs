@@ -102,25 +102,38 @@ public sealed class SecurityHardeningTests
         var cashier = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.Role, SecurityRoleNames.Cajero),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.PosFacturar),
                 new Claim(SecurityClaimTypes.Permission, SecurityPermissions.ProformasConvertir)
             ], "test"));
         var advisor = new ClaimsPrincipal(new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.Role, SecurityRoleNames.AsesorComercial),
-                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.PosFacturar),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.InventarioStockConsultar),
                 new Claim(SecurityClaimTypes.Permission, SecurityPermissions.ProformasConvertir)
             ], "test"));
         var owner = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.Role, SecurityRoleNames.SuperAdministrador)], "test"));
 
         Assert.True(SecurityAuthorizationRules.CanConvertProforma(cashier));
+        Assert.True(SecurityAuthorizationRules.HasAccessToAnyPermission(cashier, [SecurityPermissions.PosFacturar]));
         Assert.False(SecurityAuthorizationRules.CanConvertProforma(advisor));
         Assert.False(SecurityAuthorizationRules.CanConvertProforma(owner));
-        Assert.Contains(SecurityPermissions.PosFacturar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.DoesNotContain(SecurityPermissions.PosFacturar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
+        Assert.Contains(SecurityPermissions.InventarioStockConsultar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
         Assert.Contains(SecurityPermissions.ProformasCrear, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
         Assert.Contains(SecurityPermissions.ProformasConsultar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
         Assert.DoesNotContain(SecurityPermissions.ProformasConvertir, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AsesorComercial]);
         Assert.DoesNotContain(SecurityPermissions.ProformasConvertir, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.SuperAdministrador]);
+        Assert.False(SecurityAuthorizationRules.HasAccessToAnyPermission(advisor, [SecurityPermissions.PosFacturar]));
+        Assert.True(SecurityAuthorizationRules.HasAccessToAnyPermission(advisor, [SecurityPermissions.InventarioStockConsultar]));
+
+        var advisorWithOldPosClaim = new ClaimsPrincipal(new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, SecurityRoleNames.AsesorComercial),
+                new Claim(SecurityClaimTypes.Permission, SecurityPermissions.PosFacturar)
+            ], "test"));
+        Assert.False(SecurityAuthorizationRules.HasAccessToAnyPermission(advisorWithOldPosClaim, [SecurityPermissions.PosFacturar]));
+        Assert.False(SecurityAuthorizationRules.HasAnyPermissionForClient(advisorWithOldPosClaim, [SecurityPermissions.PosFacturar]));
     }
 
     [Fact]

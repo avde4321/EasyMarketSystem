@@ -16,6 +16,11 @@ public static class SecurityAuthorizationRules
             return true;
         }
 
+        if (MustDenyAdvisorPos(user, requested))
+        {
+            return false;
+        }
+
         if (requested.Any(permission =>
                 !string.Equals(permission, SecurityPermissions.ProformasConvertir, StringComparison.OrdinalIgnoreCase) &&
                 user.HasClaim(SecurityClaimTypes.Permission, permission)) ||
@@ -44,6 +49,11 @@ public static class SecurityAuthorizationRules
             return true;
         }
 
+        if (MustDenyAdvisorPos(user, requested))
+        {
+            return false;
+        }
+
         return requested.Any(permission =>
                 !string.Equals(permission, SecurityPermissions.ProformasConvertir, StringComparison.OrdinalIgnoreCase) &&
                 user.HasClaim(SecurityClaimTypes.Permission, permission)) ||
@@ -54,4 +64,14 @@ public static class SecurityAuthorizationRules
                 .Select(claim => claim.Value.Split('|', 2))
                 .Any(parts => parts.Length == 2 && requested.Contains(parts[1], StringComparer.OrdinalIgnoreCase));
     }
+
+    private static bool MustDenyAdvisorPos(ClaimsPrincipal user, IReadOnlyCollection<string> requested) =>
+        requested.Contains(SecurityPermissions.PosFacturar, StringComparer.OrdinalIgnoreCase) &&
+        requested.All(permission =>
+            string.Equals(permission, SecurityPermissions.PosFacturar, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(permission, SecurityPermissions.CajaOperar, StringComparison.OrdinalIgnoreCase)) &&
+        user.IsInRole(SecurityRoleNames.AsesorComercial) &&
+        !user.IsInRole(SecurityRoleNames.Cajero) &&
+        !user.IsInRole(SecurityRoleNames.Administrador) &&
+        !user.IsInRole(SecurityRoleNames.AdministradorEmpresa);
 }

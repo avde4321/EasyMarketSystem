@@ -9,7 +9,11 @@
         </div>
 
         <div class="dashboard-hero-actions">
-            <a class="hero-link" href="facturacion/pos">Ir al POS / Facturar</a>
+            <AuthorizeView Policy="@SecurityPolicyNames.PosFacturar">
+                <Authorized>
+                    <a class="hero-link" href="facturacion/pos">Ir al POS / Facturar</a>
+                </Authorized>
+            </AuthorizeView>
         </div>
     </header>
 

@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TestDeIa.Application.Modules.Inventario.Ports.In;
 using TestDeIa.Shared.Requests.Inventario;
+using TestDeIa.Shared.Responses.Common;
+using TestDeIa.Shared.Responses.Inventario;
 using TestDeIa.Shared.Security;
 
 namespace TestDeIa.Api.Controllers;
@@ -23,6 +25,47 @@ public sealed class InventarioController : ControllerBase
     public async Task<IActionResult> GetBodegas(CancellationToken cancellationToken = default)
     {
         return Ok(await inventarioUseCase.GetBodegasAsync(cancellationToken));
+    }
+
+    [HttpGet("stock-consulta/bodegas")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioStockConsultar)]
+    public async Task<IActionResult> GetBodegasParaConsultaStock(CancellationToken cancellationToken = default)
+    {
+        var bodegas = await inventarioUseCase.GetBodegasAsync(cancellationToken);
+        return Ok(bodegas.Where(bodega => bodega.IsActive).Select(bodega => new BodegaStockConsultaResponse
+        {
+            Id = bodega.Id,
+            Codigo = bodega.Codigo,
+            Nombre = bodega.Nombre,
+            EsPrincipal = bodega.EsPrincipal
+        }));
+    }
+
+    [HttpGet("stock-consulta/productos")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioStockConsultar)]
+    public async Task<IActionResult> GetProductosParaConsultaStock(
+        [FromQuery] string? term,
+        [FromQuery] int skip = 0,
+        [FromQuery] int take = 12,
+        [FromQuery] Guid? bodegaId = null,
+        CancellationToken cancellationToken = default)
+    {
+        (skip, take) = QueryDefaults.NormalizePaging(skip, take);
+        var page = await inventarioUseCase.GetConsultaProductosPagedAsync(term, skip, take, bodegaId, cancellationToken);
+        return Ok(new PagedResultResponse<ProductoStockConsultaResponse>
+        {
+            Items = page.Items.Select(producto => new ProductoStockConsultaResponse
+            {
+                Id = producto.Id,
+                Codigo = producto.Codigo,
+                Nombre = producto.Nombre,
+                UnidadMedida = producto.UnidadMedida,
+                StockActual = producto.StockActual
+            }).ToArray(),
+            TotalCount = page.TotalCount,
+            Skip = page.Skip,
+            Take = page.Take
+        });
     }
 
     [HttpGet("bodegas/{id:guid}")]

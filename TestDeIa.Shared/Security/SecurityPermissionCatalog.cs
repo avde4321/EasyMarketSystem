@@ -10,6 +10,7 @@ public static class SecurityPermissionCatalog
         new(SecurityPermissions.EmpleadosView, "Consulta y mantenimiento de empleados.", "Comercial"),
         new(SecurityPermissions.ProveedoresView, "Consulta y mantenimiento de proveedores.", "Comercial"),
         new(SecurityPermissions.InventarioView, "Consulta de inventario y kardex.", "Inventario"),
+        new(SecurityPermissions.InventarioStockConsultar, "Consulta de existencias por bodega sin modificar inventario.", "Inventario"),
         new(SecurityPermissions.InventarioProductos, "Creacion y actualizacion de productos.", "Inventario"),
         new(SecurityPermissions.InventarioAjustar, "Ajustes, mermas, transferencias y tomas fisicas.", "Inventario"),
         new(SecurityPermissions.InventarioBodegas, "Administracion de bodegas.", "Inventario"),
@@ -56,7 +57,7 @@ public static class SecurityPermissionCatalog
             [
                 SecurityPermissions.DashboardView,
                 SecurityPermissions.ClientesView,
-                SecurityPermissions.PosFacturar,
+                SecurityPermissions.InventarioStockConsultar,
                 SecurityPermissions.ProformasConsultar,
                 SecurityPermissions.ProformasCrear,
                 SecurityPermissions.ProformasEditar,
@@ -66,6 +67,7 @@ public static class SecurityPermissionCatalog
             [SecurityRoleNames.Bodeguero] =
             [
                 SecurityPermissions.DashboardView,
+                SecurityPermissions.InventarioStockConsultar,
                 SecurityPermissions.InventarioView,
                 SecurityPermissions.InventarioProductos,
                 SecurityPermissions.InventarioAjustar,

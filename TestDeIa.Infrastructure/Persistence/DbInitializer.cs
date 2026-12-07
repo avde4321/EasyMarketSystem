@@ -245,7 +245,7 @@ public sealed class DbInitializer(
         }
     }
 
-    /// <summary>Inicializa relaciones del catálogo global rol-permiso; desactiva filtros solo en la rutina de arranque del sistema.</summary>
+    /// <summary>Sincroniza exactamente los permisos de las plantillas globales e invalida sesiones si cambió una plantilla; desactiva filtros solo durante el arranque.</summary>
     private async Task EnsureSecurityRolePermissionsAsync(CancellationToken cancellationToken)
     {
         var roleIds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
@@ -267,19 +267,55 @@ public sealed class DbInitializer(
                 continue;
             }
 
-            foreach (var permission in mapping.Value)
-            {
-                var exists = await dbContext.SecurityRolPermisos
-                    .IgnoreQueryFilters()
-                    .AnyAsync(current => current.RoleId == roleId && current.PermisoId == permission, cancellationToken);
+            var desiredPermissions = mapping.Value.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var existingPermissions = await dbContext.SecurityRolPermisos
+                .IgnoreQueryFilters()
+                .Where(current => current.RoleId == roleId)
+                .ToListAsync(cancellationToken);
 
-                if (!exists)
+            var obsoletePermissions = existingPermissions
+                .Where(current => !desiredPermissions.Contains(current.PermisoId))
+                .ToArray();
+            if (obsoletePermissions.Length > 0)
+            {
+                dbContext.SecurityRolPermisos.RemoveRange(obsoletePermissions);
+            }
+
+            var existingPermissionIds = existingPermissions
+                .Where(current => desiredPermissions.Contains(current.PermisoId))
+                .Select(current => current.PermisoId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var permissionsToAdd = desiredPermissions.Except(existingPermissionIds, StringComparer.OrdinalIgnoreCase).ToArray();
+            var permissionsChanged = obsoletePermissions.Length > 0 || permissionsToAdd.Length > 0;
+            foreach (var permission in permissionsToAdd)
+            {
+                dbContext.SecurityRolPermisos.Add(new SecurityRolPermisoEntity
                 {
-                    dbContext.SecurityRolPermisos.Add(new SecurityRolPermisoEntity
+                    RoleId = roleId,
+                    PermisoId = permission
+                });
+            }
+
+            if (permissionsChanged)
+            {
+                var assignedUserIds = await dbContext.SecurityUserRoles
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(current => current.RoleId == roleId)
+                    .Select(current => current.UserId)
+                    .Distinct()
+                    .ToArrayAsync(cancellationToken);
+                if (assignedUserIds.Length > 0)
+                {
+                    var assignedUsers = await dbContext.SecurityUsers
+                        .IgnoreQueryFilters()
+                        .Where(current => assignedUserIds.Contains(current.Id))
+                        .ToListAsync(cancellationToken);
+                    var invalidatedAt = DateTimeOffset.UtcNow;
+                    foreach (var user in assignedUsers)
                     {
-                        RoleId = roleId,
-                        PermisoId = permission
-                    });
+                        user.TokensInvalidosDesde = invalidatedAt;
+                    }
                 }
             }
         }

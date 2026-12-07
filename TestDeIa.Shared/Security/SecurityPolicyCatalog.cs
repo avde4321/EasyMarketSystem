@@ -17,6 +17,7 @@ public static class SecurityPolicyCatalog
             [SecurityPolicyNames.OperacionesAccess] =
             [
                 SecurityPermissions.InventarioView,
+                SecurityPermissions.InventarioStockConsultar,
                 SecurityPermissions.InventarioProductos,
                 SecurityPermissions.InventarioAjustar,
                 SecurityPermissions.ComprasRegistrar,
@@ -38,6 +39,15 @@ public static class SecurityPolicyCatalog
             [SecurityPolicyNames.EmpleadosView] = [SecurityPermissions.EmpleadosView],
             [SecurityPolicyNames.ProveedoresView] = [SecurityPermissions.ProveedoresView],
             [SecurityPolicyNames.InventarioView] = [SecurityPermissions.InventarioView],
+            [SecurityPolicyNames.InventarioStockConsultar] = [SecurityPermissions.InventarioStockConsultar],
+            [SecurityPolicyNames.MenuInventarioAccess] =
+            [
+                SecurityPermissions.InventarioView,
+                SecurityPermissions.InventarioStockConsultar,
+                SecurityPermissions.InventarioProductos,
+                SecurityPermissions.InventarioAjustar,
+                SecurityPermissions.InventarioBodegas
+            ],
             [SecurityPolicyNames.InventarioManage] =
             [
                 SecurityPermissions.InventarioProductos,

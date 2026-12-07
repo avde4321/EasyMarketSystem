@@ -241,7 +241,7 @@
                     </Authorized>
                 </AuthorizeView>
 
-                <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
+                <AuthorizeView Policy="@SecurityPolicyNames.MenuInventarioAccess">
                     <Authorized Context="inventoryAuth">
                         <section class="nav-group @(IsExpanded("inventario") ? "is-open" : string.Empty)">
                             <button type="button" class="nav-group-trigger" @onclick='() => ToggleGroup("inventario")' title="Inventario y bodegas">
@@ -307,6 +307,19 @@
                                                 </svg>
                                             </span>
                                             <span class="nav-text">Activos fijos</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.InventarioStockConsultar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="inventario/stock" title="Existencias por bodega">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <path d="M4.5 7.5 12 3.5l7.5 4-7.5 4-7.5-4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                    <path d="M4.5 12 12 16l7.5-4M4.5 16.5l7.5 4 7.5-4" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Existencias por bodega</span>
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
