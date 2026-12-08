@@ -1,0 +1,3 @@
+.whatsapp-reminder-modal { width: min(100%, 620px); display: grid; gap: 1rem; }
+.whatsapp-reminder-modal h2, .whatsapp-reminder-modal p { margin-top: 0; }
+.whatsapp-reminder-note { margin: 0; color: var(--text-muted, #607d98); }

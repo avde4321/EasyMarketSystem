@@ -4,4 +4,11 @@
 *.user
 *.suo
 TestDeIa.Api/appsettings.Development.json
+# Data Protection key rings are deployment secrets and must never enter source control.
+TestDeIa.Api/App_Data/
 *.p12
+~$*.docx
+ride-template-*.png
+.tmpbuild/
+tmp/
+.verify-build/

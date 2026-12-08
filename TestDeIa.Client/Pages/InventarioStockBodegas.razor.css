@@ -1,0 +1,55 @@
+.stock-branch-page .stock-branch-filters {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.8fr) minmax(280px, 1.2fr);
+    gap: var(--space-section);
+    margin-bottom: var(--space-section);
+    padding: var(--space-card);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-soft);
+}
+
+.stock-branch-page .stock-search-row {
+    display: flex;
+    gap: 0.65rem;
+}
+
+.stock-branch-page .stock-search-row .form-control {
+    flex: 1;
+    min-width: 0;
+}
+
+.stock-branch-page .stock-quantity {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.stock-branch-page .stock-empty-state,
+.stock-branch-page .stock-error {
+    padding: var(--space-card);
+    color: var(--text-body);
+}
+
+.stock-branch-page .stock-error {
+    color: var(--text-error);
+}
+
+.stock-branch-page .stock-table-footer {
+    gap: 1rem;
+}
+
+@media (max-width: 760px) {
+    .stock-branch-page .stock-branch-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .stock-branch-page .stock-search-row {
+        flex-direction: column;
+    }
+
+    .stock-branch-page .stock-quantity {
+        text-align: left;
+    }
+}

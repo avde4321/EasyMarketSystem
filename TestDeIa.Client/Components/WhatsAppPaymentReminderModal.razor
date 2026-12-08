@@ -1,0 +1,68 @@
+@using TestDeIa.Client.Services
+@using TestDeIa.Client.Services.Integraciones
+@using TestDeIa.Shared.Requests.Integraciones
+@inject WhatsAppApiClient WhatsAppApi
+@inject PopupNotificationService Notifications
+
+@if (IsOpen)
+{
+    <div class="modal-backdrop">
+        <section class="modal-card whatsapp-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="waReminderTitle">
+            <header class="modal-header"><div><span class="page-kicker">COBRANZA</span><h2 id="waReminderTitle">Recordatorio de cobro por WhatsApp</h2><p>@ClienteNombre · @NumeroComprobante</p></div><button class="icon-button" type="button" @onclick="CloseAsync" disabled="@isSending">×</button></header>
+            <label class="form-field"><span>Teléfono destino</span><InputText class="form-control" @bind-Value="phone" placeholder="+593999999999" disabled="@isSending" /></label>
+            <label class="form-field"><span>Enlace de pago público (opcional)</span><InputText class="form-control" @bind-Value="paymentLink" type="url" placeholder="https://..." disabled="@isSending" /></label>
+            <label class="form-field"><span>Mensaje adicional</span><InputTextArea class="form-control" @bind-Value="message" disabled="@isSending" /></label>
+            <p class="whatsapp-reminder-note">El saldo se calcula en el servidor con los pagos registrados de la factura; no se confía en un monto ingresado desde el navegador.</p>
+            <footer class="modal-actions"><button class="ghost-button" type="button" @onclick="CloseAsync" disabled="@isSending">Cancelar</button><button class="primary-action" type="button" @onclick="SendAsync" disabled="@(!CanSend)">@(isSending ? "Enviando…" : "Enviar recordatorio")</button></footer>
+        </section>
+    </div>
+}
+<ProcessingOverlay IsVisible="@isSending" Title="Enviando recordatorio" />
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public Guid? DocumentoId { get; set; }
+    [Parameter] public string ClienteNombre { get; set; } = string.Empty;
+    [Parameter] public string NumeroComprobante { get; set; } = string.Empty;
+    [Parameter] public decimal TotalFactura { get; set; }
+    [Parameter] public string? NumeroTelefono { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string phone = string.Empty;
+    private string paymentLink = string.Empty;
+    private string message = "Te recordamos que tienes un saldo pendiente de tu factura. Si ya realizaste el pago, ignora este mensaje.";
+    private bool isSending;
+    private bool CanSend => !isSending && DocumentoId.HasValue && !string.IsNullOrWhiteSpace(phone) && phone.Trim().Length >= 8;
+
+    protected override void OnParametersSet()
+    {
+        if (!IsOpen || isSending) return;
+        phone = NumeroTelefono ?? string.Empty;
+    }
+
+    private async Task SendAsync()
+    {
+        if (!CanSend) return;
+        isSending = true;
+        try
+        {
+            var result = await WhatsAppApi.EnviarRecordatorioAsync(new EnviarRecordatorioPagoDto
+            {
+                DocumentoId = DocumentoId,
+                NumeroTelefono = phone.Trim(),
+                NombreCliente = ClienteNombre,
+                SaldoPendiente = Math.Max(0.01m, TotalFactura),
+                LinkPago = string.IsNullOrWhiteSpace(paymentLink) ? null : paymentLink.Trim(),
+                MensajePersonalizado = message.Trim()
+            });
+            if (!result.Succeeded || result.Data?.Succeeded != true)
+            {
+                await Notifications.ShowErrorAsync(result.ErrorMessage ?? result.Data?.Mensaje ?? "No se pudo enviar el recordatorio.");
+                return;
+            }
+            await Notifications.ShowSuccessAsync("Recordatorio de cobro enviado por WhatsApp.");
+            await CloseAsync();
+        }
+        finally { isSending = false; }
+    }
+    private Task CloseAsync() => OnClose.InvokeAsync();
+}

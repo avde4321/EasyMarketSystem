@@ -1,0 +1,202 @@
+@page "/empresa/whatsapp"
+@attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
+@using Microsoft.AspNetCore.Components.Forms
+@using TestDeIa.Client.Services
+@using TestDeIa.Shared.Requests.Integraciones
+@using TestDeIa.Shared.Responses.Integraciones
+@inject WhatsAppConfiguracionApiClient WhatsAppApi
+@inject EmpresaSessionService EmpresaSession
+@inject PopupNotificationService Notifications
+@inject ILogger<EmpresaWhatsAppConfiguracion> Logger
+
+<PageTitle>Configuración de WhatsApp</PageTitle>
+<ProcessingOverlay IsVisible="@(isLoading || isSaving || isTesting)" Title="@(isSaving ? "Guardando configuración" : isTesting ? "Verificando con Meta" : "Consultando empresas")" Message="Espera mientras termina la operación." />
+<section class="module-page whatsapp-settings-page">
+    <header class="module-header whatsapp-main-header">
+        <div><p class="whatsapp-eyebrow">CONFIGURACIÓN · COMUNICACIONES</p><h1>WhatsApp Business por empresa</h1><p>Consulta y administra las integraciones de las empresas asignadas a tu usuario.</p></div>
+        <button class="primary-action" type="button" @onclick="AbrirNuevo" disabled="@(isLoading || empresas.Count == 0 || !empresas.Any(x => !x.ConfiguracionRegistrada))">Nueva configuración</button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="whatsapp-load-error" role="alert"><span>@errorMessage</span><button class="secondary-action" type="button" @onclick="CargarAsync" disabled="@isLoading">Reintentar consulta</button></div>
+    }
+    <section class="filter-card whatsapp-query-card">
+        <div class="whatsapp-query-heading"><div><h2>Consulta de configuraciones</h2><p>Se carga automáticamente al entrar a esta pantalla.</p></div><span class="whatsapp-count">@empresas.Count empresa(s)</span></div>
+        <div class="whatsapp-query-tools"><label for="whatsapp-filter">Filtrar por empresa, RUC o número</label><input id="whatsapp-filter" class="form-control" @bind="searchTerm" @bind:event="oninput" placeholder="Escribe para filtrar…" disabled="@isLoading" /><button class="secondary-action" type="button" @onclick="CargarAsync" disabled="@isLoading">Actualizar consulta</button></div>
+        @if (isLoading) { <div class="whatsapp-table-empty">Cargando empresas…</div> }
+        else if (Filtradas.Count == 0) { <EmptyState Title="No hay resultados" Description="No encontramos empresas con ese criterio o no hay empresas asignadas a tu usuario." /> }
+        else
+        {
+            <div class="whatsapp-table-scroll"><table class="whatsapp-table">
+                <thead><tr><th>Empresa</th><th>Número conectado</th><th>Cuenta Meta</th><th>Estado</th><th>Políticas</th><th>Actualización</th><th>Acciones</th></tr></thead>
+                <tbody>
+                    @foreach (var item in Filtradas)
+                    {
+                        <tr @key="item.EmpresaId">
+                            <td><strong>@item.EmpresaNombre</strong><small>RUC @item.EmpresaRuc</small></td>
+                            <td>@(item.DisplayPhoneNumber ?? "Sin verificar")<small>@(string.IsNullOrWhiteSpace(item.PhoneNumberId) ? "Phone Number ID pendiente" : $"Phone Number ID: {item.PhoneNumberId}")</small></td>
+                            <td>@(item.BusinessAccountId ?? "No indicada")</td>
+                            <td><span class="status-pill @(item.Habilitado ? "success" : "neutral")">@(item.Habilitado ? "Habilitado" : item.TokenConfigurado ? "Pausado" : "Sin configurar")</span><small>@(item.TokenConfigurado ? "Token protegido" : "Falta credencial")</small></td>
+                            <td class="whatsapp-policy-summary"><span>@(item.EnviarComprobantesAutomaticamente ? "Comprobantes: Sí" : "Comprobantes: No")</span><span>@(item.PermitirRecordatoriosCobro ? "Recordatorios: Sí" : "Recordatorios: No")</span></td>
+                            <td>@(item.Actualizado?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sin cambios")</td>
+                            <td><button class="secondary-action" type="button" @onclick="() => AbrirEdicionAsync(item)">@(item.ConfiguracionRegistrada ? "Actualizar" : "Configurar")</button></td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+    </section>
+</section>
+
+@if (showWizard)
+{
+    <div class="whatsapp-modal-backdrop" role="presentation" @onclick="CerrarWizard">
+        <section class="whatsapp-wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-title" @onclick:stopPropagation="true">
+            <header class="whatsapp-wizard-header"><div><p class="whatsapp-eyebrow">@(isEdit ? "ACTUALIZAR INTEGRACIÓN" : "NUEVA INTEGRACIÓN")</p><h2 id="wizard-title">@(isEdit ? "Actualizar WhatsApp" : "Configurar WhatsApp")</h2><p>@(modalEmpresaNombre ?? "Selecciona la empresa.")</p></div><button class="whatsapp-close-button" type="button" aria-label="Cerrar" @onclick="CerrarWizard">×</button></header>
+            <nav class="whatsapp-carousel-indicators" aria-label="Pasos">
+                @for (var i = 0; i < StepTitles.Length; i++) { var n = i; <button type="button" class="@(currentStep == n ? "active" : currentStep > n ? "complete" : "")" aria-current="@(currentStep == n ? "step" : null)" @onclick="() => IrPasoAsync(n)" disabled="@(isSaving || isTesting)"><span>@(n + 1)</span><strong>@StepTitles[n]</strong></button> }
+            </nav>
+            <div class="whatsapp-progress-track"><span style="width:@($"{(currentStep + 1) * 100 / StepTitles.Length}%")"></span></div>
+            <EditForm Model="form" OnValidSubmit="GuardarAsync" class="whatsapp-wizard-form">
+                <DataAnnotationsValidator />
+                @if (currentStep == 0)
+                {
+                    <div class="whatsapp-carousel-slide">
+                        <h3>1. Empresa y conexión Meta</h3><p>Los datos de esta conexión se guardan ligados a la empresa seleccionada.</p>
+                        @if (!isEdit) { <label class="form-field"><span>Empresa</span><select class="form-control" value="@modalEmpresaId" @onchange="OnEmpresaModalChanged" disabled="@(isSaving || isTesting)"><option value="">Selecciona una empresa pendiente</option>@foreach (var e in EmpresasSinConfigurar) { <option value="@e.EmpresaId">@e.EmpresaNombre — @e.EmpresaRuc</option> }</select></label> }
+                        <div class="whatsapp-wizard-grid">
+                            <label class="form-field whatsapp-wide-field"><span>Token de acceso Meta</span><InputText class="form-control" @bind-Value="form.AccessToken" type="password" autocomplete="new-password" placeholder="@(modalConfig?.TokenConfigurado == true ? "•••••••• · Vacío conserva el token" : "Pega el token de acceso")" disabled="@(isSaving || isTesting)" /><small>Se cifra en el servidor; nunca se devuelve al formulario.</small></label>
+                            <label class="form-field"><span>Phone Number ID</span><InputText class="form-control" @bind-Value="form.PhoneNumberId" inputmode="numeric" placeholder="ID técnico de Meta" disabled="@(isSaving || isTesting)" /><small>No es el número telefónico visible.</small></label>
+                            <label class="form-field"><span>WhatsApp Business Account ID</span><InputText class="form-control" @bind-Value="form.BusinessAccountId" inputmode="numeric" placeholder="WABA ID (opcional)" disabled="@(isSaving || isTesting)" /></label>
+                        </div>
+                        <div class="whatsapp-meta-note"><strong>Permisos necesarios en Meta</strong><span>El token requiere <code>whatsapp_business_messaging</code> y <code>whatsapp_business_management</code>. Se conceden en Meta, no en EasyMarket.</span></div>
+                    </div>
+                }
+                else if (currentStep == 1)
+                {
+                    <div class="whatsapp-carousel-slide">
+                        <h3>2. Plantillas aprobadas</h3><p>Escribe exactamente los nombres técnicos aprobados en WhatsApp Manager.</p>
+                        <div class="whatsapp-wizard-grid"><label class="form-field"><span>Plantilla de comprobante</span><InputText class="form-control" @bind-Value="form.ComprobanteTemplateName" placeholder="easy_market_comprobante" disabled="@(isSaving || isTesting)" /></label><label class="form-field"><span>Plantilla de recordatorio de cobro</span><InputText class="form-control" @bind-Value="form.RecordatorioPagoTemplateName" placeholder="easy_market_recordatorio_pago" disabled="@(isSaving || isTesting)" /></label></div>
+                        <div class="whatsapp-meta-note"><strong>Orden de variables</strong><span>Comprobante: cliente, tipo, enlace PDF, enlace XML y cierre. Recordatorio: cliente, saldo, enlace de pago y cierre.</span></div>
+                        <p class="whatsapp-inline-hint">La conexión valida credenciales y número; la aprobación y el orden de variables se revisan en Meta.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="whatsapp-carousel-slide">
+                        <h3>3. Políticas de envío</h3><p>Elige qué acciones quedan permitidas para esta empresa.</p>
+                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.Habilitado" disabled="@(isSaving || isTesting)" /><span><strong>Habilitar WhatsApp</strong><small>Interruptor general de la integración.</small></span></label>
+                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.EnviarComprobantesAutomaticamente" disabled="@(isSaving || isTesting)" /><span><strong>Enviar comprobantes automáticamente</strong><small>Tras la autorización SRI de la factura.</small></span></label>
+                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.PermitirRecordatoriosCobro" disabled="@(isSaving || isTesting)" /><span><strong>Permitir recordatorios de cobro</strong><small>Para facturas con saldo pendiente.</small></span></label>
+                        <div class="whatsapp-meta-note"><strong>Número conectado</strong><span>@(modalConfig?.DisplayPhoneNumber ?? "Meta lo devolverá y guardará al probar la conexión.")</span></div>
+                        @if (!string.IsNullOrWhiteSpace(formError)) { <div class="alert-message" role="alert">@formError</div> }<ValidationSummary />
+                        @if (testResult is not null) { <div class="whatsapp-test-result" role="status"><strong>@testResult.Message</strong><span>@(testResult.VerifiedName ?? "Nombre no informado") · @(testResult.DisplayPhoneNumber ?? "Número no informado")</span></div> }
+                    </div>
+                }
+                <footer class="whatsapp-wizard-footer">
+                    <button class="secondary-action" type="button" @onclick="CerrarWizard" disabled="@(isSaving || isTesting)">Cancelar</button>
+                    @if (currentStep > 0) { <button class="secondary-action" type="button" @onclick="PasoAnterior" disabled="@(isSaving || isTesting)">Anterior</button> }
+                    @if (currentStep < StepTitles.Length - 1) { <button class="primary-action" type="button" @onclick="ContinuarAsync" disabled="@(isSaving || isTesting)">Siguiente</button> }
+                    else { @if (modalConfig?.TokenConfigurado == true) { <button class="secondary-action" type="button" @onclick="ProbarAsync" disabled="@(isSaving || isTesting)">@(isTesting ? "Probando…" : "Probar conexión")</button> } <button class="primary-action" type="submit" disabled="@(isSaving || isTesting)">@(isSaving ? "Guardando…" : isEdit ? "Guardar cambios" : "Crear configuración")</button> }
+                </footer>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly string[] StepTitles = ["Conexión", "Plantillas", "Políticas"];
+    private IReadOnlyCollection<WhatsAppConfiguracionResponse> empresas = [];
+    private WhatsAppConfiguracionRequest form = new();
+    private WhatsAppConfiguracionResponse? modalConfig;
+    private WhatsAppConfiguracionPruebaResponse? testResult;
+    private string? modalEmpresaId, searchTerm, errorMessage, formError;
+    private int currentStep;
+    private bool isLoading = true, isSaving, isTesting, isEdit, showWizard;
+
+    private IReadOnlyCollection<WhatsAppConfiguracionResponse> Filtradas => string.IsNullOrWhiteSpace(searchTerm) ? empresas : empresas.Where(x => x.EmpresaNombre.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) || x.EmpresaRuc.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) || (x.DisplayPhoneNumber?.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
+    private IReadOnlyCollection<WhatsAppConfiguracionResponse> EmpresasSinConfigurar => empresas.Where(x => !x.ConfiguracionRegistrada).ToArray();
+    private string? modalEmpresaNombre => empresas.FirstOrDefault(x => x.EmpresaId.ToString() == modalEmpresaId)?.EmpresaNombre;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        isLoading = true; errorMessage = null;
+        try { empresas = await WhatsAppApi.ObtenerAsignadasAsync(); if (empresas.Count == 0) errorMessage = "No hay empresas asignadas a tu usuario para configurar."; }
+        catch (Exception ex) { Logger.LogError(ex, "No se pudo cargar consulta central WhatsApp."); errorMessage = "No se pudo consultar la lista. Verifica tu sesión, permisos y disponibilidad de la API."; }
+        finally { isLoading = false; }
+    }
+
+    private void AbrirNuevo() { isEdit = false; currentStep = 0; modalConfig = null; testResult = null; formError = null; modalEmpresaId = null; form = new(); showWizard = true; }
+
+    private async Task AbrirEdicionAsync(WhatsAppConfiguracionResponse item)
+    {
+        try
+        {
+            await EmpresaSession.SetEmpresaIdAsync(item.EmpresaId);
+            isEdit = item.ConfiguracionRegistrada; modalConfig = item; modalEmpresaId = item.EmpresaId.ToString();
+            form = new() { PhoneNumberId = item.PhoneNumberId, BusinessAccountId = item.BusinessAccountId, ComprobanteTemplateName = item.ComprobanteTemplateName, RecordatorioPagoTemplateName = item.RecordatorioPagoTemplateName, Habilitado = item.Habilitado, EnviarComprobantesAutomaticamente = item.EnviarComprobantesAutomaticamente, PermitirRecordatoriosCobro = item.PermitirRecordatoriosCobro };
+            testResult = null; formError = null; currentStep = 0; showWizard = true;
+        }
+        catch (Exception ex) { Logger.LogError(ex, "No se pudo seleccionar empresa WhatsApp {EmpresaId}.", item.EmpresaId); errorMessage = "No se pudo seleccionar la empresa. Recarga e intenta de nuevo."; }
+    }
+
+    private async Task OnEmpresaModalChanged(ChangeEventArgs args)
+    {
+        modalEmpresaId = args.Value?.ToString(); form = new(); modalConfig = null; formError = null;
+        if (Guid.TryParse(modalEmpresaId, out var id))
+            try { await EmpresaSession.SetEmpresaIdAsync(id); }
+            catch (Exception ex) { Logger.LogError(ex, "No se pudo activar empresa {EmpresaId}.", id); formError = "No se pudo seleccionar la empresa; vuelve a intentarlo."; }
+    }
+
+    private async Task ContinuarAsync()
+    {
+        formError = null;
+        if (currentStep == 0)
+        {
+            if (!Guid.TryParse(modalEmpresaId, out _)) { formError = "Selecciona una empresa."; return; }
+            if (modalConfig?.TokenConfigurado != true && string.IsNullOrWhiteSpace(form.AccessToken)) { formError = "Ingresa el token de Meta."; return; }
+            if (string.IsNullOrWhiteSpace(form.PhoneNumberId) || !form.PhoneNumberId.All(char.IsDigit)) { formError = "El Phone Number ID debe contener solo dígitos."; return; }
+        }
+        if (currentStep == 1 && (!NombrePlantillaValido(form.ComprobanteTemplateName) || !NombrePlantillaValido(form.RecordatorioPagoTemplateName))) { formError = "Completa nombres de plantilla válidos: minúsculas, números y guion bajo."; return; }
+        if (currentStep < 2) currentStep++;
+        await Task.CompletedTask;
+    }
+
+    private async Task IrPasoAsync(int step)
+    {
+        if (step <= currentStep) { currentStep = step; return; }
+        while (currentStep < step) { var before = currentStep; await ContinuarAsync(); if (currentStep == before) return; }
+    }
+    private void PasoAnterior() { if (currentStep > 0) currentStep--; formError = null; }
+
+    private async Task GuardarAsync()
+    {
+        if (!Guid.TryParse(modalEmpresaId, out var empresaId)) { formError = "Selecciona una empresa."; return; }
+        isSaving = true; formError = null;
+        try
+        {
+            await EmpresaSession.SetEmpresaIdAsync(empresaId);
+            modalConfig = await WhatsAppApi.GuardarAsync(form);
+            form.AccessToken = string.Empty; isEdit = true;
+            await CargarAsync();
+            modalConfig = empresas.FirstOrDefault(x => x.EmpresaId == empresaId) ?? modalConfig;
+            await Notifications.ShowSuccessAsync("Configuración guardada para la empresa.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or JSException) { Logger.LogWarning(ex, "No se pudo guardar WhatsApp para {EmpresaId}.", empresaId); formError = ex.Message; await Notifications.ShowErrorAsync("No se pudo guardar la configuración."); }
+        finally { isSaving = false; }
+    }
+
+    private async Task ProbarAsync()
+    {
+        if (!Guid.TryParse(modalEmpresaId, out var empresaId)) return;
+        isTesting = true; testResult = null; formError = null;
+        try { await EmpresaSession.SetEmpresaIdAsync(empresaId); testResult = await WhatsAppApi.ProbarAsync(); await CargarAsync(); modalConfig = empresas.FirstOrDefault(x => x.EmpresaId == empresaId) ?? modalConfig; await Notifications.ShowSuccessAsync("Meta confirmó la conexión."); }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or JSException) { Logger.LogWarning(ex, "Falló prueba WhatsApp para {EmpresaId}.", empresaId); formError = ex.Message; await Notifications.ShowErrorAsync("No se pudo validar la conexión con Meta."); }
+        finally { isTesting = false; }
+    }
+
+    private void CerrarWizard() { if (!isSaving && !isTesting) showWizard = false; }
+    private static bool NombrePlantillaValido(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 100 && value.All(c => char.IsAsciiLetterLower(c) || char.IsDigit(c) || c == '_');
+}

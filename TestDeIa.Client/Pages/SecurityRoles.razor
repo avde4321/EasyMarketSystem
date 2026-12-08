@@ -1,0 +1,306 @@
+@page "/seguridad/roles"
+@attribute [Authorize(Roles = SecurityRoleNames.AdministradoresEmpresa)]
+@attribute [Authorize(Policy = SecurityPolicyNames.UsuariosAdministrar)]
+@using System.Net.Http.Json
+@using TestDeIa.Client.Services
+@using TestDeIa.Client.Services.Security
+@using TestDeIa.Shared.Requests.Security
+@using TestDeIa.Shared.Responses.Security
+@using TestDeIa.Shared.Security
+@inject SecurityRolesApiClient RolesApi
+@inject PopupNotificationService Notifications
+@inject IJSRuntime JsRuntime
+
+<ProcessingOverlay IsVisible="@isSaving" Title="Guardando perfil" Message="Se están actualizando los permisos y las sesiones relacionadas." />
+
+<PageTitle>Roles y permisos</PageTitle>
+
+<section class="module-page role-admin-page">
+    <header class="module-header">
+        <div>
+            <span class="eyebrow">Seguridad de la empresa</span>
+            <h1>Roles y permisos</h1>
+            <p>Crea perfiles propios y decide qué módulos y acciones puede utilizar cada equipo.</p>
+        </div>
+        <button class="primary-action" type="button" @onclick="OpenCreate" disabled="@isLoading">Crear perfil</button>
+    </header>
+
+    <div class="status-banner role-admin-guidance">
+        Los perfiles estándar se conservan como plantillas. Los perfiles personalizados solo afectan a la empresa activa;
+        los accesos de administración de usuarios y plataforma permanecen protegidos.
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert-message">@errorMessage</div>
+    }
+
+    <section class="table-card">
+        @if (isLoading)
+        {
+            <p>Cargando perfiles y permisos...</p>
+        }
+        else if (roles.Count == 0)
+        {
+            <div class="empty-state">No hay perfiles disponibles para esta empresa.</div>
+        }
+        else
+        {
+            <div class="table-scroll">
+                <table class="data-table responsive-table">
+                    <thead>
+                        <tr>
+                            <th>Perfil</th>
+                            <th>Tipo</th>
+                            <th>Permisos</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var role in roles)
+                        {
+                            <tr>
+                                <td data-label="Perfil"><strong>@role.Name</strong></td>
+                                <td data-label="Tipo">@(role.IsSystem ? "Estándar" : "Personalizado")</td>
+                                <td data-label="Permisos">@role.Permissions.Count permiso(s)</td>
+                                <td data-label="Estado"><span class="status-pill @(role.IsActive ? "success" : "neutral")">@(role.IsActive ? "Activo" : "Inactivo")</span></td>
+                                <td data-label="Acciones">
+                                    @if (role.IsSystem)
+                                    {
+                                        <span class="muted-text">Plantilla protegida</span>
+                                    }
+                                    else
+                                    {
+                                        <div class="row-actions">
+                                            <button class="ghost-button" type="button" @onclick="() => OpenEdit(role)" disabled="@isSaving">Editar permisos</button>
+                                            <button class="ghost-button" type="button" @onclick="() => ToggleActiveAsync(role)" disabled="@isSaving">@(role.IsActive ? "Desactivar" : "Reactivar")</button>
+                                        </div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</section>
+
+@if (isEditorOpen)
+{
+    <div class="modal-backdrop role-editor-backdrop" role="presentation">
+        <section class="modal-card role-editor-modal" role="dialog" aria-modal="true" aria-labelledby="role-editor-title">
+            <header class="modal-header">
+                <div>
+                    <span class="eyebrow">Perfil personalizado</span>
+                    <h2 id="role-editor-title">@(editingRoleId.HasValue ? "Editar perfil" : "Crear perfil")</h2>
+                </div>
+                <button class="icon-button" type="button" @onclick="CloseEditor" disabled="@isSaving" aria-label="Cerrar">×</button>
+            </header>
+
+            <div class="role-editor-content">
+                @if (!string.IsNullOrWhiteSpace(editorError))
+                {
+                    <div class="alert-message">@editorError</div>
+                }
+
+                <label class="form-field">
+                    <span>Nombre del perfil</span>
+                    <input class="form-control" maxlength="80" @bind="request.Name" placeholder="Ej. Supervisor de ventas" />
+                </label>
+
+                <div class="role-permission-heading">
+                    <div>
+                        <h3>Acceso a páginas y funciones</h3>
+                        <p>Marca cada acción que este perfil podrá ejecutar. Los cambios revocan las sesiones actuales del perfil.</p>
+                    </div>
+                    <span class="status-pill">@selectedPermissions.Count seleccionados</span>
+                </div>
+
+                @if (permissionCatalog.Count == 0)
+                {
+                    <div class="empty-state">No se pudo cargar el catálogo de permisos.</div>
+                }
+                else
+                {
+                    <div class="role-permission-groups">
+                        @foreach (var module in permissionCatalog.GroupBy(permission => permission.Module).OrderBy(group => group.Key))
+                        {
+                            <fieldset class="role-permission-group">
+                                <legend>@module.Key</legend>
+                                @foreach (var permission in module.OrderBy(item => item.Description))
+                                {
+                                    <label class="role-permission-option">
+                                        <input type="checkbox" checked="@selectedPermissions.Contains(permission.Id)" @onchange="args => TogglePermission(permission.Id, args)" />
+                                        <span>
+                                            <strong>@permission.Description</strong>
+                                            <small>@permission.Id</small>
+                                        </span>
+                                    </label>
+                                }
+                            </fieldset>
+                        }
+                    </div>
+                }
+            </div>
+
+            <footer class="modal-actions">
+                <button class="secondary-action" type="button" @onclick="CloseEditor" disabled="@isSaving">Cancelar</button>
+                <button class="primary-action" type="button" @onclick="SaveAsync" disabled="@isSaving">
+                    @(isSaving ? "Guardando..." : "Guardar perfil")
+                </button>
+            </footer>
+        </section>
+    </div>
+}
+
+@code {
+    private readonly List<SecurityRoleResponse> roles = [];
+    private readonly List<SecurityPermissionDefinition> permissionCatalog = [];
+    private readonly HashSet<string> selectedPermissions = new(StringComparer.OrdinalIgnoreCase);
+    private SecurityRoleRequest request = new();
+    private Guid? editingRoleId;
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool isEditorOpen;
+    private string? errorMessage;
+    private string? editorError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try
+        {
+            var rolesTask = RolesApi.GetRolesAsync();
+            var permissionsTask = RolesApi.GetPermissionsAsync();
+            await Task.WhenAll(rolesTask, permissionsTask);
+            roles.Clear();
+            roles.AddRange(await rolesTask);
+            permissionCatalog.Clear();
+            permissionCatalog.AddRange(await permissionsTask);
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenCreate()
+    {
+        editingRoleId = null;
+        request = new SecurityRoleRequest();
+        selectedPermissions.Clear();
+        editorError = null;
+        isEditorOpen = true;
+    }
+
+    private void OpenEdit(SecurityRoleResponse role)
+    {
+        editingRoleId = role.Id;
+        request = new SecurityRoleRequest { Name = role.Name, Permissions = role.Permissions };
+        selectedPermissions.Clear();
+        selectedPermissions.UnionWith(role.Permissions);
+        editorError = null;
+        isEditorOpen = true;
+    }
+
+    private void TogglePermission(string permission, ChangeEventArgs args)
+    {
+        if (args.Value is bool selected && selected) selectedPermissions.Add(permission);
+        else selectedPermissions.Remove(permission);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (isSaving) return;
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            editorError = "Escribe un nombre para el perfil.";
+            return;
+        }
+
+        isSaving = true;
+        editorError = null;
+        try
+        {
+            request.Permissions = selectedPermissions.OrderBy(permission => permission).ToArray();
+            using var response = editingRoleId.HasValue
+                ? await RolesApi.UpdateAsync(editingRoleId.Value, request)
+                : await RolesApi.CreateAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                editorError = await ReadErrorAsync(response);
+                return;
+            }
+
+            isEditorOpen = false;
+            await Notifications.ShowSuccessAsync("El perfil y sus permisos se guardaron. Las sesiones asignadas fueron renovadas por seguridad.");
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            editorError = exception.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync(SecurityRoleResponse role)
+    {
+        var nextState = !role.IsActive;
+        var confirmed = await JsRuntime.InvokeAsync<bool>("confirm", nextState
+            ? $"¿Reactivar el perfil {role.Name}?"
+            : $"¿Desactivar el perfil {role.Name}? Los usuarios asignados perderán ese acceso.");
+        if (!confirmed) return;
+
+        isSaving = true;
+        try
+        {
+            using var response = await RolesApi.SetActiveAsync(role.Id, nextState);
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage = await ReadErrorAsync(response);
+                return;
+            }
+            await Notifications.ShowSuccessAsync(nextState ? "Perfil reactivado." : "Perfil desactivado.");
+            await LoadAsync();
+        }
+        catch (Exception exception)
+        {
+            errorMessage = exception.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void CloseEditor()
+    {
+        if (!isSaving) isEditorOpen = false;
+    }
+
+    private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<ApiProblem>();
+        return problem?.Message ?? await response.Content.ReadAsStringAsync();
+    }
+
+    private sealed class ApiProblem
+    {
+        public string? Message { get; set; }
+    }
+}

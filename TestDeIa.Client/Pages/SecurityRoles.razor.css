@@ -1,0 +1,106 @@
+.role-admin-page {
+    gap: 1rem;
+}
+
+.role-admin-guidance {
+    line-height: 1.55;
+}
+
+.role-editor-backdrop {
+    z-index: 1200;
+}
+
+.role-editor-modal {
+    width: min(920px, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    display: flex;
+    flex-direction: column;
+}
+
+.role-editor-modal .modal-header {
+    flex: 0 0 auto;
+}
+
+.role-editor-content {
+    display: grid;
+    gap: 1rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.4rem 0.15rem 1rem;
+}
+
+.form-field {
+    display: grid;
+    gap: 0.4rem;
+    font-weight: 700;
+}
+
+.role-permission-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.role-permission-heading h3 {
+    margin: 0;
+}
+
+.role-permission-heading p {
+    margin: 0.25rem 0 0;
+}
+
+.role-permission-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
+}
+
+.role-permission-group {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    padding: 0.85rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 1rem;
+}
+
+.role-permission-group legend {
+    padding: 0 0.35rem;
+    font-weight: 800;
+}
+
+.role-permission-option {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: 0.65rem;
+    padding: 0.65rem;
+    border-radius: 0.75rem;
+    background: var(--surface-2);
+    cursor: pointer;
+}
+
+.role-permission-option input {
+    margin-top: 0.18rem;
+}
+
+.role-permission-option span {
+    display: grid;
+    gap: 0.15rem;
+}
+
+.role-permission-option small {
+    opacity: 0.72;
+}
+
+@media (max-width: 720px) {
+    .role-permission-groups {
+        grid-template-columns: 1fr;
+    }
+
+    .role-permission-heading {
+        flex-direction: column;
+    }
+}
