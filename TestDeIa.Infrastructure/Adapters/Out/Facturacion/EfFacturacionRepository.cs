@@ -14,6 +14,8 @@ using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Facturacion;
 using TestDeIa.Shared.Security;
 using TestDeIa.Shared.Sri;
+using Microsoft.Extensions.Options;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 
@@ -26,17 +28,20 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
     private readonly ITenantContextAccessor tenantContextAccessor;
     private readonly IInventarioRepository inventarioRepository;
     private readonly ISaaSQuotaValidationService quotaValidationService;
+    private readonly SriSoftwareProviderOptions softwareProviderOptions;
 
     public EfFacturacionRepository(
         TestDeIaDbContext dbContext,
         ITenantContextAccessor tenantContextAccessor,
         IInventarioRepository inventarioRepository,
-        ISaaSQuotaValidationService quotaValidationService)
+        ISaaSQuotaValidationService quotaValidationService,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
     {
         this.dbContext = dbContext;
         this.tenantContextAccessor = tenantContextAccessor;
         this.inventarioRepository = inventarioRepository;
         this.quotaValidationService = quotaValidationService;
+        this.softwareProviderOptions = softwareProviderOptions.Value;
     }
 
     public async Task<PagedResultResponse<PosClienteResponse>> SearchClientesAsync(string term, int skip, int take, CancellationToken cancellationToken = default)
@@ -534,7 +539,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
         var domainFactura = MapDomain(persistedFactura);
         var claveAcceso = SriFacturaXmlBuilder.GenerateClaveAcceso(domainFactura);
-        var xmlGenerado = SriFacturaXmlBuilder.BuildUnsignedXml(domainFactura, claveAcceso);
+        var xmlGenerado = SriFacturaXmlBuilder.BuildUnsignedXml(domainFactura, claveAcceso, softwareProviderOptions.RequireValidRuc());
         var updatedAt = DateTimeOffset.UtcNow;
 
         if (empresa.ModoDesarrollo)

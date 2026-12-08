@@ -69,8 +69,8 @@ public sealed class RetencionService(
                 BaseImponible = compra.SubtotalIva0 + compra.SubtotalIva5 + compra.SubtotalIva8 + compra.SubtotalIva15,
                 TotalIva = compra.TotalImpuestos,
                 ImporteTotal = compra.ImporteTotal,
-                CodigoRetencionRenta = string.IsNullOrWhiteSpace(compra.Proveedor.CodigoRetencionRentaDefault) ? "312" : compra.Proveedor.CodigoRetencionRentaDefault,
-                CodigoRetencionIva = string.IsNullOrWhiteSpace(compra.Proveedor.CodigoRetencionIvaDefault) ? "3440" : compra.Proveedor.CodigoRetencionIvaDefault
+                CodigoRetencionRenta = NormalizeOptionalRetentionCode(compra.Proveedor.CodigoRetencionRentaDefault),
+                CodigoRetencionIva = NormalizeOptionalRetentionCode(compra.Proveedor.CodigoRetencionIvaDefault)
             })
             .ToArrayAsync(cancellationToken);
 
@@ -175,6 +175,20 @@ public sealed class RetencionService(
         await quota.EnsureModuleAsync(empresaId, TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri, cancellationToken);
         ValidateRequest(request);
 
+        if (!request.CompraId.HasValue)
+        {
+            throw new InvalidOperationException("La retención electrónica debe estar vinculada a una compra que respalde sus rubros.");
+        }
+
+        var purchase = await dbContext.Compras.AsNoTracking()
+            .FirstOrDefaultAsync(current => current.EmpresaId == empresaId && current.Id == request.CompraId.Value, cancellationToken)
+            ?? throw new InvalidOperationException("La compra de sustento no existe en la empresa activa.");
+        if (purchase.ProveedorId != request.ProveedorId)
+        {
+            throw new InvalidOperationException("El proveedor de la retención debe ser el proveedor de la compra de sustento.");
+        }
+        ValidateSustentoDetails(request.Detalles, purchase);
+
         await EnsureProveedorAsync(empresaId, request.ProveedorId, cancellationToken);
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var reservado = await GenerateNextSecuencialAsync(empresaId, request.Establecimiento, request.PuntoEmision, ((int)ParseAmbiente(request.AmbienteSRI)).ToString(), cancellationToken);
@@ -192,29 +206,29 @@ public sealed class RetencionService(
             Establecimiento = NormalizeNumeric(request.Establecimiento, 3, "establecimiento"),
             PuntoEmision = NormalizeNumeric(request.PuntoEmision, 3, "punto de emision"),
             Secuencial = reservado,
-            ClaveAcceso = NormalizeOptional(request.ClaveAcceso),
+            ClaveAcceso = null,
             FechaEmision = new DateTimeOffset(request.FechaEmision.Date, TimeSpan.Zero),
             AmbienteSRI = ParseAmbiente(request.AmbienteSRI),
-            EstadoSRI = ParseEstado(request.EstadoSRI),
-            NumeroAutorizacion = NormalizeOptional(request.NumeroAutorizacion),
-            FechaAutorizacion = request.FechaAutorizacion.HasValue
-                ? new DateTimeOffset(request.FechaAutorizacion.Value, TimeSpan.Zero)
-                : null,
-            MensajeErrorSRI = NormalizeOptional(request.MensajeErrorSRI),
-            TotalRetenido = Round(request.TotalRetenido),
+            EstadoSRI = EstadoSriRetencion.Borrador,
+            NumeroAutorizacion = null,
+            FechaAutorizacion = null,
+            MensajeErrorSRI = null,
+            TotalRetenido = 0m,
             CreatedAt = now,
             UpdatedAt = now
         };
 
         foreach (var detail in request.Detalles)
         {
-            entity.Detalles.Add(BuildDetail(entity.Id, detail));
+            var savedDetail = BuildDetail(entity.Id, detail);
+            entity.Detalles.Add(savedDetail);
+            entity.TotalRetenido += savedDetail.ValorRetenido;
         }
 
         dbContext.ComprobantesRetencion.Add(entity);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return Map(entity);
+        return await ProcessImmediatelyAsync(entity, cancellationToken);
     }
 
     public async Task<ComprobanteRetencionResponse> CrearRetencionDesdeCompraAsync(
@@ -287,7 +301,7 @@ public sealed class RetencionService(
             compra.Id,
             compra.EmpresaId,
             retencion.TotalRetenido);
-        return Map(retencion);
+        return await ProcessImmediatelyAsync(retencion, cancellationToken);
     }
 
     public async Task<ComprobanteRetencionResponse> ProcesarRetencionSRIAsync(
@@ -297,6 +311,26 @@ public sealed class RetencionService(
         await quota.EnsureModuleAsync(ResolveEmpresaId(), TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri, cancellationToken);
         await using var lease = await SriProcessingLease.AcquireAsync(dbContext, ResolveEmpresaId(), id, cancellationToken);
         return await ProcesarRetencionCoreAsync(id, cancellationToken);
+    }
+
+    private async Task<ComprobanteRetencionResponse> ProcessImmediatelyAsync(
+        ComprobanteRetencionEntity retention,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ProcesarRetencionSRIAsync(retention.Id, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            retention.MensajeErrorSRI = "El documento quedó guardado pero no se pudo completar su transmisión automática: " + exception.Message;
+            retention.UpdatedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(cancellationToken);
+            logger.LogWarning(exception,
+                "Retención guardada sin transmisión automática. EmpresaId={EmpresaId}, RetencionId={RetencionId}.",
+                retention.EmpresaId, retention.Id);
+            return Map(retention);
+        }
     }
 
     private async Task<ComprobanteRetencionResponse> ProcesarRetencionCoreAsync(Guid id, CancellationToken cancellationToken)
@@ -418,26 +452,28 @@ public sealed class RetencionService(
         Guid retencionId)
     {
         var numeroSustento = $"{compra.Establecimiento}-{compra.PuntoEmision}-{compra.Secuencial}";
-        var codigoRenta = string.IsNullOrWhiteSpace(compra.Proveedor.CodigoRetencionRentaDefault)
-            ? "312"
-            : compra.Proveedor.CodigoRetencionRentaDefault.Trim();
-        var codigoIva = string.IsNullOrWhiteSpace(compra.Proveedor.CodigoRetencionIvaDefault)
-            ? "3440"
-            : compra.Proveedor.CodigoRetencionIvaDefault.Trim();
+        var codigoRenta = NormalizeOptionalRetentionCode(compra.Proveedor.CodigoRetencionRentaDefault);
+        var codigoIva = NormalizeOptionalRetentionCode(compra.Proveedor.CodigoRetencionIvaDefault);
+        var porcentajeRenta = string.IsNullOrWhiteSpace(codigoRenta)
+            ? (decimal?)null
+            : SriWithholdingRateCatalog.ResolveIncomeTaxPercent(codigoRenta);
+        var porcentajeIva = string.IsNullOrWhiteSpace(codigoIva)
+            ? (decimal?)null
+            : SriWithholdingRateCatalog.ResolveVatPercent(codigoIva);
 
         foreach (var detalle in compra.Detalles)
         {
-            if (detalle.CostoTotalSinImpuesto > 0)
+            if (detalle.CostoTotalSinImpuesto > 0 && porcentajeRenta.HasValue)
             {
                 yield return new ComprobanteRetencionDetalleEntity
                 {
                     Id = Guid.NewGuid(),
                     ComprobanteRetencionId = retencionId,
                     CodigoImpuesto = "1",
-                    CodigoRetencionSRI = codigoRenta,
+                    CodigoRetencionSRI = codigoRenta!,
                     BaseImponible = Round(detalle.CostoTotalSinImpuesto),
-                    PorcentajeRetencion = ResolveRentaPercent(codigoRenta),
-                    ValorRetenido = Round(detalle.CostoTotalSinImpuesto * ResolveRentaPercent(codigoRenta) / 100m),
+                    PorcentajeRetencion = porcentajeRenta.Value,
+                    ValorRetenido = Round(detalle.CostoTotalSinImpuesto * porcentajeRenta.Value / 100m),
                     CodDocSustento = string.IsNullOrWhiteSpace(compra.TipoComprobanteSRI) ? "01" : compra.TipoComprobanteSRI,
                     NumDocSustento = numeroSustento,
                     FechaEmisionDocSustento = compra.FechaEmision
@@ -445,17 +481,17 @@ public sealed class RetencionService(
             }
 
             var ivaBase = Math.Round(detalle.CostoTotalSinImpuesto * detalle.PorcentajeIva / 100m, 4, MidpointRounding.AwayFromZero);
-            if (ivaBase > 0)
+            if (ivaBase > 0 && porcentajeIva.HasValue)
             {
                 yield return new ComprobanteRetencionDetalleEntity
                 {
                     Id = Guid.NewGuid(),
                     ComprobanteRetencionId = retencionId,
                     CodigoImpuesto = "2",
-                    CodigoRetencionSRI = codigoIva,
+                    CodigoRetencionSRI = codigoIva!,
                     BaseImponible = ivaBase,
-                    PorcentajeRetencion = ResolveIvaPercent(codigoIva),
-                    ValorRetenido = Round(ivaBase * ResolveIvaPercent(codigoIva) / 100m),
+                    PorcentajeRetencion = porcentajeIva.Value,
+                    ValorRetenido = Round(ivaBase * porcentajeIva.Value / 100m),
                     CodDocSustento = string.IsNullOrWhiteSpace(compra.TipoComprobanteSRI) ? "01" : compra.TipoComprobanteSRI,
                     NumDocSustento = numeroSustento,
                     FechaEmisionDocSustento = compra.FechaEmision
@@ -466,19 +502,47 @@ public sealed class RetencionService(
 
     private static ComprobanteRetencionDetalleEntity BuildDetail(Guid retencionId, ComprobanteRetencionDetalleRequest detail)
     {
+        var baseImponible = Round(detail.BaseImponible);
+        var porcentaje = Math.Round(detail.PorcentajeRetencion, 2, MidpointRounding.AwayFromZero);
+        var expectedValue = Round(baseImponible * porcentaje / 100m);
+        if (baseImponible <= 0m || porcentaje is < 0m or > 100m || Math.Abs(Round(detail.ValorRetenido) - expectedValue) > 0.01m)
+        {
+            throw new InvalidOperationException("La base, el porcentaje y el valor retenido no coinciden. Revise el cálculo antes de emitir.");
+        }
+
         return new ComprobanteRetencionDetalleEntity
         {
             Id = Guid.NewGuid(),
             ComprobanteRetencionId = retencionId,
             CodigoImpuesto = NormalizeRequired(detail.CodigoImpuesto, 5, "codigo de impuesto"),
             CodigoRetencionSRI = NormalizeRequired(detail.CodigoRetencionSRI, 10, "codigo de retencion SRI"),
-            BaseImponible = Round(detail.BaseImponible),
-            PorcentajeRetencion = Math.Round(detail.PorcentajeRetencion, 2, MidpointRounding.AwayFromZero),
-            ValorRetenido = Round(detail.ValorRetenido),
+            BaseImponible = baseImponible,
+            PorcentajeRetencion = porcentaje,
+            ValorRetenido = expectedValue,
             CodDocSustento = NormalizeRequired(detail.CodDocSustento, 2, "documento sustento"),
             NumDocSustento = NormalizeRequired(detail.NumDocSustento, 15, "numero documento sustento"),
             FechaEmisionDocSustento = new DateTimeOffset(detail.FechaEmisionDocSustento.Date, TimeSpan.Zero)
         };
+    }
+
+    private static string NormalizeOptionalRetentionCode(string? code)
+    {
+        var normalized = code?.Trim();
+        return string.IsNullOrEmpty(normalized) || normalized == "0" ? string.Empty : normalized;
+    }
+
+    private static void ValidateSustentoDetails(
+        IEnumerable<ComprobanteRetencionDetalleRequest> details,
+        CompraEntity purchase)
+    {
+        var documentNumber = $"{purchase.Establecimiento}{purchase.PuntoEmision}{purchase.Secuencial}";
+        if (details.Any(detail =>
+                detail.CodDocSustento != purchase.TipoDocumentoCodigo ||
+                detail.NumDocSustento.Replace("-", string.Empty, StringComparison.Ordinal) != documentNumber ||
+                detail.FechaEmisionDocSustento.Date != purchase.FechaEmision.Date))
+        {
+            throw new InvalidOperationException("Todos los rubros de retención deben corresponder al documento, número y fecha de la compra vinculada.");
+        }
     }
 
 
@@ -487,28 +551,6 @@ public sealed class RetencionService(
         var bytes = SHA256.HashData(id.ToByteArray());
         var number = Math.Abs(BitConverter.ToInt32(bytes, 0)) % 100000000;
         return number.ToString("00000000");
-    }
-
-    private static decimal ResolveRentaPercent(string codigo)
-    {
-        return codigo.Trim() switch
-        {
-            "312" => 1.75m,
-            "343" => 2.75m,
-            "344" => 2.75m,
-            _ => 1.75m
-        };
-    }
-
-    private static decimal ResolveIvaPercent(string codigo)
-    {
-        return codigo.Trim() switch
-        {
-            "3430" => 30m,
-            "3440" => 70m,
-            "3450" => 100m,
-            _ => 30m
-        };
     }
 
     private static void ValidateRequest(ComprobanteRetencionRequest request)

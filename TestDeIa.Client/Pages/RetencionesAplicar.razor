@@ -13,14 +13,14 @@
         <div>
             <span class="eyebrow">Compras · SRI Ecuador</span>
             <h1>Aplicar retención a proveedor</h1>
-            <p>Selecciona una compra registrada. El sistema tomará los códigos configurados para el proveedor y calculará las retenciones en el servidor.</p>
+            <p>Selecciona una compra registrada. El sistema usa solo los códigos configurados para el proveedor; no inventa porcentajes tributarios.</p>
         </div>
         <button class="ghost-button" type="button" @onclick="GoToMonitor">Ver retenciones emitidas</button>
     </header>
 
     <section class="withholding-note">
         <strong>Antes de generar</strong>
-        <span>Confirma que los códigos de retención del proveedor sean los correctos para esta compra. La acción crea un borrador; la firma y el envío al SRI se realizan después desde el monitor.</span>
+        <span>Confirma que los códigos de retención del proveedor apliquen a esta compra. Al continuar, el sistema valida, firma y transmite el comprobante al SRI; si la conexión falla, queda pendiente para seguimiento.</span>
     </section>
 
     <section class="filter-card withholding-filter">
@@ -64,7 +64,7 @@
                                 <td>@Money(purchase.BaseImponible)</td>
                                 <td>@Money(purchase.TotalIva)</td>
                                 <td><strong>@Money(purchase.ImporteTotal)</strong></td>
-                                <td><span>Renta: @purchase.CodigoRetencionRenta</span><br /><span>IVA: @purchase.CodigoRetencionIva</span></td>
+                                <td><span>Renta: @CodeLabel(purchase.CodigoRetencionRenta)</span><br /><span>IVA: @CodeLabel(purchase.CodigoRetencionIva)</span></td>
                                 <td><button class="primary-action compact" type="button" @onclick="() => ConfirmPurchase(purchase)" disabled="@isProcessing">Aplicar</button></td>
                             </tr>
                         }
@@ -86,18 +86,18 @@
         <section class="easy-modal-card withholding-modal" role="dialog" aria-modal="true" aria-labelledby="apply-retention-title">
             <button class="easy-modal-close" type="button" @onclick="CancelApply" disabled="@isProcessing" aria-label="Cerrar">×</button>
             <span class="eyebrow">Confirmación</span>
-            <h2 id="apply-retention-title">Generar borrador de retención</h2>
+            <h2 id="apply-retention-title">Emitir retención electrónica</h2>
             <p>Se aplicará a <strong>@purchaseToApply.ProveedorNombre</strong>, RUC/identificación @purchaseToApply.ProveedorIdentificacion, sobre la compra @purchaseToApply.NumeroComprobante.</p>
             <div class="withholding-codes-summary">
-                <div><span>Retención de renta</span><strong>Código @purchaseToApply.CodigoRetencionRenta</strong></div>
-                <div><span>Retención de IVA</span><strong>Código @purchaseToApply.CodigoRetencionIva</strong></div>
+                <div><span>Retención de renta</span><strong>@CodeLabel(purchaseToApply.CodigoRetencionRenta)</strong></div>
+                <div><span>Retención de IVA</span><strong>@CodeLabel(purchaseToApply.CodigoRetencionIva)</strong></div>
                 <div><span>Base imponible</span><strong>@Money(purchaseToApply.BaseImponible)</strong></div>
                 <div><span>IVA de la compra</span><strong>@Money(purchaseToApply.TotalIva)</strong></div>
             </div>
-            <p class="withholding-disclaimer">Los porcentajes y valores finales se calculan con la configuración vigente del proveedor y las reglas del backend. Revisa los detalles del borrador antes de firmar o enviar al SRI.</p>
+            <p class="withholding-disclaimer">Se transmitirá al SRI inmediatamente. Revisa los datos antes de confirmar; una factura de consumidor final transmitida no puede corregirse con nota de crédito.</p>
             <footer class="withholding-modal-actions">
                 <button class="ghost-button" type="button" @onclick="CancelApply" disabled="@isProcessing">Cancelar</button>
-                <button class="primary-action" type="button" @onclick="ApplyAsync" disabled="@isProcessing">Generar borrador</button>
+                <button class="primary-action" type="button" @onclick="ApplyAsync" disabled="@isProcessing">Emitir y enviar al SRI</button>
             </footer>
         </section>
     </div>
@@ -108,9 +108,13 @@
     <div class="easy-modal-backdrop">
         <section class="easy-modal-card withholding-modal" role="dialog" aria-modal="true" aria-labelledby="retention-created-title">
             <button class="easy-modal-close" type="button" @onclick="CloseCreated" aria-label="Cerrar">×</button>
-            <span class="eyebrow">Borrador creado</span>
+            <span class="eyebrow">@createdRetention.EstadoSRINombre</span>
             <h2 id="retention-created-title">Retención @createdRetention.Establecimiento-@createdRetention.PuntoEmision-@createdRetention.Secuencial</h2>
             <p>Proveedor: <strong>@createdRetention.ProveedorNombre</strong> · Total retenido: <strong>@Money(createdRetention.TotalRetenido)</strong></p>
+            @if (!string.IsNullOrWhiteSpace(createdRetention.MensajeErrorSRI))
+            {
+                <p>@createdRetention.MensajeErrorSRI</p>
+            }
             <div class="withholding-table-scroll">
                 <table class="data-table">
                     <thead><tr><th>Impuesto</th><th>Código</th><th>Base</th><th>Porcentaje</th><th>Valor retenido</th></tr></thead>
@@ -130,7 +134,7 @@
     </div>
 }
 
-<ProcessingOverlay IsVisible="@isProcessing" Title="Generando retención" Message="Estamos validando la compra y calculando sus valores. No cierres esta pantalla." />
+<ProcessingOverlay IsVisible="@isProcessing" Title="Transmitiendo retención al SRI" Message="Estamos validando, firmando y enviando el comprobante. No cierres esta pantalla." />
 
 @code {
     private const int take = 10;
@@ -182,7 +186,7 @@
             var result = await RetencionesApiClient.CrearDesdeCompraAsync(purchaseToApply.CompraId);
             if (!result.Succeeded || result.Data is null)
             {
-                await PopupNotificationService.ShowErrorAsync(result.ErrorMessage ?? "No se pudo generar el borrador de retención.");
+                await PopupNotificationService.ShowErrorAsync(result.ErrorMessage ?? "No se pudo emitir la retención.");
                 return;
             }
 
@@ -190,7 +194,16 @@
             createdRetention = result.Data;
             purchaseToApply = null;
             await LoadAsync();
-            await PopupNotificationService.ShowSuccessAsync("Borrador de retención generado. Revisa el detalle antes de procesarlo en el SRI.");
+            if (result.Data.EstadoSRINombre == "Borrador")
+            {
+                await PopupNotificationService.ShowErrorAsync(result.Data.MensajeErrorSRI ?? "La retención quedó guardada, pero no se pudo transmitir automáticamente.");
+            }
+            else
+            {
+                await PopupNotificationService.ShowSuccessAsync(result.Data.EstadoSRINombre == "Autorizado"
+                    ? "Retención autorizada por el SRI."
+                    : "Retención transmitida; revisa el estado en el monitor SRI.");
+            }
         }
         finally { isProcessing = false; }
     }
@@ -198,5 +211,6 @@
     private async Task PreviousPage() { skip = Math.Max(0, skip - take); await LoadAsync(); }
     private async Task NextPage() { if (skip + take < purchases.TotalCount) { skip += take; await LoadAsync(); } }
     private void GoToMonitor() => Navigation.NavigateTo("/retenciones");
+    private static string CodeLabel(string? code) => string.IsNullOrWhiteSpace(code) || code.Trim() == "0" ? "No configurada" : $"Código {code.Trim()}";
     private static string Money(decimal value) => value.ToString("C2");
 }

@@ -15,9 +15,20 @@ EasyMarketSystem centraliza la operacion comercial y administrativa de una empre
 - contabilidad NIIF con plan de cuentas, partida doble, libros oficiales y estados financieros
 - activos fijos con hoja de vida y parametros SRI/LRTI
 - configuracion de empresa emisora, ambiente SRI y certificados
+- generación de documentos electrónicos con identificación tributaria del proveedor del software y transmisión durable SRI
 - inicializacion automatica de base de datos y datos demo
 
 El frontend mantiene una linea visual minimalista en tonos pastel, con modales/popup para operaciones, notificaciones y errores.
+
+## Configuración requerida para emisión electrónica SRI
+
+Configura `SriSoftwareProvider__Ruc` como variable de entorno del API con el RUC real de EasyMarket Systems (13 dígitos). Es el RUC del proveedor del software y no debe reemplazarse por el RUC de cada empresa cliente. El sistema no genera XML si falta o no tiene el formato requerido. No se incluye un RUC de prueba en archivos versionados.
+
+El API procesa la bandeja durable SRI de notas de crédito automáticamente (`SriOutbox:Enabled=true`, intervalo predeterminado de 1 segundo). Antes de habilitarlo en un despliegue, verifica el ambiente SRI, los certificados por empresa y los comprobantes pendientes ya existentes en la bandeja. Las facturas y liquidaciones de compra conservan sus procesadores durables. Las retenciones se validan, firman y transmiten durante la operación de emisión; si falta configuración o falla la comunicación, la respuesta conserva el documento y expone su estado/motivo para seguimiento.
+
+Las retenciones automáticas solo se calculan cuando el proveedor tiene códigos de renta o IVA configurados. Si no se configuraron (también se interpreta el valor heredado `0` como vacío), no se presume una retención; si el código no tiene una tarifa automática reconocida, se detiene la generación para que se revise el código vigente del SRI y la situación tributaria concreta. La nota de crédito está limitada a 12 meses desde la factura y se bloquea para comprobantes ya transmitidos de consumidor final. Los procesadores SRI también bloquean XML antiguos sin el RUC del proveedor de software para evitar transmitir comprobantes que no cumplan el nuevo formato.
+
+El sistema todavía no ofrece un flujo de anulación electrónica con solicitud, aceptación del receptor y respuesta SRI. No se debe representar un cambio local de estado como anulación tributaria; esa integración debe implementarse como una fase aparte antes de ofrecer la función.
 
 ## Stack tecnologico
 

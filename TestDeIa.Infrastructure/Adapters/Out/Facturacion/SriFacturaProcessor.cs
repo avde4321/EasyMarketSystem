@@ -88,6 +88,7 @@ public sealed class SriFacturaProcessor : ISriFacturaProcessor
 
         try
         {
+            TestDeIa.Infrastructure.Adapters.Out.Sri.SriSoftwareProviderFieldValidator.Validate(factura.XmlGenerado, "factura");
             xmlSchemaValidator.Validate(factura.XmlGenerado);
         }
         catch (InvalidOperationException exception)

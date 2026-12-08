@@ -66,6 +66,7 @@ public sealed class SriCompraProcessor : ISriCompraProcessor
 
         try
         {
+            TestDeIa.Infrastructure.Adapters.Out.Sri.SriSoftwareProviderFieldValidator.Validate(compra.XmlGenerado, "liquidación de compra");
             validator.Validate(compra.XmlGenerado);
         }
         catch (InvalidOperationException exception)

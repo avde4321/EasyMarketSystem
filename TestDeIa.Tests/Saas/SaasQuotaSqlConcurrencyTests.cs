@@ -2,6 +2,7 @@ using System.Data;
 using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using TestDeIa.Application.Common;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Domain.Modules.Inventario;
@@ -12,6 +13,7 @@ using TestDeIa.Infrastructure.Adapters.Out.Inventario;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Infrastructure.Persistence.Tenancy;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Tests.Saas;
 
@@ -96,7 +98,7 @@ public sealed class SaasQuotaSqlConcurrencyTests
         {
             await using var db = fixture.Open();
             var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = fixture.Company, UserId = Guid.NewGuid() };
-            var repository = new EfFacturacionRepository(db, tenant, null!, new SaaSQuotaValidationService(db));
+            var repository = new EfFacturacionRepository(db, tenant, null!, new SaaSQuotaValidationService(db), Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" }));
             await repository.MarkFacturaAsAuthorizedAsync(invoice, new string('1', 49), "TEST-AUTORIZACION", "<firmado/>", "Prueba interna de cuota, sin envio SRI", DateTimeOffset.UtcNow);
         }));
         await using var verify = fixture.Open();

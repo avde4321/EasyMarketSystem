@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 using TestDeIa.Application.Modules.Compras.Ports.Out;
 using TestDeIa.Application.Modules.Inventario.Ports.Out;
@@ -10,6 +11,7 @@ using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using CompraDocumentTypes = TestDeIa.Shared.Compras.CompraDocumentTypes;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Compras;
 
@@ -19,14 +21,17 @@ public sealed class EfCompraRepository : ICompraRepository
     private readonly IInventarioRepository inventarioRepository;
     private readonly ActivoFijoService activoFijoService;
     private readonly TestDeIa.Application.Modules.Saas.Ports.In.ISaaSQuotaValidationService quota;
+    private readonly SriSoftwareProviderOptions softwareProviderOptions;
 
     public EfCompraRepository(TestDeIaDbContext dbContext, IInventarioRepository inventarioRepository, ActivoFijoService activoFijoService,
-        TestDeIa.Application.Modules.Saas.Ports.In.ISaaSQuotaValidationService quota)
+        TestDeIa.Application.Modules.Saas.Ports.In.ISaaSQuotaValidationService quota,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
     {
         this.dbContext = dbContext;
         this.inventarioRepository = inventarioRepository;
         this.activoFijoService = activoFijoService;
         this.quota = quota;
+        this.softwareProviderOptions = softwareProviderOptions.Value;
     }
 
     public async Task<Compra> CreateAsync(Compra compra, CancellationToken cancellationToken = default)
@@ -66,7 +71,7 @@ public sealed class EfCompraRepository : ICompraRepository
             var tempEntity = BuildEntity(compra, secuencial, claveAccesoGenerada, xmlGenerado, mensajeEstado, estadoSri);
             claveAccesoGenerada = SriLiquidacionCompraXmlBuilder.GenerateClaveAcceso(tempEntity, empresa);
             tempEntity.ClaveAccesoGenerada = claveAccesoGenerada;
-            xmlGenerado = SriLiquidacionCompraXmlBuilder.BuildUnsignedXml(tempEntity, empresa, proveedor);
+            xmlGenerado = SriLiquidacionCompraXmlBuilder.BuildUnsignedXml(tempEntity, empresa, proveedor, softwareProviderOptions.RequireValidRuc());
             mensajeEstado = "Liquidacion registrada y en cola para firma electronica.";
             estadoSri = FacturaEstado.PENDIENTE;
         }

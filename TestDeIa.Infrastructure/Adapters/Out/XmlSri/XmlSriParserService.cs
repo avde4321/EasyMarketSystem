@@ -351,8 +351,8 @@ public sealed class XmlSriParserService(
         {
             PersonaId = persona.Id,
             EmpresaId = empresaId,
-            CodigoRetencionIvaDefault = "3440",
-            CodigoRetencionRentaDefault = "312",
+            CodigoRetencionIvaDefault = string.Empty,
+            CodigoRetencionRentaDefault = string.Empty,
             PermiteCredito = true,
             DiasCredito = 30,
             EstadoProveedor = "Activo",

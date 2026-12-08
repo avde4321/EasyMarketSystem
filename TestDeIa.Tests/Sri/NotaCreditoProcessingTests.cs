@@ -10,6 +10,7 @@ using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Domain.Modules.Sri;
 using TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 using TestDeIa.Infrastructure.Adapters.Out.Sri;
+using TestDeIa.Infrastructure.Adapters.Out.Saas;
 using TestDeIa.Infrastructure.Options;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
@@ -85,6 +86,51 @@ public sealed class NotaCreditoProcessingTests
         Assert.Contains("<codDocModificado>01</codDocModificado>", note.XmlGenerado);
         Assert.Contains("<numDocModificado>001-001-000000001</numDocModificado>", note.XmlGenerado);
         Assert.DoesNotContain("<infoFactura>", note.XmlGenerado);
+        Assert.Contains("<campoAdicional nombre=\"RUC Proveedor\">0991111111001</campoAdicional>", note.XmlGenerado);
+    }
+
+    [Fact]
+    public async Task CreditNoteIsRejectedForAlreadyTransmittedFinalConsumerInvoice()
+    {
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
+            new TenantContextAccessor { IsSystemContext = true });
+        await db.Database.EnsureCreatedAsync();
+        var invoice = new FacturaEntity
+        {
+            Id = Guid.NewGuid(), EmpresaId = Guid.NewGuid(), Estado = FacturaEstado.AUTORIZADO,
+            ClienteTipoIdentificacion = "07", ClienteIdentificacion = "9999999999999",
+            FechaEmision = DateTimeOffset.UtcNow.AddDays(-1)
+        };
+        db.Facturas.Add(invoice);
+        await db.SaveChangesAsync();
+        var service = new NotaCreditoService(db, new NotaCreditoXmlGenerator(new(), new(),
+            Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" })), null!);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetFacturaOrigenAsync(invoice.Id));
+        Assert.Contains("consumidor final", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task CreditNoteIsRejectedAfterTheTwelveMonthWindow()
+    {
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options,
+            new TenantContextAccessor { IsSystemContext = true });
+        await db.Database.EnsureCreatedAsync();
+        var invoice = new FacturaEntity
+        {
+            Id = Guid.NewGuid(), EmpresaId = Guid.NewGuid(), Estado = FacturaEstado.AUTORIZADO,
+            ClienteTipoIdentificacion = "04", ClienteIdentificacion = "0992222222001",
+            FechaEmision = DateTimeOffset.UtcNow.AddMonths(-12).AddDays(-1)
+        };
+        db.Facturas.Add(invoice);
+        await db.SaveChangesAsync();
+        var service = new NotaCreditoService(db, new NotaCreditoXmlGenerator(new(), new(),
+            Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" })), null!);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => service.GetFacturaOrigenAsync(invoice.Id));
+        Assert.Contains("12 meses", error.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     private static ComprobanteCabeceraEntity Note(Guid empresa)
@@ -92,7 +138,7 @@ public sealed class NotaCreditoProcessingTests
         var date = new DateTimeOffset(2026, 10, 28, 12, 0, 0, TimeSpan.Zero);
         var note = new ComprobanteCabeceraEntity { Id = Guid.NewGuid(), EmpresaId = empresa, TipoDocumentoId = "04", RucEmisor = "0991111111001", RazonSocialEmisor = "Empresa de pruebas", DireccionMatrizEmisor = "Guayaquil", AmbienteSri = "1", TipoEmision = "1", Establecimiento = "001", PuntoEmision = "001", Secuencial = 1, FechaEmision = date, ClienteTipoIdentificacion = "04", ClienteIdentificacion = "0992222222001", ClienteNombre = "Cliente de prueba", CodDocModificado = "01", NumDocModificado = "001-001-000000001", FechaEmisionDocSustento = date, MotivoModificacion = "Devolucion de mercaderia", Subtotal = 100, IvaTotal = 15, Total = 115 };
         note.Detalles.Add(new ComprobanteDetalleEntity { CodigoProducto = "P001", NombreProducto = "Producto", Cantidad = 1, PrecioUnitario = 100, Subtotal = 100, CodigoIva = "4", PorcentajeIva = 15, IvaValor = 15, Total = 115 });
-        var generator = new NotaCreditoXmlGenerator(new(), new());
+        var generator = new NotaCreditoXmlGenerator(new(), new(), Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" }));
         note.ClaveAcceso = generator.GenerarClaveAcceso(note);
         note.XmlGenerado = generator.BuildUnsignedXml(note);
         return note;

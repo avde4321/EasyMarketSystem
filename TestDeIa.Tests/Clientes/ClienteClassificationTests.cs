@@ -176,7 +176,8 @@ public sealed class ClienteClassificationTests
         var repository = new TestDeIa.Infrastructure.Adapters.Out.Facturacion.EfFacturacionRepository(fixture.Db, fixture.Tenant,
             new TestDeIa.Infrastructure.Adapters.Out.Inventario.EfInventarioRepository(fixture.Db, fixture.Tenant,
                 Microsoft.Extensions.Logging.Abstractions.NullLogger<TestDeIa.Infrastructure.Adapters.Out.Inventario.EfInventarioRepository>.Instance),
-            new TestDeIa.Infrastructure.Adapters.Out.Saas.SaaSQuotaValidationService(fixture.Db));
+            new TestDeIa.Infrastructure.Adapters.Out.Saas.SaaSQuotaValidationService(fixture.Db),
+            Microsoft.Extensions.Options.Options.Create(new TestDeIa.Infrastructure.Options.SriSoftwareProviderOptions { Ruc = "0991111111001" }));
         var page = await repository.SearchClientesAsync("0923902225", 0, 10);
         Assert.Equal(expected, Assert.Single(page.Items).Email);
     }

@@ -87,6 +87,7 @@ public sealed class SriComprobanteProcessor(
         }
         else
         {
+            SriSoftwareProviderFieldValidator.Validate(document.XmlGenerado, "nota de crédito");
             schemaValidator.Validate(document.XmlGenerado);
             var retry = SriDocumentSubmissionService.HasSignature(document.XmlFirmado);
             if (!retry)

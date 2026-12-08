@@ -26,8 +26,14 @@ internal static class SriLiquidacionCompraXmlBuilder
             empresa.TipoEmision);
     }
 
-    public static string BuildUnsignedXml(CompraEntity compra, EmpresaEmisoraEntity empresa, ProveedorEntity proveedor)
+    public static string BuildUnsignedXml(CompraEntity compra, EmpresaEmisoraEntity empresa, ProveedorEntity proveedor, string proveedorSoftwareRuc)
     {
+        var softwareRuc = proveedorSoftwareRuc?.Trim();
+        if (softwareRuc is null || softwareRuc.Length != 13 || softwareRuc.Any(character => character is < '0' or > '9'))
+        {
+            throw new InvalidOperationException("Configure el RUC de EasyMarket Systems como proveedor de software antes de generar la liquidación de compra.");
+        }
+
         var ambienteCode = SriFacturaXmlBuilder.GetAmbienteCode(empresa.AmbienteSri);
         var tipoEmisionCode = SriFacturaXmlBuilder.GetTipoEmisionCode(empresa.TipoEmision);
         var persona = proveedor.Persona;
@@ -100,7 +106,7 @@ internal static class SriLiquidacionCompraXmlBuilder
                     pagos,
                     BuildOptionalElement("regimenRimpe", empresa.RegimenRimpe)),
                 new XElement("detalles", detalles),
-                BuildInfoAdicional(compra, persona)));
+                BuildInfoAdicional(compra, persona, softwareRuc)));
 
         return document.ToString(SaveOptions.DisableFormatting);
     }
@@ -139,9 +145,12 @@ internal static class SriLiquidacionCompraXmlBuilder
                 Math.Round(group.Sum(item => item.TotalImpuesto()), 2, MidpointRounding.AwayFromZero)));
     }
 
-    private static XElement? BuildInfoAdicional(CompraEntity compra, PersonaEntity proveedor)
+    private static XElement BuildInfoAdicional(CompraEntity compra, PersonaEntity proveedor, string proveedorSoftwareRuc)
     {
-        var campos = new List<XElement>();
+        var campos = new List<XElement>
+        {
+            new("campoAdicional", new XAttribute("nombre", "RUC Proveedor"), proveedorSoftwareRuc)
+        };
         if (!string.IsNullOrWhiteSpace(proveedor.CorreoElectronicoPrincipal))
         {
             campos.Add(new XElement("campoAdicional", new XAttribute("nombre", "Email"), proveedor.CorreoElectronicoPrincipal));
@@ -157,7 +166,7 @@ internal static class SriLiquidacionCompraXmlBuilder
             campos.Add(new XElement("campoAdicional", new XAttribute("nombre", "Observacion"), compra.Observacion));
         }
 
-        return campos.Count == 0 ? null : new XElement("infoAdicional", campos);
+        return new XElement("infoAdicional", campos);
     }
 
     private static XElement? BuildOptionalElement(string name, string? value)

@@ -26,9 +26,10 @@ internal static class SriFacturaXmlBuilder
             factura.TipoEmision);
     }
 
-    public static string BuildUnsignedXml(Factura factura, string claveAcceso)
+    public static string BuildUnsignedXml(Factura factura, string claveAcceso, string proveedorSoftwareRuc)
     {
         ValidateSriConfiguration(factura);
+        var softwareRuc = RequireSoftwareProviderRuc(proveedorSoftwareRuc);
 
         var ambienteCode = GetAmbienteCode(factura.AmbienteSri);
         var tipoEmisionCode = GetTipoEmisionCode(factura.TipoEmision);
@@ -67,7 +68,7 @@ internal static class SriFacturaXmlBuilder
                 new XElement("plazo", "0"),
                 new XElement("unidadTiempo", "dias")));
 
-        var infoAdicional = BuildInfoAdicional(factura);
+        var infoAdicional = BuildInfoAdicional(factura, softwareRuc);
 
         var document = new XDocument(
             new XElement("factura",
@@ -165,9 +166,12 @@ internal static class SriFacturaXmlBuilder
         return string.IsNullOrWhiteSpace(value) ? null : new XElement(name, value);
     }
 
-    private static XElement? BuildInfoAdicional(Factura factura)
+    private static XElement BuildInfoAdicional(Factura factura, string proveedorSoftwareRuc)
     {
-        var campos = new List<XElement>();
+        var campos = new List<XElement>
+        {
+            new("campoAdicional", new XAttribute("nombre", "RUC Proveedor"), proveedorSoftwareRuc)
+        };
 
         if (!string.IsNullOrWhiteSpace(factura.ClienteEmail))
         {
@@ -184,6 +188,17 @@ internal static class SriFacturaXmlBuilder
             campos.Add(new XElement("campoAdicional", new XAttribute("nombre", "Direccion"), factura.ClienteDireccion));
         }
 
-        return campos.Count == 0 ? null : new XElement("infoAdicional", campos);
+        return new XElement("infoAdicional", campos);
+    }
+
+    private static string RequireSoftwareProviderRuc(string? ruc)
+    {
+        var normalized = ruc?.Trim();
+        if (normalized is null || normalized.Length != 13 || normalized.Any(character => character is < '0' or > '9'))
+        {
+            throw new InvalidOperationException("Configure el RUC de EasyMarket Systems como proveedor de software antes de generar la factura.");
+        }
+
+        return normalized;
     }
 }

@@ -46,6 +46,8 @@ public sealed class NotaCreditoService : INotaCreditoService
             throw new InvalidOperationException("Solo se puede emitir nota de credito sobre facturas autorizadas.");
         }
 
+        EnsureEligibleForCreditNote(factura.ClienteTipoIdentificacion, factura.ClienteIdentificacion, factura.FechaEmision, DateTimeOffset.UtcNow);
+
         var detalleIds = factura.Detalles.Select(current => current.Id).ToArray();
         var cantidadesDevueltasPrevias = await dbContext.ComprobanteDetalle
             .AsNoTracking()
@@ -109,6 +111,8 @@ public sealed class NotaCreditoService : INotaCreditoService
         {
             throw new InvalidOperationException("Solo se puede emitir nota de credito sobre facturas autorizadas.");
         }
+
+        EnsureEligibleForCreditNote(factura.ClienteTipoIdentificacion, factura.ClienteIdentificacion, factura.FechaEmision, DateTimeOffset.UtcNow);
 
         var detalleRequests = dto.Detalles
             .GroupBy(current => current.FacturaDetalleId)
@@ -256,6 +260,24 @@ public sealed class NotaCreditoService : INotaCreditoService
         if (dto.Detalles.Any(current => current.FacturaDetalleId == Guid.Empty || current.Cantidad <= 0))
         {
             throw new InvalidOperationException("La nota de credito contiene items invalidos.");
+        }
+    }
+
+    private static void EnsureEligibleForCreditNote(
+        string tipoIdentificacion,
+        string identificacion,
+        DateTimeOffset fechaEmisionFactura,
+        DateTimeOffset instanteActual)
+    {
+        if (tipoIdentificacion == "07" && identificacion == "9999999999999")
+        {
+            throw new InvalidOperationException("El SRI no permite emitir una nota de crédito para una factura de consumidor final ya transmitida. Registre el caso por el procedimiento tributario aplicable.");
+        }
+
+        var fechaActualEcuador = TestDeIa.Shared.Sri.SriFechaFiscal.EcuadorContinental(instanteActual).Date;
+        if (fechaEmisionFactura.Date < fechaActualEcuador.AddMonths(-12))
+        {
+            throw new InvalidOperationException("La factura supera el plazo máximo de 12 meses para emitir una nota de crédito. Revise el procedimiento tributario aplicable.");
         }
     }
 

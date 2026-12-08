@@ -267,13 +267,15 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label for="retIva">Codigo retencion IVA</label>
-                        <InputText id="retIva" class="form-control" @bind-Value="proveedorRequest.CodigoRetencionIvaDefault" />
+                        <InputText id="retIva" class="form-control" placeholder="Opcional · ej. 3430, 3440 o 3450" @bind-Value="proveedorRequest.CodigoRetencionIvaDefault" />
+                        <small>Déjalo vacío si normalmente no aplica. Se usa solo como sugerencia automática y debe validarse para cada compra.</small>
                         <ValidationMessage For="@(() => proveedorRequest.CodigoRetencionIvaDefault)" />
                     </div>
 
                     <div class="form-field">
                         <label for="retRenta">Codigo retencion renta</label>
-                        <InputText id="retRenta" class="form-control" @bind-Value="proveedorRequest.CodigoRetencionRentaDefault" />
+                        <InputText id="retRenta" class="form-control" placeholder="Opcional · ej. 312 o 343" @bind-Value="proveedorRequest.CodigoRetencionRentaDefault" />
+                        <small>Déjalo vacío si normalmente no aplica. El código y porcentaje dependen del concepto y del caso tributario.</small>
                         <ValidationMessage For="@(() => proveedorRequest.CodigoRetencionRentaDefault)" />
                     </div>
 

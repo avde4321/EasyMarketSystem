@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Xml.Linq;
 using TestDeIa.Infrastructure.Persistence.Entities;
+using Microsoft.Extensions.Options;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 
@@ -13,13 +15,16 @@ public sealed class NotaCreditoXmlGenerator
 
     private readonly ClaveAccesoService claveAccesoService;
     private readonly SriNotaCreditoXmlSchemaValidator schemaValidator;
+    private readonly SriSoftwareProviderOptions softwareProviderOptions;
 
     public NotaCreditoXmlGenerator(
         ClaveAccesoService claveAccesoService,
-        SriNotaCreditoXmlSchemaValidator schemaValidator)
+        SriNotaCreditoXmlSchemaValidator schemaValidator,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
     {
         this.claveAccesoService = claveAccesoService;
         this.schemaValidator = schemaValidator;
+        this.softwareProviderOptions = softwareProviderOptions.Value;
     }
 
     public string GenerarClaveAcceso(ComprobanteCabeceraEntity notaCredito)
@@ -115,7 +120,7 @@ public sealed class NotaCreditoXmlGenerator
                     new XElement("totalConImpuestos", totalConImpuestos),
                     new XElement("motivo", motivo)),
                 new XElement("detalles", detalles),
-                BuildInfoAdicional(notaCredito)));
+                BuildInfoAdicional(notaCredito, softwareProviderOptions.RequireValidRuc())));
 
         var xml = document.ToString(SaveOptions.DisableFormatting);
         schemaValidator.Validate(xml);
@@ -187,15 +192,18 @@ public sealed class NotaCreditoXmlGenerator
         return string.IsNullOrWhiteSpace(value) ? null : new XElement(name, value.Trim());
     }
 
-    private static XElement? BuildInfoAdicional(ComprobanteCabeceraEntity notaCredito)
+    private static XElement BuildInfoAdicional(ComprobanteCabeceraEntity notaCredito, string proveedorSoftwareRuc)
     {
-        var campos = new List<XElement>();
+        var campos = new List<XElement>
+        {
+            new("campoAdicional", new XAttribute("nombre", "RUC Proveedor"), proveedorSoftwareRuc)
+        };
 
         if (!string.IsNullOrWhiteSpace(notaCredito.ClienteDireccion))
         {
             campos.Add(new XElement("campoAdicional", new XAttribute("nombre", "Direccion"), notaCredito.ClienteDireccion));
         }
 
-        return campos.Count == 0 ? null : new XElement("infoAdicional", campos);
+        return new XElement("infoAdicional", campos);
     }
 }

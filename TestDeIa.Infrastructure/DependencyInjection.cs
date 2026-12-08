@@ -80,6 +80,7 @@ public static class DependencyInjection
         services.Configure<IntegracionesOptions>(configuration.GetSection(IntegracionesOptions.SectionName));
         services.Configure<DocumentoStorageOptions>(configuration.GetSection(DocumentoStorageOptions.SectionName));
         services.Configure<SriOutboxOptions>(configuration.GetSection(SriOutboxOptions.SectionName));
+        services.Configure<SriSoftwareProviderOptions>(configuration.GetSection(SriSoftwareProviderOptions.SectionName));
         services.AddDbContext<TestDeIaDbContext>(options =>
             options.UseSqlServer(connectionString));
 

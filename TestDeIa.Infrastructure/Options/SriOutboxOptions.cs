@@ -6,7 +6,7 @@ public sealed class SriOutboxOptions
 
     public bool Enabled { get; set; }
 
-    public int DelaySeconds { get; set; } = 5;
+    public int DelaySeconds { get; set; } = 1;
 
     public int BatchSize { get; set; } = 20;
 

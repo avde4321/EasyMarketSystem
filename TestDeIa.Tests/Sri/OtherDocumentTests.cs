@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using TestDeIa.Infrastructure.Adapters.Out.Compras;
 using TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 using TestDeIa.Infrastructure.Adapters.Out.Retenciones;
+using TestDeIa.Infrastructure.Adapters.Out.Sri;
 using TestDeIa.Infrastructure.Options;
 using TestDeIa.Infrastructure.Persistence.Entities;
 
@@ -62,10 +63,30 @@ public sealed class OtherDocumentTests
     {
         var (company, provider, purchase) = Fixture();
         purchase.ClaveAccesoGenerada = Key("03");
-        var xml = SriLiquidacionCompraXmlBuilder.BuildUnsignedXml(purchase, company, provider);
+        var xml = SriLiquidacionCompraXmlBuilder.BuildUnsignedXml(purchase, company, provider, "0991111111001");
         new SriLiquidacionCompraXmlValidator().Validate(xml);
         Assert.Equal("liquidacionCompra", XDocument.Parse(xml).Root!.Name.LocalName);
+        Assert.Equal("0991111111001", XDocument.Parse(xml).Descendants("campoAdicional").Single(element => (string?)element.Attribute("nombre") == "RUC Proveedor").Value);
         Assert.Throws<InvalidOperationException>(() => new SriLiquidacionCompraXmlValidator().Validate(xml.Replace("<totalSinImpuestos>100.00</totalSinImpuestos>", "")));
+    }
+
+    [Fact]
+    public void InvoiceGeneratorAddsSoftwareProviderRucAndPreservesInvoiceSchema()
+    {
+        var now = Date;
+        var invoice = new TestDeIa.Domain.Modules.Facturacion.Entities.Factura(
+            Guid.NewGuid(), Guid.NewGuid(), 1, "001", "001", "0991111111001", "Empresa de pruebas", "Empresa",
+            "Guayaquil", "Guayaquil", "1", "1", false, null, null, null, Guid.NewGuid(), "04", "0992222222001",
+            "Cliente de prueba", "Guayaquil", "cliente@example.invalid", "0990000000", "Efectivo", "01",
+            TestDeIa.Domain.Modules.Facturacion.Entities.FacturaEstado.PENDIENTE, 100m, 0m, 0m, 0m, 0m, 100m,
+            15m, 115m, null, null, null, null, null, null, now, null,
+            [new TestDeIa.Domain.Modules.Facturacion.Entities.FacturaDetalle(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                "P001", "Producto de prueba", "4", 15m, 1m, 100m, 0m, 100m, 15m, 115m)]);
+        var xml = SriFacturaXmlBuilder.BuildUnsignedXml(invoice, SriFacturaXmlBuilder.GenerateClaveAcceso(invoice), "0991111111001");
+
+        new SriFacturaXmlSchemaValidator().Validate(xml);
+        Assert.Equal("0991111111001", XDocument.Parse(xml).Descendants("campoAdicional")
+            .Single(element => (string?)element.Attribute("nombre") == "RUC Proveedor").Value);
     }
 
     [Fact]
@@ -73,21 +94,40 @@ public sealed class OtherDocumentTests
     {
         var (company, provider, purchase) = Fixture();
         var ret = new ComprobanteRetencionEntity { Id = Guid.NewGuid(), FechaEmision = Date, Establecimiento = "001", PuntoEmision = "001", Secuencial = "000000001", ClaveAcceso = Key("07") };
-        ret.Detalles.Add(new() { CodigoImpuesto = "1", CodigoRetencionSRI = "312", BaseImponible = 100, PorcentajeRetencion = 1.75m, ValorRetenido = 1.75m, CodDocSustento = "01", NumDocSustento = "001-001-000000001", FechaEmisionDocSustento = Date });
+        ret.Detalles.Add(new() { CodigoImpuesto = "1", CodigoRetencionSRI = "312", BaseImponible = 100, PorcentajeRetencion = 2m, ValorRetenido = 2m, CodDocSustento = "01", NumDocSustento = "001-001-000000001", FechaEmisionDocSustento = Date });
         ret.Detalles.Add(new() { CodigoImpuesto = "2", CodigoRetencionSRI = "1", BaseImponible = 15, PorcentajeRetencion = 30, ValorRetenido = 4.5m, CodDocSustento = "01", NumDocSustento = "001-001-000000001", FechaEmisionDocSustento = Date });
         var previous = CultureInfo.CurrentCulture;
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("es-ES");
-            var xml = new RetencionXmlGenerator(new()).Build(ret, company, provider, purchase);
+            var xml = new RetencionXmlGenerator(new(), Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" })).Build(ret, company, provider, purchase);
             var doc = XDocument.Parse(xml);
             Assert.Equal("100.00", doc.Descendants("totalSinImpuestos").Single().Value);
             Assert.Equal("115.00", doc.Descendants("importeTotal").Single().Value);
             Assert.Single(doc.Descendants("impuestoDocSustento"));
             Assert.Single(doc.Descendants("pago"));
+            Assert.Equal("0991111111001", doc.Descendants("campoAdicional").Single(element => (string?)element.Attribute("nombre") == "RUC Proveedor").Value);
         }
         finally { CultureInfo.CurrentCulture = previous; }
     }
+
+    [Theory]
+    [InlineData("312", 2)]
+    [InlineData("343", 1)]
+    [InlineData("312A", 1)]
+    [InlineData("312C", 1.75)]
+    public void KnownCurrentIncomeWithholdingCodesUseTheirConfiguredRates(string code, decimal expected)
+        => Assert.Equal(expected, SriWithholdingRateCatalog.ResolveIncomeTaxPercent(code));
+
+    [Fact]
+    public void UnknownWithholdingCodeDoesNotFallBackToAnAssumedRate()
+        => Assert.Throws<InvalidOperationException>(() => SriWithholdingRateCatalog.ResolveIncomeTaxPercent("999"));
+
+    [Fact]
+    public void SriSubmissionRejectsLegacyXmlWithoutSoftwareProviderRuc()
+        => Assert.Throws<InvalidOperationException>(() => SriSoftwareProviderFieldValidator.Validate(
+            "<factura><infoAdicional><campoAdicional nombre=\"Email\">test@example.invalid</campoAdicional></infoAdicional></factura>",
+            "factura"));
 
     private static (EmpresaEmisoraEntity, ProveedorEntity, CompraEntity) Fixture()
     {

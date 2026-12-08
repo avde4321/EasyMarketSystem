@@ -95,8 +95,8 @@ public partial class Proveedores
         {
             TipoIdentificacion = tiposIdentificacion.FirstOrDefault()?.Codigo ?? "04",
             EstadoProveedor = "Activo",
-            CodigoRetencionIvaDefault = "0",
-            CodigoRetencionRentaDefault = "0"
+            CodigoRetencionIvaDefault = string.Empty,
+            CodigoRetencionRentaDefault = string.Empty
         };
         errorMessage = null;
         statusMessage = null;
@@ -217,8 +217,8 @@ public partial class Proveedores
         {
             TipoIdentificacion = tiposIdentificacion.FirstOrDefault()?.Codigo ?? "04",
             EstadoProveedor = "Activo",
-            CodigoRetencionIvaDefault = "0",
-            CodigoRetencionRentaDefault = "0",
+            CodigoRetencionIvaDefault = string.Empty,
+            CodigoRetencionRentaDefault = string.Empty,
             IsActive = true
         };
         personaSearchTerm = string.Empty;

@@ -5,6 +5,8 @@ using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Infrastructure.Persistence.Tenancy;
 using TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 using TestDeIa.Infrastructure.Adapters.Out.Saas;
+using Microsoft.Extensions.Options;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Tests.Sri;
 
@@ -21,7 +23,7 @@ public sealed class FacturaErrorRecoveryTests
         var factura = new FacturaEntity { Id = Guid.NewGuid(), EmpresaId = Guid.NewGuid(), XmlFirmado = signedXml, Estado = FacturaEstado.NO_FIRMADO };
         db.Facturas.Add(factura);
         await db.SaveChangesAsync();
-        var repo = new EfFacturacionRepository(db, tenant, null!, new SaaSQuotaValidationService(db));
+        var repo = new EfFacturacionRepository(db, tenant, null!, new SaaSQuotaValidationService(db), Options.Create(new SriSoftwareProviderOptions { Ruc = "0991111111001" }));
         var diagnostic = new string('X', 1500);
         await repo.MarkFacturaAsErrorAsync(factura.Id, diagnostic, null);
         Assert.Equal(expected, (await db.Facturas.SingleAsync()).Estado);

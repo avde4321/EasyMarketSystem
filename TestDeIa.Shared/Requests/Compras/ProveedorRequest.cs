@@ -38,13 +38,11 @@ public sealed class ProveedorRequest
     [StringLength(40, ErrorMessage = "El telefono celular no puede superar 40 caracteres.")]
     public string? TelefonoCelular { get; set; }
 
-    [Required(ErrorMessage = "El codigo de retencion IVA es obligatorio.")]
     [StringLength(20, ErrorMessage = "El codigo de retencion IVA no puede superar 20 caracteres.")]
-    public string CodigoRetencionIvaDefault { get; set; } = "0";
+    public string CodigoRetencionIvaDefault { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "El codigo de retencion renta es obligatorio.")]
     [StringLength(20, ErrorMessage = "El codigo de retencion renta no puede superar 20 caracteres.")]
-    public string CodigoRetencionRentaDefault { get; set; } = "0";
+    public string CodigoRetencionRentaDefault { get; set; } = string.Empty;
 
     public bool PermiteCredito { get; set; }
 
