@@ -24,5 +24,20 @@ internal static class AuthorizationPolicyRegistration
                     SecurityAuthorizationRules.HasAccessToAnyPermission(context.User, requiredPermissions));
             });
         }
+
+        // Estos datos operativos sensibles no se habilitan por permisos personalizados: solo
+        // perfiles administrativos de empresa y gerencia pueden consultar trazas detalladas.
+        options.AddPolicy(SecurityPolicyNames.DatosSensiblesEmpresa, builder => builder
+            .RequireAuthenticatedUser()
+            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
+
+        options.AddPolicy("external-api-catalog-read", builder => builder
+            .AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme)
+            .RequireAuthenticatedUser()
+            .RequireClaim(ApiKeyAuthenticationDefaults.ScopeClaim, "catalog:read"));
+        options.AddPolicy("external-api-orders-write", builder => builder
+            .AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme)
+            .RequireAuthenticatedUser()
+            .RequireClaim(ApiKeyAuthenticationDefaults.ScopeClaim, "orders:write"));
     }
 }

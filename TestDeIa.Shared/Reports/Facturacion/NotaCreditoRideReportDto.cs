@@ -14,6 +14,8 @@ public sealed class NotaCreditoRideReportDto
 
     public string RucEmisor { get; set; } = string.Empty;
 
+    public string RucProveedorSoftware { get; set; } = string.Empty;
+
     public string RazonSocialEmisor { get; set; } = string.Empty;
 
     public string NombreComercialEmisor { get; set; } = string.Empty;

@@ -7,15 +7,19 @@ using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Facturacion.Ports.In;
 using TestDeIa.Application.Modules.Proformas.Ports.In;
 using TestDeIa.Application.Modules.Security.Ports.Out;
+using TestDeIa.Application.Modules.Pricing.Ports.In;
 using TestDeIa.Domain.Modules.Proformas.Enums;
 using TestDeIa.Domain.Modules.Proformas.Services;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Shared.Requests.Facturacion;
 using TestDeIa.Shared.Requests.Proformas;
+using TestDeIa.Shared.Requests.Pricing;
 using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Facturacion;
 using TestDeIa.Shared.Responses.Proformas;
+using TestDeIa.Infrastructure.Adapters.Out.Pricing;
+using TestDeIa.Infrastructure.Adapters.Out.Security;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Proformas;
 
@@ -24,8 +28,16 @@ public sealed class ProformaService(
     ITenantContextAccessor tenantContextAccessor,
     ICurrentUserAccessor currentUserAccessor,
     IFacturacionUseCase facturacionUseCase,
+    IPricingService pricingService,
+    ForensicAuditService forensicAuditService,
     ILogger<ProformaService> logger) : IProformaService
 {
+    public ProformaService(TestDeIaDbContext dbContext, ITenantContextAccessor tenantContextAccessor,
+        ICurrentUserAccessor currentUserAccessor, IFacturacionUseCase facturacionUseCase,
+        ILogger<ProformaService> logger)
+        : this(dbContext, tenantContextAccessor, currentUserAccessor, facturacionUseCase,
+            new PricingService(dbContext, tenantContextAccessor),
+            new ForensicAuditService(dbContext, currentUserAccessor, new Sha256PasswordHashService()), logger) { }
     public async Task<PagedResultResponse<ProformaResponse>> GetPagedAsync(
         string? term,
         int skip,
@@ -87,6 +99,8 @@ public sealed class ProformaService(
 
         var usuarioId = currentUserAccessor.GetRequiredUserId();
         await EnsureReferencesAsync(empresaId, request.ClienteId, usuarioId, request.BodegaId, request.Detalles, cancellationToken);
+        var prices = await ResolveProformaPricesAsync(request, cancellationToken);
+        var promotionDiscounts = AllocatePromotionDiscounts(request.Detalles, prices);
 
         var now = DateTimeOffset.UtcNow;
         var entity = new ProformaEntity
@@ -111,8 +125,10 @@ public sealed class ProformaService(
 
         foreach (var detail in request.Detalles)
         {
+            var price = prices[detail.ProductoId];
+            var promoDiscount = promotionDiscounts.GetValueOrDefault(detail);
             var amounts = ProformaRules.CalculateLine(
-                detail.ProductoId, detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA);
+                detail.ProductoId, detail.Cantidad, price.PrecioAplicado, detail.Descuento + promoDiscount, detail.TarifaIVA);
             entity.Detalles.Add(new ProformaDetalleEntity
             {
                 Id = Guid.NewGuid(),
@@ -153,6 +169,8 @@ public sealed class ProformaService(
         ProformaRules.EnsureEditableStateTransition(entity.Estado, request.Estado);
 
         await EnsureReferencesAsync(empresaId, request.ClienteId, currentUserAccessor.GetRequiredUserId(), request.BodegaId, request.Detalles, cancellationToken);
+        var prices = await ResolveProformaPricesAsync(request, cancellationToken);
+        var promotionDiscounts = AllocatePromotionDiscounts(request.Detalles, prices);
 
         entity.ClienteId = request.ClienteId;
         entity.BodegaId = request.BodegaId;
@@ -169,8 +187,10 @@ public sealed class ProformaService(
 
         foreach (var detail in request.Detalles)
         {
+            var price = prices[detail.ProductoId];
+            var promoDiscount = promotionDiscounts.GetValueOrDefault(detail);
             var amounts = ProformaRules.CalculateLine(
-                detail.ProductoId, detail.Cantidad, detail.PrecioUnitario, detail.Descuento, detail.TarifaIVA);
+                detail.ProductoId, detail.Cantidad, price.PrecioAplicado, detail.Descuento + promoDiscount, detail.TarifaIVA);
             entity.Detalles.Add(new ProformaDetalleEntity
             {
                 Id = Guid.NewGuid(),
@@ -194,10 +214,18 @@ public sealed class ProformaService(
     }
 
     public async Task<bool> AnularAsync(Guid id, CancellationToken cancellationToken = default)
+        => await AnularCoreAsync(id, null, null, cancellationToken);
+
+    public async Task<bool> AnularAsync(Guid id, Guid autorizadoPorUsuarioId, string? direccionIp, CancellationToken cancellationToken = default)
+        => await AnularCoreAsync(id, autorizadoPorUsuarioId, direccionIp, cancellationToken);
+
+    private async Task<bool> AnularCoreAsync(Guid id, Guid? autorizadoPorUsuarioId, string? direccionIp, CancellationToken cancellationToken)
     {
         var empresaId = ResolveEmpresaId();
         await using var transaction = await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
         await AcquireConversionLockAsync(empresaId, id, cancellationToken);
+        var before = await dbContext.Proformas.AsNoTracking().Where(current => current.Id == id && current.EmpresaId == empresaId)
+            .Select(current => new { current.Secuencial, current.Estado, current.Total }).SingleOrDefaultAsync(cancellationToken);
         var cancellationTime = DateTimeOffset.UtcNow;
 
         var changed = await dbContext.Proformas
@@ -213,6 +241,14 @@ public sealed class ProformaService(
             if (exists)
                 throw new InvalidOperationException("La proforma ya está facturada o anulada y no admite otra transición.");
             return false;
+        }
+
+        if (autorizadoPorUsuarioId.HasValue)
+        {
+            await forensicAuditService.AddRecordToUnitOfWorkAsync(autorizadoPorUsuarioId.Value, "Anulacion", "Proforma", id,
+                new { before?.Secuencial, Estado = before?.Estado.ToString(), before?.Total }, new { Estado = "Anulada" },
+                direccionIp, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
         }
 
         await transaction.CommitAsync(cancellationToken);
@@ -340,6 +376,40 @@ public sealed class ProformaService(
     {
         return tenantContextAccessor.EmpresaId
             ?? currentUserAccessor.GetRequiredEmpresaId();
+    }
+
+    private async Task<Dictionary<Guid, TestDeIa.Shared.Responses.Pricing.PriceCartLineResponse>> ResolveProformaPricesAsync(
+        ProformaRequest request, CancellationToken cancellationToken)
+    {
+        var result = await pricingService.ResolveAsync(new PriceCartRequest
+        {
+            ClienteId = request.ClienteId,
+            Items = request.Detalles.GroupBy(x => x.ProductoId)
+                .Select(group => new PriceCartLineRequest { ProductoId = group.Key, Cantidad = group.Sum(x => x.Cantidad) })
+                .ToList()
+        }, cancellationToken);
+        return result.Items.ToDictionary(x => x.ProductoId);
+    }
+
+    private static Dictionary<ProformaDetalleRequest, decimal> AllocatePromotionDiscounts(
+        IReadOnlyCollection<ProformaDetalleRequest> details,
+        IReadOnlyDictionary<Guid, TestDeIa.Shared.Responses.Pricing.PriceCartLineResponse> prices)
+    {
+        var result = new Dictionary<ProformaDetalleRequest, decimal>();
+        foreach (var productGroup in details.GroupBy(x => x.ProductoId))
+        {
+            if (!prices.TryGetValue(productGroup.Key, out var price) || price.Cantidad <= 0) continue;
+            var rows = productGroup.ToArray();
+            var remaining = price.DescuentoPromocion;
+            for (var index = 0; index < rows.Length; index++)
+            {
+                var amount = index == rows.Length - 1 ? remaining :
+                    Math.Round(price.DescuentoPromocion * rows[index].Cantidad / price.Cantidad, 2, MidpointRounding.AwayFromZero);
+                result[rows[index]] = amount;
+                remaining -= amount;
+            }
+        }
+        return result;
     }
 
     private async Task AcquireConversionLockAsync(Guid empresaId, Guid proformaId, CancellationToken cancellationToken)

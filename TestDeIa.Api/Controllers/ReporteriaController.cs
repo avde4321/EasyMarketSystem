@@ -2,9 +2,11 @@ using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TestDeIa.Application.Common;
 using TestDeIa.Api.Reporting;
 using TestDeIa.Infrastructure.Persistence;
+using TestDeIa.Infrastructure.Options;
 
 namespace TestDeIa.Api.Controllers;
 
@@ -20,6 +22,7 @@ public sealed class ReporteriaController : ControllerBase
     private readonly ProformaRidePdfService proformaRidePdfService;
     private readonly TestDeIaDbContext dbContext;
     private readonly ITenantContextAccessor tenantContextAccessor;
+    private readonly IOptions<SriSoftwareProviderOptions> softwareProviderOptions;
 
     public ReporteriaController(
         FacturaDocumentQueryService facturaDocumentQueryService,
@@ -28,7 +31,8 @@ public sealed class ReporteriaController : ControllerBase
         SimpleRidePdfRenderer simpleRidePdfRenderer,
         ProformaRidePdfService proformaRidePdfService,
         TestDeIaDbContext dbContext,
-        ITenantContextAccessor tenantContextAccessor)
+        ITenantContextAccessor tenantContextAccessor,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
     {
         this.facturaDocumentQueryService = facturaDocumentQueryService;
         this.facturaRideRdlcRenderer = facturaRideRdlcRenderer;
@@ -37,6 +41,7 @@ public sealed class ReporteriaController : ControllerBase
         this.proformaRidePdfService = proformaRidePdfService;
         this.dbContext = dbContext;
         this.tenantContextAccessor = tenantContextAccessor;
+        this.softwareProviderOptions = softwareProviderOptions;
     }
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri)]
@@ -208,6 +213,8 @@ public sealed class ReporteriaController : ControllerBase
             $"Clave acceso: {retencion.ClaveAcceso}",
             $"Numero autorizacion: {retencion.NumeroAutorizacion}",
             $"Fecha autorizacion: {retencion.FechaAutorizacion:dd/MM/yyyy HH:mm}",
+            "INFORMACION ADICIONAL",
+            $"RUC Proveedor: {softwareProviderOptions.Value.RequireValidRuc()}",
             "DETALLE RETENCIONES"
         };
 

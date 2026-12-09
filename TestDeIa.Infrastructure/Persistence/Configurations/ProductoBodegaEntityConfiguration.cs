@@ -27,6 +27,10 @@ public sealed class ProductoBodegaEntityConfiguration : IEntityTypeConfiguration
             .HasPrecision(18, 4)
             .HasDefaultValue(0m);
 
+        builder.Property(entity => entity.StockObjetivo).HasPrecision(18, 4).HasDefaultValue(0m);
+        builder.Property(entity => entity.DiasEntregaProveedor).HasDefaultValue(0);
+        builder.HasOne(entity => entity.Proveedor).WithMany().HasForeignKey(entity => entity.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+
         builder.Property(entity => entity.EsActivo)
             .HasDefaultValue(true);
 

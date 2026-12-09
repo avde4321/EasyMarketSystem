@@ -11,6 +11,7 @@ public sealed class SecurityUserEmpresaEntityConfiguration : IEntityTypeConfigur
         builder.ToTable("SecurityUserEmpresas");
 
         builder.HasKey(current => new { current.SecurityUserId, current.EmpresaId });
+        builder.Property(current => current.IsActive).HasDefaultValue(true);
 
         builder.HasOne(current => current.SecurityUser)
             .WithMany(user => user.EmpresasAcceso)
@@ -27,6 +28,7 @@ public sealed class SecurityUserEmpresaEntityConfiguration : IEntityTypeConfigur
             SecurityUserId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
             EmpresaId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
             IsDefault = true,
+            IsActive = true,
             CreatedAt = new DateTimeOffset(2026, 6, 23, 0, 0, 0, TimeSpan.Zero)
         });
     }

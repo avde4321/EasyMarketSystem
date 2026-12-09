@@ -47,6 +47,29 @@ public sealed class EmpresaController : ControllerBase
         return empresa is null ? NotFound() : Ok(empresa);
     }
 
+    [HttpGet("{id:guid}/logo")]
+    public async Task<IActionResult> GetLogo(Guid id, [FromServices] TestDeIaDbContext dbContext, CancellationToken cancellationToken)
+    {
+        if (await empresaUseCase.GetByIdAsync(id, cancellationToken) is null)
+        {
+            return NotFound();
+        }
+
+        var logo = await dbContext.EmpresasEmisoras
+            .AsNoTracking()
+            .Where(current => current.Id == id)
+            .Select(current => new { current.LogoRideContenido, current.LogoRideMimeType })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (logo?.LogoRideContenido is not { Length: > 0 } content || string.IsNullOrWhiteSpace(logo.LogoRideMimeType))
+        {
+            return NoContent();
+        }
+
+        Response.Headers.CacheControl = "private, no-store";
+        return File(content, logo.LogoRideMimeType);
+    }
+
     [HttpGet("{id:guid}/bodegas")]
     public async Task<IActionResult> GetBodegas(Guid id, [FromServices] TestDeIaDbContext dbContext, CancellationToken cancellationToken)
     {

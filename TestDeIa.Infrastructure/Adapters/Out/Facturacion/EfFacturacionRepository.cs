@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using System.Data;
 using TestDeIa.Application.Common;
+using TestDeIa.Application.Modules.Security.Ports.Out;
 using TestDeIa.Application.Modules.Facturacion.Ports.Out;
 using TestDeIa.Application.Modules.Inventario.Ports.Out;
 using TestDeIa.Application.Modules.Saas.Ports.In;
+using TestDeIa.Application.Modules.Pricing.Ports.In;
+using TestDeIa.Shared.Requests.Pricing;
 using TestDeIa.Domain.Modules.Caja.Entities;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Domain.Modules.Proformas.Enums;
@@ -16,6 +19,9 @@ using TestDeIa.Shared.Security;
 using TestDeIa.Shared.Sri;
 using Microsoft.Extensions.Options;
 using TestDeIa.Infrastructure.Options;
+using TestDeIa.Infrastructure.Adapters.Out.Pricing;
+using TestDeIa.Infrastructure.Adapters.Out.Security;
+using TestDeIa.Infrastructure.Security;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 
@@ -28,7 +34,9 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
     private readonly ITenantContextAccessor tenantContextAccessor;
     private readonly IInventarioRepository inventarioRepository;
     private readonly ISaaSQuotaValidationService quotaValidationService;
+    private readonly IPricingService pricingService;
     private readonly SriSoftwareProviderOptions softwareProviderOptions;
+    private readonly ForensicAuditService forensicAuditService;
 
     public EfFacturacionRepository(
         TestDeIaDbContext dbContext,
@@ -36,12 +44,36 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         IInventarioRepository inventarioRepository,
         ISaaSQuotaValidationService quotaValidationService,
         IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
+        : this(dbContext, tenantContextAccessor, inventarioRepository, quotaValidationService,
+            new PricingService(dbContext, tenantContextAccessor), softwareProviderOptions,
+            new ForensicAuditService(dbContext, new CurrentUserAccessor(tenantContextAccessor), new Sha256PasswordHashService())) { }
+
+    public EfFacturacionRepository(
+        TestDeIaDbContext dbContext,
+        ITenantContextAccessor tenantContextAccessor,
+        IInventarioRepository inventarioRepository,
+        ISaaSQuotaValidationService quotaValidationService,
+        IPricingService pricingService,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
+        : this(dbContext, tenantContextAccessor, inventarioRepository, quotaValidationService, pricingService,
+            softwareProviderOptions, new ForensicAuditService(dbContext, new CurrentUserAccessor(tenantContextAccessor), new Sha256PasswordHashService())) { }
+
+    public EfFacturacionRepository(
+        TestDeIaDbContext dbContext,
+        ITenantContextAccessor tenantContextAccessor,
+        IInventarioRepository inventarioRepository,
+        ISaaSQuotaValidationService quotaValidationService,
+        IPricingService pricingService,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions,
+        ForensicAuditService forensicAuditService)
     {
         this.dbContext = dbContext;
         this.tenantContextAccessor = tenantContextAccessor;
         this.inventarioRepository = inventarioRepository;
         this.quotaValidationService = quotaValidationService;
+        this.pricingService = pricingService;
         this.softwareProviderOptions = softwareProviderOptions.Value;
+        this.forensicAuditService = forensicAuditService;
     }
 
     public async Task<PagedResultResponse<PosClienteResponse>> SearchClientesAsync(string term, int skip, int take, CancellationToken cancellationToken = default)
@@ -299,7 +331,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
             })
             .ToArray();
 
-        var productIds = itemsByProduct.Select(item => item.ProductoId).ToArray();
+        var productIds = itemsByProduct.Select(item => item.ProductoId).Distinct().ToArray();
         var operationalBodegaId = puntoEmision.BodegaId
             ?? throw new InvalidOperationException("El punto de emisión no tiene bodega asignada. Crea una bodega y asígnala antes de facturar.");
         var productos = await dbContext.Productos
@@ -310,6 +342,30 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         if (productos.Count != productIds.Length)
         {
             throw new InvalidOperationException("Uno o varios productos ya no estan disponibles.");
+        }
+
+        var resolvedPrices = request.ProformaId.HasValue
+            ? new Dictionary<Guid, TestDeIa.Shared.Responses.Pricing.PriceCartLineResponse>()
+            : (await pricingService.ResolveAsync(new PriceCartRequest
+            {
+                ClienteId = cliente.PersonaId,
+                Items = itemsByProduct.GroupBy(x => x.ProductoId).Select(x => new PriceCartLineRequest
+                { ProductoId = x.Key, Cantidad = x.Sum(y => y.Cantidad) }).ToList()
+            }, cancellationToken)).Items.ToDictionary(x => x.ProductoId);
+        var promotionDiscountsByLine = new Dictionary<(Guid ProductId, Guid? OperatorId), decimal>();
+        foreach (var productGroup in itemsByProduct.GroupBy(x => x.ProductoId))
+        {
+            if (!resolvedPrices.TryGetValue(productGroup.Key, out var price) || price.Cantidad <= 0 || request.ProformaId.HasValue) continue;
+            var lines = productGroup.ToArray();
+            var remainingDiscount = price.DescuentoPromocion;
+            for (var lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+            {
+                var line = lines[lineIndex];
+                var allocated = lineIndex == lines.Length - 1 ? remainingDiscount :
+                    Math.Round(price.DescuentoPromocion * line.Cantidad / price.Cantidad, 2, MidpointRounding.AwayFromZero);
+                promotionDiscountsByLine[(line.ProductoId, line.UsuarioIdOperador)] = allocated;
+                remainingDiscount -= allocated;
+            }
         }
 
         var serviceItems = itemsByProduct
@@ -330,7 +386,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
         var now = DateTimeOffset.UtcNow;
         var clienteTipoIdentificacion = MapClienteTipoIdentificacionSri(cliente.Persona.TipoIdentificacion);
-        var formaPagoCodigo = MapFormaPagoSriCodigo(request.FormaPago);
+        var formaPagoCodigo = MapFormaPagoSriCodigo(request.Pagos.FirstOrDefault(payment => !payment.EsCredito)?.FormaPago ?? request.FormaPago);
         var formaPago = SriCatalogCodes.GetFormaPagoName(formaPagoCodigo);
         var facturaId = Guid.NewGuid();
         // When an upper-level workflow (e.g. proforma conversion) owns a transaction,
@@ -401,8 +457,8 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
             ClienteTelefono = NormalizeOptional(cliente.Persona.TelefonoCelular),
             FormaPago = formaPago,
             FormaPagoSriCodigo = formaPagoCodigo,
-            MontoRecibido = formaPagoCodigo == SriCatalogCodes.FormaPagoEfectivo ? NormalizeMoney(request.MontoRecibido) : null,
-            VueltoEntregado = formaPagoCodigo == SriCatalogCodes.FormaPagoEfectivo ? NormalizeMoney(request.VueltoEntregado) : null,
+            MontoRecibido = null,
+            VueltoEntregado = null,
             Estado = FacturaEstado.NO_FIRMADO,
             Observacion = NormalizeOptional(request.Observacion),
             FechaEmision = SriFechaFiscal.EcuadorContinental(now),
@@ -437,9 +493,15 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
                 throw new InvalidOperationException($"No hay stock suficiente para {producto.Nombre} en la bodega {puntoEmision.Bodega.Nombre}. Stock local: {stockDespacho:0.####}. Requerido: {item.Cantidad:0.####}.{disponibilidadAlterna}");
             }
 
-            var precioUnitario = producto.ControlaStock ? producto.PrecioVenta : item.PrecioUnitarioOverride ?? producto.PrecioVenta;
+            var resolved = resolvedPrices.GetValueOrDefault(producto.Id);
+            var precioUnitario = request.ProformaId.HasValue
+                ? producto.ControlaStock ? item.PrecioUnitarioOverride ?? producto.PrecioVenta : item.PrecioUnitarioOverride ?? producto.PrecioVenta
+                : !producto.ControlaStock && item.PrecioUnitarioOverride.HasValue
+                    ? item.PrecioUnitarioOverride.Value
+                    : resolved?.PrecioAplicado ?? producto.PrecioVenta;
             var subtotalBruto = Math.Round(item.Cantidad * precioUnitario, 2);
-            var descuento = Math.Round(item.Descuento, 2);
+            var promotionDiscount = promotionDiscountsByLine.GetValueOrDefault((item.ProductoId, item.UsuarioIdOperador));
+            var descuento = Math.Round(item.Descuento + promotionDiscount, 2);
             if (descuento > subtotalBruto)
             {
                 throw new InvalidOperationException($"El descuento configurado para {producto.Nombre} no puede superar el subtotal de la linea.");
@@ -496,17 +558,100 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         }
 
         factura.Total = factura.Subtotal + factura.IvaTotal;
-        ValidateCashSettlement(request, formaPagoCodigo, factura.Total);
-        dbContext.Set<FacturaEntity>().Add(factura);
-        dbContext.Set<FacturaPagoEntity>().Add(new FacturaPagoEntity
+        var brutoAntesDescuento = factura.Subtotal + factura.TotalDescuento;
+        var discountPercent = brutoAntesDescuento <= 0m ? 0m : factura.TotalDescuento / brutoAntesDescuento * 100m;
+        var discountThreshold = await forensicAuditService.GetDiscountApprovalThresholdAsync(cancellationToken);
+        if (discountPercent > discountThreshold)
         {
-            Id = Guid.NewGuid(),
-            EmpresaId = empresa.Id,
-            FacturaId = factura.Id,
-            CajaSesionId = cajaActiva.Id,
-            FormaPagoCodigo = formaPagoCodigo,
-            Monto = Math.Round(factura.Total, 2)
-        });
+            var authorizedBy = await forensicAuditService.AuthorizeActionAsync("DescuentoAlto", request.AutorizacionSupervisor, cancellationToken);
+            await forensicAuditService.AddRecordToUnitOfWorkAsync(authorizedBy, "DescuentoAlto", "Factura", factura.Id,
+                new { Lineas = factura.Detalles.Select(line => new { line.ProductoId, line.NombreProducto, line.Cantidad, line.PrecioUnitario }) },
+                new { Porcentaje = Math.Round(discountPercent, 4), Limite = discountThreshold, factura.TotalDescuento,
+                    Lineas = factura.Detalles.Select(line => new { line.ProductoId, line.NombreProducto, line.Cantidad, line.PrecioUnitario, line.Descuento, line.Total }) },
+                null, cancellationToken);
+        }
+        var paymentLines = request.Pagos.Count > 0
+            ? request.Pagos.Select(payment => new
+            {
+                Code = payment.EsCredito ? "20" : SriCatalogCodes.NormalizeFormaPagoCode(payment.FormaPago) ?? throw new InvalidOperationException("La forma de pago no es válida."),
+                Amount = Math.Round(payment.Monto, 2, MidpointRounding.AwayFromZero),
+                payment.EsCredito,
+                payment.LoteNumero,
+                payment.VoucherNumero,
+                payment.BancoNombre,
+                payment.NumeroReferencia
+            }).ToList()
+            : new[]
+            {
+                new
+                {
+                    Code = "15",
+                    Amount = Math.Round(request.SaldoFavorAplicado, 2, MidpointRounding.AwayFromZero),
+                    EsCredito = false,
+                    LoteNumero = (string?)null,
+                    VoucherNumero = (string?)null,
+                    BancoNombre = (string?)null,
+                    NumeroReferencia = (string?)null
+                },
+                new
+                {
+                    Code = formaPagoCodigo,
+                    Amount = Math.Round(factura.Total - request.SaldoFavorAplicado, 2, MidpointRounding.AwayFromZero),
+                    EsCredito = false,
+                    LoteNumero = (string?)null,
+                    VoucherNumero = (string?)null,
+                    BancoNombre = (string?)null,
+                    NumeroReferencia = (string?)null
+                }
+            }.Where(payment => payment.Amount > 0m).ToList();
+        var walletAmount = Math.Round(paymentLines.Where(payment => payment.Code == "15" && !payment.EsCredito).Sum(payment => payment.Amount), 2, MidpointRounding.AwayFromZero);
+        var amountDue = Math.Round(factura.Total - walletAmount, 2, MidpointRounding.AwayFromZero);
+        if (!FacturaPagoRules.CoversInvoiceTotal(factura.Total, paymentLines.Select(payment => new FacturaFormaPago(payment.Code, payment.Amount, payment.EsCredito))))
+            throw new InvalidOperationException("La suma de los medios de pago debe cubrir exactamente el total de la factura.");
+        if (walletAmount > 0)
+        {
+            var walletAccount = await dbContext.SaldoFavorCuentas.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.EmpresaId == empresaActivaId && x.ClienteId == cliente.PersonaId, cancellationToken);
+            if (walletAccount is null || !TestDeIa.Domain.Modules.Precios.PriceRules.CanConsumeWallet(walletAccount.SaldoActual, walletAmount, factura.Total))
+                throw new InvalidOperationException("El saldo a favor disponible no cubre el monto solicitado o la cuenta no pertenece al cliente.");
+            var updated = await dbContext.SaldoFavorCuentas
+                .Where(x => x.EmpresaId == empresaActivaId && x.ClienteId == cliente.PersonaId && x.SaldoActual >= walletAmount)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.SaldoActual, x => x.SaldoActual - walletAmount)
+                    .SetProperty(x => x.UpdatedAt, now), cancellationToken);
+            if (updated != 1) throw new InvalidOperationException("El saldo a favor cambió durante el cobro. Actualiza e inténtalo otra vez.");
+            dbContext.SaldoFavorMovimientos.Add(new SaldoFavorMovimientoEntity
+            {
+                EmpresaId = empresaActivaId, CuentaId = walletAccount.Id, ClienteId = cliente.PersonaId, FacturaId = factura.Id,
+                Tipo = "ConsumoFactura", ClaveIdempotencia = $"FACTURA:{factura.Id:N}", Monto = -walletAmount,
+                SaldoPosterior = walletAccount.SaldoActual - walletAmount, CreatedAt = now
+            });
+        }
+        if (amountDue < 0) throw new InvalidOperationException("El saldo a favor aplicado no puede superar el total de la factura.");
+        var cashAmount = paymentLines.Where(payment => !payment.EsCredito && payment.Code == SriCatalogCodes.FormaPagoEfectivo).Sum(payment => payment.Amount);
+        if (cashAmount > 0m)
+        {
+            var received = NormalizeMoney(request.MontoRecibido) ?? cashAmount;
+            if (received < cashAmount || Math.Abs((received - cashAmount) - (NormalizeMoney(request.VueltoEntregado) ?? 0m)) > 0.01m)
+                throw new InvalidOperationException("El efectivo recibido y el vuelto no coinciden con el componente en efectivo del pago.");
+            factura.MontoRecibido = received;
+            factura.VueltoEntregado = Math.Round(received - cashAmount, 2, MidpointRounding.AwayFromZero);
+        }
+        else if (request.MontoRecibido.HasValue || request.VueltoEntregado.HasValue)
+        {
+            throw new InvalidOperationException("El efectivo recibido y el vuelto solo aplican cuando existe un componente en efectivo.");
+        }
+        var finalPaymentCode = paymentLines.Count == 1 ? paymentLines[0].Code : formaPagoCodigo;
+        factura.FormaPagoSriCodigo = finalPaymentCode;
+        factura.FormaPago = string.Join(" + ", paymentLines.Select(payment => payment.EsCredito ? "Crédito" : SriCatalogCodes.GetFormaPagoName(payment.Code)).Distinct(StringComparer.Ordinal));
+        dbContext.Set<FacturaEntity>().Add(factura);
+        foreach (var payment in paymentLines)
+            dbContext.Set<FacturaPagoEntity>().Add(new FacturaPagoEntity
+            {
+                Id = Guid.NewGuid(), EmpresaId = empresa.Id, FacturaId = factura.Id, CajaSesionId = cajaActiva.Id,
+                FormaPagoCodigo = payment.Code, Monto = payment.Amount, EsCredito = payment.EsCredito, LoteNumero = NormalizeOptional(payment.LoteNumero),
+                VoucherNumero = NormalizeOptional(payment.VoucherNumero), BancoNombre = NormalizeOptional(payment.BancoNombre),
+                NumeroReferencia = NormalizeOptional(payment.NumeroReferencia)
+            });
         await dbContext.SaveChangesAsync(cancellationToken);
 
         if (request.ProformaId.HasValue)
@@ -536,6 +681,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
         var persistedFactura = await dbContext.Set<FacturaEntity>()
             .AsNoTracking()
             .Include(current => current.Detalles)
+            .Include(current => current.Pagos)
             .FirstAsync(current => current.Id == factura.Id, cancellationToken);
 
         var domainFactura = MapDomain(persistedFactura);
@@ -1346,7 +1492,8 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
                 detalle.Descuento,
                 detalle.Subtotal,
                 detalle.IvaValor,
-                detalle.Total)).ToArray());
+                detalle.Total)).ToArray(),
+            entity.Pagos.Select(payment => new FacturaFormaPago(payment.FormaPagoCodigo, payment.Monto, payment.EsCredito)).ToArray());
     }
 
     private static FacturaMonitorResponse MapMonitor(FacturaEntity entity)

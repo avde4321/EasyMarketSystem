@@ -45,6 +45,8 @@ public partial class Empresa
     private string? statusMessage;
     private bool requiresAuthentication;
     private string? certificadoNombreArchivoActual;
+    private string? logoPreviewDataUrl;
+    private string? logoFileName;
     private Guid? selectedEmpresaId;
     private Guid? empresaNuevaPendienteDeActivarId;
     private bool isPlatformOwner;
@@ -187,6 +189,7 @@ public partial class Empresa
             statusMessage = isUpdate
                 ? "La empresa fue actualizada correctamente."
                 : "La empresa fue creada correctamente.";
+            EmpresaSessionService.NotifyBrandingChanged();
             showWorkflowModal = false;
             showPuntosEmisionModal = false;
             currentStep = 1;
@@ -251,6 +254,47 @@ public partial class Empresa
         certificadoNombreArchivoActual = file.Name;
     }
 
+    private async Task OnLogoSelectedAsync(InputFileChangeEventArgs eventArgs)
+    {
+        errorMessage = null;
+        statusMessage = null;
+        var file = eventArgs.File;
+        if (file is null) return;
+
+        if (file.Size > 2 * 1024 * 1024)
+        {
+            errorMessage = "El logo no puede superar 2 MB.";
+            return;
+        }
+
+        var mimeType = file.ContentType.ToLowerInvariant();
+        if (mimeType is not ("image/png" or "image/jpeg" or "image/webp"))
+        {
+            errorMessage = "Selecciona un logo PNG, JPG o WebP.";
+            return;
+        }
+
+        await using var stream = file.OpenReadStream(2 * 1024 * 1024);
+        using var memoryStream = new MemoryStream();
+        await stream.CopyToAsync(memoryStream);
+        empresaRequest.LogoContenido = memoryStream.ToArray();
+        empresaRequest.LogoMimeType = mimeType;
+        empresaRequest.EliminarLogo = false;
+        logoFileName = file.Name;
+        logoPreviewDataUrl = $"data:{mimeType};base64,{Convert.ToBase64String(empresaRequest.LogoContenido)}";
+    }
+
+    private void RemoveLogo()
+    {
+        empresaRequest.LogoContenido = null;
+        empresaRequest.LogoMimeType = null;
+        empresaRequest.EliminarLogo = true;
+        logoFileName = null;
+        logoPreviewDataUrl = null;
+    }
+
+    private string GetLogoPreviewSource() => logoPreviewDataUrl ?? "brand/easymarket-wordmark.svg";
+
     private async Task SelectEmpresaAsync(Guid id)
     {
         await LoadEmpresaIntoEditorAsync(id, openWorkflow: true);
@@ -260,7 +304,7 @@ public partial class Empresa
     {
         selectedEmpresaId = id;
         await LoadBodegasAsync();
-        empresaActual = empresas.FirstOrDefault(current => current.Id == id) ?? await EmpresaApiClient.GetByIdAsync(id);
+        empresaActual = await EmpresaApiClient.GetByIdAsync(id);
 
         if (empresaActual is null)
         {
@@ -301,6 +345,13 @@ public partial class Empresa
         };
 
         certificadoNombreArchivoActual = empresaActual.CertificadoNombreArchivo;
+        empresaRequest.LogoContenido = null;
+        empresaRequest.LogoMimeType = null;
+        empresaRequest.EliminarLogo = false;
+        logoFileName = null;
+        logoPreviewDataUrl = empresaActual.TieneLogoConfigurado
+            ? await EmpresaApiClient.GetLogoDataUrlAsync(id)
+            : null;
         currentStep = 1;
         showPuntosEmisionModal = false;
         if (openWorkflow)
@@ -315,6 +366,8 @@ public partial class Empresa
         selectedEmpresaId = null;
         empresaActual = null;
         certificadoNombreArchivoActual = null;
+        logoPreviewDataUrl = null;
+        logoFileName = null;
         empresaRequest = new EmpresaRequest
         {
             AmbienteSri = ambientesSri.FirstOrDefault()?.Codigo ?? "1",

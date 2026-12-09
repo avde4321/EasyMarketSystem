@@ -11,6 +11,7 @@ public sealed class SecurityUserEmpresaEntity : ITenantEntity
     public EmpresaEmisoraEntity Empresa { get; set; } = default!;
 
     public bool IsDefault { get; set; }
+    public bool IsActive { get; set; } = true;
 
     public DateTimeOffset CreatedAt { get; set; }
 }

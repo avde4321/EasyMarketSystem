@@ -1,0 +1,46 @@
+@page "/inventario/reposicion"
+@attribute [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+@inject InventarioApiClient InventarioApiClient
+@inject ProveedoresApiClient ProveedoresApiClient
+
+<PageTitle>Sugerencias de reposición</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><span class="eyebrow">INVENTARIO</span><h1>Sugerencias de reposición</h1><p>Rotación real de ventas por Kardex, cobertura estimada y plazo del proveedor.</p></div><button class="secondary-action" @onclick="LoadAsync" disabled="@loading">@(loading ? "Calculando..." : "Actualizar")</button></header>
+    <section class="content-card">
+        <div class="form-grid">
+            <label class="form-field">Bodega<select class="form-control" @bind="warehouseId"><option value="">Todas</option>@foreach (var warehouse in warehouses) { <option value="@warehouse.Id">@warehouse.Nombre</option> }</select></label>
+            <label class="form-field">Proveedor<select class="form-control" @bind="supplierId"><option value="">Todos</option>@foreach (var supplier in suppliers) { <option value="@supplier.PersonaId">@supplier.RazonSocialONombresCompletos</option> }</select></label>
+            <label class="form-field">Días analizados<select class="form-control" @bind="days"><option value="30">30 días</option><option value="60">60 días</option><option value="90">90 días</option></select></label>
+        </div>
+        <label class="form-field"><input type="checkbox" @bind="includeAll" /> Mostrar todos los productos de los filtros para configurar parámetros, aunque no requieran compra ahora</label>
+        <p class="form-hint">Cálculo transparente: salida de ventas ÷ días analizados = venta diaria; cobertura = stock ÷ venta diaria; sugerido = max(stock objetivo, mínimo + venta diaria × plazo de entrega) − stock actual.</p>
+        @if (!string.IsNullOrWhiteSpace(message)) { <p class="form-hint">@message</p> }
+        <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Producto</th><th>Bodega</th><th>Proveedor</th><th>Stock</th><th>Venta/día</th><th>Cobertura</th><th>Mínimo</th><th>Objetivo</th><th>Entrega días</th><th>Sugerido</th><th>Orden</th></tr></thead><tbody>
+        @foreach (var row in rows) { var key = Key(row); <tr><td data-label="Producto">@row.Codigo · @row.Producto</td><td data-label="Bodega">@row.Bodega</td><td data-label="Proveedor"><select class="form-control" @bind="suppliersByProduct[key]"><option value="">Sin proveedor</option>@foreach (var supplier in suppliers) { <option value="@supplier.PersonaId">@supplier.RazonSocialONombresCompletos</option> }</select></td><td data-label="Stock">@row.StockActual.ToString("0.####")</td><td data-label="Venta/día">@row.SalidaPromedioDiaria.ToString("0.####")</td><td data-label="Cobertura">@(row.DiasCobertura == decimal.MaxValue ? "Sin rotación" : $"{row.DiasCobertura:0.#} días")</td><td><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="minimum[key]" /></td><td><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="target[key]" /></td><td><input class="form-control compact-input" type="number" min="0" @bind="leadDays[key]" /></td><td data-label="Sugerido"><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="quantities[key]" /></td><td><button class="secondary-action" @onclick="() => SaveParametersAsync(row)">Guardar</button><input type="checkbox" @bind="selected[key]" aria-label="Incluir en borrador" /></td></tr> }
+        </tbody></table></div>
+        @if (rows.Count == 0 && !loading) { <p class="empty-state">No hay productos que requieran reposición con los filtros actuales.</p> }
+        <footer class="modal-actions"><button class="primary-action" @onclick="CreateDraftAsync" disabled="@(loading || !rows.Any(x => selected.GetValueOrDefault(Key(x))))">Crear borrador de orden de compra</button></footer>
+        @if (draftId.HasValue) { <p class="form-hint">Borrador generado: @draftId</p> }
+    </section>
+</section>
+
+@code {
+    private List<BodegaResponse> warehouses = [];
+    private List<ProveedorResponse> suppliers = [];
+    private List<SugerenciaReposicionResponse> rows = [];
+    private Dictionary<(Guid ProductId, Guid BodegaId), decimal> quantities = [];
+    private Dictionary<(Guid ProductId, Guid BodegaId), bool> selected = [];
+    private Dictionary<(Guid ProductId, Guid BodegaId), decimal> minimum = [], target = [];
+    private Dictionary<(Guid ProductId, Guid BodegaId), int> leadDays = [];
+    private Dictionary<(Guid ProductId, Guid BodegaId), string> suppliersByProduct = [];
+    private string? warehouseId, supplierId, message;
+    private int days = 30;
+    private bool loading;
+    private bool includeAll;
+    private Guid? draftId;
+    protected override async Task OnInitializedAsync() { warehouses = (await InventarioApiClient.GetBodegasAsync()).Where(x => x.IsActive).ToList(); suppliers = (await ProveedoresApiClient.GetPagedAsync(null, 0, 500)).Items.ToList(); if (warehouses.Count > 0) warehouseId = warehouses[0].Id.ToString(); await LoadAsync(); }
+    private static (Guid ProductId, Guid BodegaId) Key(SugerenciaReposicionResponse item) => (item.ProductoId, item.BodegaId);
+    private async Task LoadAsync() { loading = true; message = null; try { rows = (await InventarioApiClient.GetSugerenciasReposicionAsync(Guid.TryParse(warehouseId, out var w) ? w : null, Guid.TryParse(supplierId, out var p) ? p : null, days, includeAll)).ToList(); quantities = rows.ToDictionary(Key, x => x.CantidadSugerida); selected = rows.ToDictionary(Key, x => !includeAll && x.CantidadSugerida > 0); minimum = rows.ToDictionary(Key, x => x.StockMinimo); target = rows.ToDictionary(Key, x => x.StockObjetivo); leadDays = rows.ToDictionary(Key, x => x.DiasEntregaProveedor); suppliersByProduct = rows.ToDictionary(Key, x => x.ProveedorId?.ToString() ?? string.Empty); } catch (Exception ex) { message = ex.Message; } finally { loading = false; } }
+    private async Task SaveParametersAsync(SugerenciaReposicionResponse row) { var key = Key(row); var supplier = Guid.TryParse(suppliersByProduct.GetValueOrDefault(key), out var id) ? id : (Guid?)null; var result = await InventarioApiClient.ActualizarParametrosReposicionAsync(row.ProductoId, new ActualizarParametrosReposicionRequest { BodegaId = row.BodegaId, ProveedorId = supplier, StockMinimo = minimum[key], StockObjetivo = target[key], DiasEntregaProveedor = leadDays[key] }); message = result.ErrorMessage ?? (result.Succeeded ? "Parámetros actualizados." : string.Empty); }
+    private async Task CreateDraftAsync() { var selectedRows = rows.Where(x => selected.GetValueOrDefault(Key(x)) && quantities.GetValueOrDefault(Key(x)) > 0).ToArray(); if (selectedRows.Length == 0) return; if (selectedRows.Any(x => !Guid.TryParse(suppliersByProduct.GetValueOrDefault(Key(x)), out _))) { message = "Asigna proveedor a todos los artículos seleccionados antes de generar la orden."; return; } var ids = new List<Guid>(); foreach (var group in selectedRows.GroupBy(x => new { x.BodegaId, ProveedorId = Guid.Parse(suppliersByProduct[Key(x)]) })) { var result = await InventarioApiClient.CrearOrdenCompraBorradorAsync(new CrearOrdenCompraBorradorRequest { BodegaId = group.Key.BodegaId, ProveedorId = group.Key.ProveedorId, Items = group.Select(x => new CrearOrdenCompraBorradorItemRequest { ProductoId = x.ProductoId, Cantidad = quantities[Key(x)] }).ToList() }); if (!result.Succeeded) { message = result.ErrorMessage; return; } if (result.Data is not null) ids.Add(result.Data.OrdenId); } draftId = ids.FirstOrDefault(); message = $"Se generaron {ids.Count} borradores separados por bodega y proveedor."; }
+}

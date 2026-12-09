@@ -1,0 +1,99 @@
+@page "/seguridad/auditoria-forense"
+@attribute [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
+@using TestDeIa.Client.Services.Security
+@using TestDeIa.Shared.Requests.Auditoria
+@using TestDeIa.Shared.Responses.Auditoria
+@inject ForensicAuditApiClient Api
+
+<PageTitle>Auditoría forense</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><h1>Auditoría forense</h1><p>Bitácora de solo lectura de acciones sensibles autorizadas en la empresa activa.</p></div><button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button></header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    @if (configuration is not null)
+    {
+        <section class="table-card">
+            <header class="section-header"><div><h2>Protección de acciones sensibles</h2><p>El PIN se guarda como hash seguro; no se vuelve a mostrar después de guardarlo.</p></div></header>
+            <EditForm Model="configForm" OnValidSubmit="SaveConfigurationAsync">
+                <div class="form-grid">
+                    <label>Descuento permitido sin autorización (%)<InputNumber class="form-control" @bind-Value="configForm.DescuentoMaximoSinAprobacion" min="0" max="100" /></label>
+                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaCambioPrecio" /> PIN para cambio de precio</label>
+                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAjusteInventario" /> PIN para ajuste de inventario</label>
+                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAnulacion" /> PIN para anulaciones</label>
+                </div>
+                <button class="primary-action" disabled="@saving">Guardar parámetros</button>
+            </EditForm>
+            <EditForm Model="this" OnValidSubmit="SavePinAsync" class="pin-setup-form">
+                <label>Definir o reemplazar PIN supervisor (6–12 dígitos)<InputText class="form-control" type="password" inputmode="numeric" autocomplete="new-password" @bind-Value="newPin" /></label>
+                <button class="secondary-action" disabled="@savingPin">@(configuration.TienePinSupervisor ? "Actualizar PIN" : "Guardar PIN")</button>
+            </EditForm>
+        </section>
+    }
+    <section class="table-card">
+        <header class="section-header"><div><h2>Eventos recientes</h2><p>Filtro por empresa activa, acción y entidad; máximo 200 registros por consulta.</p></div></header>
+        <div class="form-grid audit-filters">
+            <label>Acción<InputText class="form-control" @bind-Value="actionFilter" /></label>
+            <label>Entidad<InputText class="form-control" @bind-Value="entityFilter" /></label>
+            <button class="secondary-action" @onclick="LoadAsync">Filtrar</button>
+        </div>
+        @if (loading) { <div class="empty-state">Cargando bitácora…</div> }
+        else if (records.Count == 0) { <div class="empty-state">No hay eventos que coincidan con el filtro.</div> }
+        else
+        {
+            <div class="table-responsive"><table class="data-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Registro</th><th>Ejecutor</th><th>Autorizó</th><th>IP</th><th>Antes / después</th></tr></thead>
+                <tbody>@foreach (var record in records)
+                {
+                    <tr><td>@record.FechaUtc.ToLocalTime().ToString("g")</td><td>@record.Accion</td><td>@record.Entidad @record.EntidadId</td><td>@record.Ejecutor</td><td>@record.Autorizador</td><td>@record.DireccionIp</td><td><details><summary>Ver detalle</summary><pre>@record.ValoresAntesJson → @record.ValoresDespuesJson</pre></details></td></tr>
+                }</tbody></table></div>
+        }
+    </section>
+</section>
+
+@code {
+    private AuditoriaConfiguracionResponse? configuration;
+    private AuditoriaConfiguracionRequest configForm = new();
+    private List<AuditoriaForenseResponse> records = [];
+    private string newPin = string.Empty;
+    private string actionFilter = string.Empty;
+    private string entityFilter = string.Empty;
+    private bool loading = true;
+    private bool saving;
+    private bool savingPin;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try
+        {
+            configuration = await Api.GetConfigurationAsync();
+            configForm = new() { DescuentoMaximoSinAprobacion = configuration.DescuentoMaximoSinAprobacion,
+                RequerirPinParaCambioPrecio = configuration.RequerirPinParaCambioPrecio,
+                RequerirPinParaAjusteInventario = configuration.RequerirPinParaAjusteInventario,
+                RequerirPinParaAnulacion = configuration.RequerirPinParaAnulacion };
+            var query = "?skip=0&take=100";
+            if (!string.IsNullOrWhiteSpace(actionFilter)) query += "&action=" + Uri.EscapeDataString(actionFilter);
+            if (!string.IsNullOrWhiteSpace(entityFilter)) query += "&entity=" + Uri.EscapeDataString(entityFilter);
+            records = (await Api.GetAuditAsync(query)).ToList();
+        }
+        catch (Exception) { error = "No se pudo consultar auditoría/configuración para la empresa activa."; }
+        finally { loading = false; }
+    }
+
+    private async Task SaveConfigurationAsync()
+    {
+        saving = true; error = null;
+        try { await Api.SaveConfigurationAsync(configForm); await LoadAsync(); }
+        catch (Exception) { error = "No se pudo guardar la configuración de auditoría."; }
+        finally { saving = false; }
+    }
+
+    private async Task SavePinAsync()
+    {
+        savingPin = true; error = null;
+        try { await Api.SetPinAsync(newPin); newPin = string.Empty; await LoadAsync(); }
+        catch (Exception) { error = "No se pudo guardar el PIN. Verifica que tenga entre 6 y 12 dígitos y que tu rol pueda autorizar."; }
+        finally { savingPin = false; }
+    }
+}

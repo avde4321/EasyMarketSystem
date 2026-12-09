@@ -33,6 +33,7 @@ public sealed class NotaCreditoRideRdlcRenderer
                 CreateParameter("EmisorRazonSocial", model.RazonSocialEmisor),
                 CreateParameter("EmisorNombreComercial", model.NombreComercialEmisor),
                 CreateParameter("EmisorRuc", model.RucEmisor),
+                CreateParameter("RucProveedorSoftware", model.RucProveedorSoftware),
                 CreateParameter("EmisorDireccionMatriz", model.DireccionMatrizEmisor),
                 CreateParameter("EmisorDireccionSucursal", model.DireccionEstablecimientoEmisor),
                 CreateParameter("AmbienteSri", ResolveAmbiente(model.ClaveAcceso)),

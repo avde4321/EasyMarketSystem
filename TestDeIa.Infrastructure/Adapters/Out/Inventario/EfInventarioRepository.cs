@@ -965,6 +965,219 @@ public sealed class EfInventarioRepository : IInventarioRepository
         return resultado;
     }
 
+    public async Task<IReadOnlyCollection<SugerenciaReposicionResponse>> GetSugerenciasReposicionAsync(
+        Guid? bodegaId,
+        Guid? proveedorId,
+        int diasAnalisis,
+        bool incluirTodos,
+        CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa para consultar reposición.");
+        if (empresaId == Guid.Empty) throw new InvalidOperationException("La empresa activa no es válida.");
+        var dias = Math.Clamp(diasAnalisis, 7, 180);
+        var desde = DateTimeOffset.UtcNow.AddDays(-dias);
+
+        var stocks = await dbContext.ProductosBodega.AsNoTracking()
+            .Where(x => x.EmpresaId == empresaId && x.EsActivo && (!bodegaId.HasValue || x.BodegaId == bodegaId.Value)
+                && (!proveedorId.HasValue || x.ProveedorId == proveedorId.Value))
+            .Select(x => new
+            {
+                x.ProductoId, x.BodegaId, x.ProveedorId, x.StockActual, x.StockMinimo, x.StockObjetivo, x.DiasEntregaProveedor,
+                Codigo = x.Producto.Codigo, Producto = x.Producto.Nombre, Bodega = x.Bodega.Nombre,
+                Proveedor = x.Proveedor == null ? "Sin proveedor" : x.Proveedor.Persona.RazonSocialONombresCompletos
+            })
+            .ToListAsync(cancellationToken);
+        if (stocks.Count == 0) return [];
+
+        var productIds = stocks.Select(x => x.ProductoId).Distinct().ToArray();
+        var salesQuery = dbContext.KardexMovimientos.AsNoTracking()
+            .Where(x => x.EmpresaId == empresaId && productIds.Contains(x.ProductoId)
+                && x.TipoMovimiento == TipoMovimientoInventario.SalidaVenta);
+        if (bodegaId.HasValue) salesQuery = salesQuery.Where(x => x.BodegaId == bodegaId.Value);
+        var salesRows = string.Equals(dbContext.Database.ProviderName, "Microsoft.EntityFrameworkCore.Sqlite", StringComparison.Ordinal)
+            ? (await salesQuery.Select(x => new { x.ProductoId, x.BodegaId, x.CantidadSalida, x.FechaMovimiento }).ToListAsync(cancellationToken))
+                .Where(x => x.FechaMovimiento >= desde).GroupBy(x => new { x.ProductoId, x.BodegaId })
+                .Select(group => new { group.Key.ProductoId, group.Key.BodegaId, Unidades = group.Sum(x => x.CantidadSalida) }).ToList()
+            : await salesQuery.Where(x => x.FechaMovimiento >= desde)
+                .GroupBy(x => new { x.ProductoId, x.BodegaId })
+                .Select(group => new { group.Key.ProductoId, group.Key.BodegaId, Unidades = group.Sum(x => x.CantidadSalida) })
+                .ToListAsync(cancellationToken);
+        var sales = salesRows.ToDictionary(x => (x.ProductoId, x.BodegaId), x => x.Unidades);
+
+        return stocks.Select(x =>
+        {
+            var sold = sales.TryGetValue((x.ProductoId, x.BodegaId), out var quantity) ? quantity : 0m;
+            var calculation = CalculoReposicion.Calcular(sold, dias, x.StockActual, x.StockMinimo, x.StockObjetivo, x.DiasEntregaProveedor);
+            return new SugerenciaReposicionResponse
+            {
+                ProductoId = x.ProductoId, Codigo = x.Codigo, Producto = x.Producto, BodegaId = x.BodegaId, Bodega = x.Bodega,
+                ProveedorId = x.ProveedorId, Proveedor = x.Proveedor, StockActual = x.StockActual, StockMinimo = x.StockMinimo,
+                StockObjetivo = x.StockObjetivo, DiasEntregaProveedor = x.DiasEntregaProveedor,
+                SalidaPromedioDiaria = calculation.PromedioDiario, DiasCobertura = calculation.DiasCobertura, CantidadSugerida = calculation.CantidadSugerida
+            };
+        }).Where(x => incluirTodos || x.CantidadSugerida > 0 || x.StockActual <= x.StockMinimo).OrderBy(x => x.DiasCobertura).ToArray();
+    }
+
+    public async Task<bool> ActualizarParametrosReposicionAsync(Guid productoId, ActualizarParametrosReposicionRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        if (empresaId == Guid.Empty) throw new InvalidOperationException("La empresa activa no es válida.");
+        var updated = false;
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var stock = await dbContext.ProductosBodega.FirstOrDefaultAsync(x => x.EmpresaId == empresaId && x.ProductoId == productoId && x.BodegaId == request.BodegaId, token)
+                ?? throw new InvalidOperationException("El producto no está asociado a la bodega de la empresa activa.");
+            if (request.ProveedorId.HasValue && !await dbContext.Proveedores.AnyAsync(x => x.EmpresaId == empresaId && x.PersonaId == request.ProveedorId.Value && x.IsActive, token))
+                throw new InvalidOperationException("El proveedor no existe o no pertenece a la empresa activa.");
+            stock.StockMinimo = request.StockMinimo;
+            stock.StockObjetivo = request.StockObjetivo;
+            stock.DiasEntregaProveedor = request.DiasEntregaProveedor;
+            stock.ProveedorId = request.ProveedorId;
+            updated = true;
+        }, $"actualizar parámetros reposición producto {productoId}", cancellationToken);
+        return updated;
+    }
+
+    public async Task<CrearOrdenCompraBorradorResponse> CrearOrdenCompraBorradorAsync(CrearOrdenCompraBorradorRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        if (empresaId == Guid.Empty || request.BodegaId == Guid.Empty || request.Items.Count == 0) throw new InvalidOperationException("Bodega e items son obligatorios.");
+        var userId = tenantContextAccessor.UserId ?? throw new InvalidOperationException("No se pudo identificar al usuario que genera la orden.");
+        var id = Guid.NewGuid();
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var lines = request.Items.Where(x => x.Cantidad > 0).GroupBy(x => x.ProductoId).Select(g => new { ProductoId = g.Key, Cantidad = g.Sum(x => x.Cantidad) }).ToArray();
+            var products = await dbContext.ProductosBodega.Where(x => x.EmpresaId == empresaId && x.BodegaId == request.BodegaId && lines.Select(l => l.ProductoId).Contains(x.ProductoId)).ToListAsync(token);
+            if (products.Count != lines.Length) throw new InvalidOperationException("Uno o más productos no pertenecen a la empresa/bodega indicada.");
+            if (request.ProveedorId == Guid.Empty || !await dbContext.Proveedores.AnyAsync(x => x.EmpresaId == empresaId && x.PersonaId == request.ProveedorId && x.IsActive, token))
+                throw new InvalidOperationException("El proveedor de la orden no está activo en la empresa.");
+            var order = new OrdenCompraBorradorEntity
+            {
+                Id = id, EmpresaId = empresaId, ProveedorId = request.ProveedorId, BodegaId = request.BodegaId,
+                Estado = "Borrador", FechaCreacion = DateTimeOffset.UtcNow, UsuarioCreacionId = userId,
+                Detalles = lines.Select(line => new OrdenCompraBorradorDetalleEntity { Id = Guid.NewGuid(), EmpresaId = empresaId, ProductoId = line.ProductoId, CantidadSugerida = line.Cantidad }).ToList()
+            };
+            dbContext.OrdenesCompraBorrador.Add(order);
+        }, $"crear orden de compra borrador {id}", cancellationToken);
+        return new CrearOrdenCompraBorradorResponse { OrdenId = id, Items = request.Items.Count };
+    }
+
+    public async Task<ConteoInventarioResponse> AbrirConteoInventarioAsync(AbrirConteoInventarioRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        var userId = tenantContextAccessor.UserId ?? throw new InvalidOperationException("No se pudo identificar al usuario.");
+        if (empresaId == Guid.Empty || request.BodegaId == Guid.Empty) throw new InvalidOperationException("Empresa y bodega son obligatorias.");
+        var id = Guid.NewGuid();
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var bodega = await dbContext.Bodegas.FirstOrDefaultAsync(x => x.Id == request.BodegaId && x.EmpresaId == empresaId && x.IsActive, token)
+                ?? throw new InvalidOperationException("La bodega no existe o no pertenece a la empresa activa.");
+            var open = await dbContext.ConteosInventario.AnyAsync(x => x.EmpresaId == empresaId && x.BodegaId == bodega.Id && x.Estado == "Abierto", token);
+            if (open) throw new InvalidOperationException("Ya existe un conteo abierto para esta bodega.");
+            var selectedIds = request.ProductoIds.Where(x => x != Guid.Empty).Distinct().ToArray();
+            var productQuery = dbContext.Productos.AsNoTracking().Where(x => x.EmpresaId == empresaId && x.IsActive && x.ControlaStock);
+            if (selectedIds.Length > 0) productQuery = productQuery.Where(x => selectedIds.Contains(x.Id));
+            var products = await productQuery
+                .Select(x => new { x.Id, Stock = x.ProductosBodega.Where(p => p.EmpresaId == empresaId && p.BodegaId == bodega.Id).Select(p => (decimal?)p.StockActual).FirstOrDefault() ?? 0m })
+                .ToListAsync(token);
+            if (selectedIds.Length > 0 && products.Count != selectedIds.Length)
+                throw new InvalidOperationException("Uno o más productos seleccionados no pertenecen a la empresa o no controlan stock.");
+            var count = new ConteoInventarioEntity
+            {
+                Id = id, EmpresaId = empresaId, BodegaId = bodega.Id, Estado = "Abierto", Concepto = request.Observacion?.Trim(), Observacion = request.Observacion?.Trim(),
+                FechaApertura = DateTimeOffset.UtcNow, UsuarioAperturaId = userId,
+                Detalles = products.Select(x => new ConteoInventarioDetalleEntity { Id = Guid.NewGuid(), EmpresaId = empresaId, ProductoId = x.Id, StockTeorico = x.Stock }).ToList()
+            };
+            dbContext.ConteosInventario.Add(count);
+        }, $"abrir conteo inventario {id}", cancellationToken);
+        return (await GetConteoInventarioAsync(id, cancellationToken))!;
+    }
+
+    public async Task<ConteoInventarioResponse?> GetConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        return await dbContext.ConteosInventario.AsNoTracking().Where(x => x.EmpresaId == empresaId && x.Id == id)
+            .Select(x => new ConteoInventarioResponse
+            {
+                Id = x.Id, BodegaId = x.BodegaId, Bodega = x.Bodega.Nombre, Estado = x.Estado, FechaApertura = x.FechaApertura,
+                UsuarioAprobacionId = x.UsuarioAprobacionId,
+                Detalles = x.Detalles.OrderBy(d => d.Producto.Codigo).Select(d => new ConteoInventarioDetalleResponse
+                {
+                    ProductoId = d.ProductoId, Codigo = d.Producto.Codigo, Producto = d.Producto.Nombre, StockTeorico = d.StockTeorico,
+                    CantidadContada = d.CantidadContada, Diferencia = d.Diferencia
+                }).ToList()
+            }).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosInventarioAbiertosAsync(CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        return await dbContext.ConteosInventario.AsNoTracking().Where(x => x.EmpresaId == empresaId && x.Estado == "Abierto")
+            .OrderByDescending(x => x.FechaApertura)
+            .Select(x => new ConteoInventarioResponse
+            {
+                Id = x.Id, BodegaId = x.BodegaId, Bodega = x.Bodega.Nombre, Estado = x.Estado, FechaApertura = x.FechaApertura,
+                Detalles = x.Detalles.OrderBy(d => d.Producto.Codigo).Select(d => new ConteoInventarioDetalleResponse
+                {
+                    ProductoId = d.ProductoId, Codigo = d.Producto.Codigo, Producto = d.Producto.Nombre, StockTeorico = d.StockTeorico,
+                    CantidadContada = d.CantidadContada, Diferencia = d.Diferencia
+                }).ToList()
+            }).ToListAsync(cancellationToken);
+    }
+
+    public async Task<bool> RegistrarConteoInventarioAsync(RegistrarConteoInventarioRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var count = await dbContext.ConteosInventario.Include(x => x.Detalles)
+                .FirstOrDefaultAsync(x => x.EmpresaId == empresaId && x.Id == request.ConteoId, token);
+            if (count is null) throw new InvalidOperationException("No existe el conteo solicitado.");
+            if (count.Estado != "Abierto") throw new InvalidOperationException("Solo se puede editar un conteo abierto.");
+            foreach (var item in request.Items)
+            {
+                var detail = count.Detalles.FirstOrDefault(x => x.ProductoId == item.ProductoId) ?? throw new InvalidOperationException("Producto no incluido en el conteo.");
+                if (item.CantidadContada < 0) throw new InvalidOperationException("La cantidad contada no puede ser negativa.");
+                detail.CantidadContada = item.CantidadContada;
+                detail.Diferencia = Math.Round(item.CantidadContada - detail.StockTeorico, 4);
+            }
+        }, $"registrar conteo inventario {request.ConteoId}", cancellationToken);
+        return true;
+    }
+
+    public async Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        var userId = tenantContextAccessor.UserId ?? throw new InvalidOperationException("No se pudo identificar al usuario aprobador.");
+        if (empresaId == Guid.Empty) throw new InvalidOperationException("La empresa activa no es válida.");
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var count = await dbContext.ConteosInventario.Include(x => x.Detalles).ThenInclude(x => x.Producto)
+                .FirstOrDefaultAsync(x => x.EmpresaId == empresaId && x.Id == id, token);
+            if (count is null) throw new InvalidOperationException("No existe el conteo solicitado.");
+            if (count.Estado != "Abierto") throw new InvalidOperationException("El conteo ya fue procesado.");
+            if (count.Detalles.Count == 0 || count.Detalles.Any(x => !x.CantidadContada.HasValue)) throw new InvalidOperationException("Completa todas las cantidades antes de aprobar.");
+            var warehouse = await dbContext.Bodegas.FirstAsync(x => x.EmpresaId == empresaId && x.Id == count.BodegaId, token);
+            foreach (var detail in count.Detalles)
+            {
+                var stock = await GetOrCreateProductoBodegaAsync(detail.Producto, warehouse, token);
+                var delta = Math.Round(detail.CantidadContada!.Value - stock.StockActual, 4);
+                detail.Diferencia = Math.Round(detail.CantidadContada.Value - detail.StockTeorico, 4);
+                if (delta == 0) continue;
+                var entry = delta > 0;
+                RegistrarMovimientoInternal(detail.Producto, stock, warehouse,
+                    entry ? TipoMovimientoInventario.AjusteIngreso : TipoMovimientoInventario.AjusteEgreso,
+                    $"Toma física aprobada {count.Concepto}".Trim(), $"Conteo aprobado {count.Id}", Math.Abs(delta), detail.Producto.CostoPromedio,
+                    recalcularCostoPromedioEnEntrada: false,
+                    stockInsuficienteMensaje: "El conteo requiere revisar el saldo actual de la bodega antes de aprobar.");
+            }
+            count.Estado = "Aprobado";
+            count.FechaAprobacion = DateTimeOffset.UtcNow;
+            count.UsuarioAprobacionId = userId;
+        }, $"aprobar conteo inventario {id}", cancellationToken);
+        return await GetConteoInventarioAsync(id, cancellationToken);
+    }
+
     public async Task DescontarStockPorFacturaAsync(
         Guid facturaId,
         Guid? bodegaId,

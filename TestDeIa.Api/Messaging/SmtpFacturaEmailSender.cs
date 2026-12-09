@@ -48,6 +48,25 @@ public sealed class SmtpFacturaEmailSender(
         await SendAsync(credentials, message, cancellationToken, enableProtocolTrace: true);
     }
 
+    public async Task SendCobranzaReminderAsync(Guid empresaId, string destinatario, string nombreCliente,
+        string numeroComprobante, decimal saldoPendiente, string? portalUrl, CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(portalUrl) &&
+            (!Uri.TryCreate(portalUrl, UriKind.Absolute, out var link) || link.Scheme != Uri.UriSchemeHttps || link.IsLoopback))
+            throw new InvalidOperationException("El enlace del portal de clientes debe ser HTTPS público.");
+        var credentials = await GetCredentialsAsync(empresaId, requireEnabled: true, cancellationToken);
+        var message = CreateMessage(credentials, destinatario, nombreCliente, $"Estado de cuenta pendiente {numeroComprobante}");
+        var safeName = WebUtility.HtmlEncode(nombreCliente);
+        var safeInvoice = WebUtility.HtmlEncode(numeroComprobante);
+        var linkHtml = string.IsNullOrWhiteSpace(portalUrl) ? string.Empty
+            : $"<p>Consulta tu estado de cuenta aquí: <a href=\"{WebUtility.HtmlEncode(portalUrl)}\">Abrir estado de cuenta</a></p>";
+        message.Body = new BodyBuilder
+        {
+            HtmlBody = $"<p>Hola {safeName},</p><p>Registramos un saldo pendiente de <strong>{saldoPendiente.ToString("C2", CultureInfo.GetCultureInfo("es-EC"))}</strong> en el comprobante {safeInvoice}.</p>{linkHtml}<p>Si ya realizaste el pago, puedes ignorar este aviso.</p>"
+        }.ToMessageBody();
+        await SendAsync(credentials, message, cancellationToken, enableProtocolTrace: false);
+    }
+
     private static MimeMessage CreateMessage(
         EmpresaSmtpCredentials credentials,
         string recipient,

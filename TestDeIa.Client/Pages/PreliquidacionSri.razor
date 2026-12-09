@@ -1,0 +1,140 @@
+@page "/financiero/preliquidacion-sri"
+@attribute [Authorize(Policy = SecurityPolicyNames.FinancieroIva)]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.JSInterop
+@using TestDeIa.Client.Services.Financiero
+@using TestDeIa.Shared.Responses.Financiero
+@using TestDeIa.Shared.Security
+@inject SriRecibidosApiClient SriApi
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Pre-liquidación SRI 103 / 104</PageTitle>
+
+<section class="module-page">
+    <header class="module-header">
+        <div>
+            <span class="eyebrow">BORRADOR TRIBUTARIO</span>
+            <h1>Pre-liquidación Form. 103 / 104</h1>
+            <p>Resumen informativo del período fiscal de la empresa activa. No genera ni presenta declaraciones al SRI.</p>
+        </div>
+        <button class="secondary-action" type="button" @onclick="ExportCsvAsync" disabled="@(summary is null || isLoading)">Exportar borrador CSV</button>
+    </header>
+
+    <section class="filter-card">
+        <label class="form-field">
+            Mes
+            <InputSelect class="form-control" @bind-Value="month">
+                @foreach (var item in months) { <option value="@item.Number">@item.Name</option> }
+            </InputSelect>
+        </label>
+        <label class="form-field">
+            Año
+            <InputSelect class="form-control" @bind-Value="year">
+                @foreach (var item in years) { <option value="@item">@item</option> }
+            </InputSelect>
+        </label>
+        <button class="primary-action" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Calculando..." : "Calcular borrador")</button>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage)) { <div class="alert-message">@errorMessage</div> }
+    @if (summary is not null)
+    {
+        <div class="alert-message">@summary.Advertencia · Form. 103 agrupa impuesto a la renta retenido por esta empresa; las retenciones de IVA recibidas se muestran en el borrador del Form. 104.</div>
+
+        <section class="table-card">
+            <header class="section-header"><div><h2>Formulario 104 · IVA</h2><p>Operaciones autorizadas y registradas del período @month.ToString("00")/@year.</p></div></header>
+            <div class="iva-summary-list">
+                @RenderVatRows("Ventas autorizadas", summary.Formulario104.Ventas)
+                @RenderVatRows("Notas de crédito autorizadas (restan)", summary.Formulario104.NotasCredito)
+                @RenderVatRows("Compras registradas", summary.Formulario104.Compras)
+            </div>
+            <div class="result-grid">
+                <div class="result-box"><span>Débito IVA estimado</span><strong>@summary.Formulario104.DebitoIvaEstimado.ToString("C2")</strong></div>
+                <div class="result-box"><span>Crédito IVA compras estimado</span><strong>@summary.Formulario104.CreditoIvaComprasEstimado.ToString("C2")</strong></div>
+                <div class="result-box"><span>IVA retenido a la empresa por clientes</span><strong>@summary.Formulario104.RetencionesIvaRecibidas.ToString("C2")</strong></div>
+                <div class="result-box result-box-accent"><span>Saldo neto estimado</span><strong>@summary.Formulario104.NetoEstimado.ToString("C2")</strong></div>
+            </div>
+        </section>
+
+        <section class="table-card">
+            <header class="section-header"><div><h2>Formulario 103 · Retenciones en la fuente de renta</h2><p>Comprobantes de retención emitidos por esta empresa y autorizados por el SRI, agrupados por código.</p></div></header>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead><tr><th>Código de retención</th><th>Base imponible</th><th>Valor retenido</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in summary.Formulario103.Casilleros)
+                        {
+                            <tr><td>@item.CodigoRetencion</td><td>@item.BaseImponible.ToString("C2")</td><td>@item.ValorRetenido.ToString("C2")</td></tr>
+                        }
+                        @if (summary.Formulario103.Casilleros.Count == 0) { <tr><td colspan="3"><div class="empty-state">No hay retenciones de renta autorizadas en el período.</div></td></tr> }
+                    </tbody>
+                    <tfoot><tr><th>Total</th><th>@summary.Formulario103.TotalBaseRetenida.ToString("C2")</th><th>@summary.Formulario103.TotalImpuestoRetenido.ToString("C2")</th></tr></tfoot>
+                </table>
+            </div>
+        </section>
+
+        <section class="table-card">
+            <header class="section-header"><div><h2>Retenciones recibidas conciliadas</h2><p>Las retenciones de renta recibidas son una referencia de crédito para la declaración anual de renta; no se mezclan con el Formulario 103.</p></div></header>
+            <div class="result-grid">
+                <div class="result-box"><span>Impuesto a la renta recibido</span><strong>@summary.RetencionesRecibidas.Renta.ToString("C2")</strong></div>
+                <div class="result-box"><span>IVA recibido (incluido en Formulario 104)</span><strong>@summary.RetencionesRecibidas.Iva.ToString("C2")</strong></div>
+            </div>
+        </section>
+    }
+</section>
+
+@code {
+    private readonly IReadOnlyCollection<(int Number, string Name)> months =
+    [ (1,"Enero"),(2,"Febrero"),(3,"Marzo"),(4,"Abril"),(5,"Mayo"),(6,"Junio"),(7,"Julio"),(8,"Agosto"),(9,"Septiembre"),(10,"Octubre"),(11,"Noviembre"),(12,"Diciembre") ];
+    private readonly IReadOnlyCollection<int> years = Enumerable.Range(DateTime.Now.Year - 5, 7).Reverse().ToArray();
+    private int month = DateTime.Now.Month;
+    private int year = DateTime.Now.Year;
+    private bool isLoading;
+    private string? errorMessage;
+    private PreliquidacionTributariaResponse? summary;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try { summary = await SriApi.PreliquidarAsync(month, year); }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private RenderFragment RenderVatRows(string title, PreliquidacionIvaRubrosResponse data) => @<div class="iva-row">
+        <strong>@title</strong>
+        <span>0%: @data.Base0.ToString("C2")</span>
+        <span>5%: @data.Base5.ToString("C2") / IVA @data.Iva5.ToString("C2")</span>
+        <span>8%: @data.Base8.ToString("C2") / IVA @data.Iva8.ToString("C2")</span>
+        <span>15%: @data.Base15.ToString("C2") / IVA @data.Iva15.ToString("C2")</span>
+        @foreach (var other in data.TarifasAdicionales)
+        {
+            <span>Tarifa @other.Tarifa.ToString("0.##")%: @other.Base.ToString("C2") / IVA @other.Iva.ToString("C2")</span>
+        }
+    </div>;
+
+    private async Task ExportCsvAsync()
+    {
+        if (summary is null) return;
+        var rows = new List<string>
+        {
+            "Formulario;Rubro;Casillero/Codigo;Base;Impuesto",
+            $"104;Ventas;IVA 0%;{summary.Formulario104.Ventas.Base0:0.00};0.00",
+            $"104;Ventas;IVA 5%;{summary.Formulario104.Ventas.Base5:0.00};{summary.Formulario104.Ventas.Iva5:0.00}",
+            $"104;Ventas;IVA 8%;{summary.Formulario104.Ventas.Base8:0.00};{summary.Formulario104.Ventas.Iva8:0.00}",
+            $"104;Ventas;IVA 15%;{summary.Formulario104.Ventas.Base15:0.00};{summary.Formulario104.Ventas.Iva15:0.00}",
+            $"104;Ventas;Tarifas adicionales;{summary.Formulario104.Ventas.TarifasAdicionales.Sum(row => row.Base):0.00};{summary.Formulario104.Ventas.TarifasAdicionales.Sum(row => row.Iva):0.00}",
+            $"104;Notas de crédito;Base;{summary.Formulario104.NotasCredito.Base0 + summary.Formulario104.NotasCredito.Base5 + summary.Formulario104.NotasCredito.Base8 + summary.Formulario104.NotasCredito.Base15:0.00};{summary.Formulario104.NotasCredito.Iva5 + summary.Formulario104.NotasCredito.Iva8 + summary.Formulario104.NotasCredito.Iva15:0.00}",
+            $"104;Compras;Base;{summary.Formulario104.Compras.Base0 + summary.Formulario104.Compras.Base5 + summary.Formulario104.Compras.Base8 + summary.Formulario104.Compras.Base15 + summary.Formulario104.Compras.TarifasAdicionales.Sum(row => row.Base):0.00};{summary.Formulario104.CreditoIvaComprasEstimado:0.00}",
+            $"104;Retenciones de IVA recibidas;Credito;0.00;{summary.Formulario104.RetencionesIvaRecibidas:0.00}",
+            $"Referencia;Retenciones de renta recibidas;No mezclar en Form. 103;0.00;{summary.RetencionesRecibidas.Renta:0.00}",
+            $"104;Neto estimado;Total;0.00;{summary.Formulario104.NetoEstimado:0.00}"
+        };
+        rows.AddRange(summary.Formulario103.Casilleros.Select(item => $"103;Retención renta;{item.CodigoRetencion};{item.BaseImponible:0.00};{item.ValorRetenido:0.00}"));
+        var csv = "\uFEFF" + string.Join(Environment.NewLine, rows);
+        await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", $"preliquidacion_sri_{year}_{month:00}.csv", "text/csv;charset=utf-8", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(csv)));
+    }
+}

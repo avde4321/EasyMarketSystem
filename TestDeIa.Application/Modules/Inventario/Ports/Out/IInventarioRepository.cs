@@ -109,6 +109,15 @@ public interface IInventarioRepository
         IReadOnlyCollection<(Guid ProductoId, decimal CantidadContada)> items,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyCollection<SugerenciaReposicionResponse>> GetSugerenciasReposicionAsync(Guid? bodegaId, Guid? proveedorId, int diasAnalisis, bool incluirTodos, CancellationToken cancellationToken = default);
+    Task<bool> ActualizarParametrosReposicionAsync(Guid productoId, ActualizarParametrosReposicionRequest request, CancellationToken cancellationToken = default);
+    Task<CrearOrdenCompraBorradorResponse> CrearOrdenCompraBorradorAsync(CrearOrdenCompraBorradorRequest request, CancellationToken cancellationToken = default);
+    Task<ConteoInventarioResponse> AbrirConteoInventarioAsync(AbrirConteoInventarioRequest request, CancellationToken cancellationToken = default);
+    Task<ConteoInventarioResponse?> GetConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosInventarioAbiertosAsync(CancellationToken cancellationToken = default);
+    Task<bool> RegistrarConteoInventarioAsync(RegistrarConteoInventarioRequest request, CancellationToken cancellationToken = default);
+    Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task DescontarStockPorFacturaAsync(
         Guid facturaId,
         Guid? bodegaId,

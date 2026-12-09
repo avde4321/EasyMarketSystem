@@ -45,7 +45,8 @@ public sealed class Factura
         string? xmlFirmado,
         DateTimeOffset fechaEmision,
         DateTimeOffset? fechaAutorizacion,
-        IReadOnlyCollection<FacturaDetalle> detalles)
+        IReadOnlyCollection<FacturaDetalle> detalles,
+        IReadOnlyCollection<FacturaFormaPago>? formasPago = null)
     {
         Id = id;
         EmpresaId = empresaId;
@@ -90,6 +91,7 @@ public sealed class Factura
         FechaEmision = fechaEmision;
         FechaAutorizacion = fechaAutorizacion;
         Detalles = detalles;
+        FormasPago = formasPago ?? [];
     }
 
     public Guid Id { get; }
@@ -177,4 +179,6 @@ public sealed class Factura
     public DateTimeOffset? FechaAutorizacion { get; }
 
     public IReadOnlyCollection<FacturaDetalle> Detalles { get; }
+
+    public IReadOnlyCollection<FacturaFormaPago> FormasPago { get; }
 }

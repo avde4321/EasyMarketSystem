@@ -1,0 +1,62 @@
+@page "/inventario/conteo-ciclico"
+@attribute [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+@using TestDeIa.Client.Components.Security
+@using TestDeIa.Shared.Requests.Auditoria
+@inject InventarioApiClient InventarioApiClient
+
+<PageTitle>Toma física de inventario</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><span class="eyebrow">INVENTARIO</span><h1>Toma física y conteo cíclico</h1><p>Abre una sesión por bodega, captura el conteo y aprueba las diferencias para generar ajustes en Kardex.</p></div></header>
+    <section class="content-card">
+        <div class="form-grid"><label class="form-field">Bodega<select class="form-control" @bind="warehouseId"><option value="">Selecciona bodega</option>@foreach (var warehouse in warehouses) { <option value="@warehouse.Id">@warehouse.Nombre</option> }</select></label><label class="form-field">Observación<input class="form-control" @bind="observation" /></label></div>
+        <div class="form-grid"><label class="form-field">Buscar producto para conteo cíclico<input class="form-control" @bind="lookupTerm" placeholder="Código de barras, SKU o nombre" /></label><button class="secondary-action" @onclick="SearchProductsAsync" disabled="@loading">Buscar productos</button></div>
+        @if (lookupProducts.Count > 0) { <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Incluir en conteo</th><th>Código</th><th>Producto</th><th>Existencia</th></tr></thead><tbody>@foreach (var product in lookupProducts) { <tr><td><input type="checkbox" @bind="selectedProducts[product.Id]" /></td><td>@product.Codigo</td><td>@product.Nombre</td><td>@product.StockActual.ToString("0.####")</td></tr> }</tbody></table></div> }
+        <div class="modal-actions"><button class="secondary-action" @onclick="() => OpenAsync(true)" disabled="@(loading || !Guid.TryParse(warehouseId, out _))">Abrir conteo total</button><button class="primary-action" @onclick="() => OpenAsync(false)" disabled="@(loading || !Guid.TryParse(warehouseId, out _) || !selectedProducts.Any(x => x.Value))">Abrir conteo cíclico seleccionado</button></div>
+        @if (openCounts.Count > 0) { <h2>Sesiones abiertas</h2><div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Bodega</th><th>Apertura</th><th>Artículos</th><th></th></tr></thead><tbody>@foreach (var session in openCounts) { <tr><td>@session.Bodega</td><td>@session.FechaApertura.ToLocalTime().ToString("g")</td><td>@session.Detalles.Count</td><td><button class="secondary-action" @onclick="() => ResumeAsync(session.Id)">Continuar</button></td></tr> }</tbody></table></div> }
+        @if (count is not null) { <h2>Sesión @count.Id · @count.Bodega · @count.Estado</h2><input class="form-control" placeholder="Buscar por código o producto" @bind="search" />
+            <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Código</th><th>Producto</th><th>Teórico</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody>
+            @foreach (var item in FilteredDetails) { <tr><td>@item.Codigo</td><td>@item.Producto</td><td>@item.StockTeorico.ToString("0.####")</td><td><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="counted[item.ProductoId]" /></td><td>@((counted.GetValueOrDefault(item.ProductoId) ?? 0m) - item.StockTeorico).ToString("0.####")</td></tr> }
+            </tbody></table></div>
+            <footer class="modal-actions"><button class="secondary-action" @onclick="SaveAsync" disabled="@(loading || count.Estado != "Abierto")">Guardar captura</button><button class="primary-action" @onclick="ApproveAsync" disabled="@(loading || count.Estado != "Abierto" || counted.Count != count.Detalles.Count)">Aprobar y ajustar Kardex</button></footer>
+        }
+        @if (!string.IsNullOrWhiteSpace(message)) { <p class="form-hint">@message</p> }
+    </section>
+</section>
+
+<SupervisorPinModal IsOpen="showSupervisorPinModal" Description="Autoriza la aprobación del conteo físico y sus movimientos de ajuste en Kardex."
+                     OnAuthorized="CompleteApprovalAsync" OnCancel="CloseSupervisorPinModal" />
+
+@code {
+    private List<BodegaResponse> warehouses = [];
+    private List<ConteoInventarioResponse> openCounts = [];
+    private ConteoInventarioResponse? count;
+    private Dictionary<Guid, decimal?> counted = [];
+    private List<ProductoInventarioListaResponse> lookupProducts = [];
+    private Dictionary<Guid, bool> selectedProducts = [];
+    private string? warehouseId, observation;
+    private string search = string.Empty, lookupTerm = string.Empty, message = string.Empty;
+    private bool loading;
+    private bool showSupervisorPinModal;
+    private IEnumerable<ConteoInventarioDetalleResponse> FilteredDetails => count?.Detalles.Where(x => string.IsNullOrWhiteSpace(search) || x.Codigo.Contains(search, StringComparison.OrdinalIgnoreCase) || x.Producto.Contains(search, StringComparison.OrdinalIgnoreCase)) ?? [];
+    protected override async Task OnInitializedAsync() { warehouses = (await InventarioApiClient.GetBodegasAsync()).Where(x => x.IsActive).ToList(); openCounts = (await InventarioApiClient.GetConteosAbiertosAsync()).ToList(); }
+    private async Task SearchProductsAsync() { if (!Guid.TryParse(warehouseId, out var warehouse)) return; var page = await InventarioApiClient.GetProductosConsultaAsync(lookupTerm, 0, 50, warehouse); lookupProducts = page.Items.Where(x => x.ControlaStock).ToList(); selectedProducts = lookupProducts.ToDictionary(x => x.Id, _ => false); }
+    private async Task OpenAsync(bool all) { loading = true; try { var result = await InventarioApiClient.AbrirConteoAsync(new AbrirConteoInventarioRequest { BodegaId = Guid.Parse(warehouseId!), Observacion = observation, ProductoIds = all ? [] : selectedProducts.Where(x => x.Value).Select(x => x.Key).ToList() }); count = result.Data; message = result.ErrorMessage ?? string.Empty; counted = count?.Detalles.ToDictionary(x => x.ProductoId, _ => (decimal?)null) ?? []; openCounts = (await InventarioApiClient.GetConteosAbiertosAsync()).ToList(); } finally { loading = false; } }
+    private async Task ResumeAsync(Guid id) { count = await InventarioApiClient.GetConteoAsync(id); counted = count?.Detalles.ToDictionary(x => x.ProductoId, x => x.CantidadContada) ?? []; if (count is not null) warehouseId = count.BodegaId.ToString(); }
+    private async Task SaveAsync() { if (count is null) return; if (counted.Count != count.Detalles.Count || counted.Values.Any(x => !x.HasValue)) { message = "Registra el conteo de todos los productos antes de guardar."; return; } loading = true; try { var result = await InventarioApiClient.RegistrarConteoAsync(new RegistrarConteoInventarioRequest { ConteoId = count.Id, Items = count.Detalles.Select(x => new RegistrarConteoInventarioItemRequest { ProductoId = x.ProductoId, CantidadContada = counted[x.ProductoId]!.Value }).ToList() }); message = result.ErrorMessage ?? (result.Succeeded ? "Captura guardada." : string.Empty); if (result.Succeeded) count = await InventarioApiClient.GetConteoAsync(count.Id); } finally { loading = false; } }
+    private async Task ApproveAsync() { await SaveAsync(); if (count is null || message != "Captura guardada.") return; showSupervisorPinModal = true; }
+    private async Task CompleteApprovalAsync(AutorizarAccionRequest authorization)
+    {
+        showSupervisorPinModal = false;
+        if (count is null) return;
+        loading = true;
+        try
+        {
+            var result = await InventarioApiClient.AprobarConteoAsync(count.Id, authorization);
+            count = result.Data ?? count;
+            message = result.ErrorMessage ?? (result.Succeeded ? "Conteo aprobado y Kardex actualizado." : string.Empty);
+            openCounts = (await InventarioApiClient.GetConteosAbiertosAsync()).ToList();
+        }
+        finally { loading = false; }
+    }
+    private void CloseSupervisorPinModal() => showSupervisorPinModal = false;
+}

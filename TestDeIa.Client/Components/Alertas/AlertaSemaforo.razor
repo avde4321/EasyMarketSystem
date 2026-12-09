@@ -1,0 +1,40 @@
+@using TestDeIa.Client.Services.Alertas
+@using TestDeIa.Shared.Responses.Alertas
+@inject AlertasApiClient AlertasApiClient
+
+<section class="table-card alert-semaforo">
+    <header class="section-header">
+        <div><h2>Semáforo preventivo</h2><p>Incidencias de esta empresa que requieren seguimiento.</p></div>
+        <NavLink class="secondary-action" href="alertas">Ver bandeja</NavLink>
+    </header>
+    @if (loading)
+    {
+        <div class="empty-state">Actualizando alertas...</div>
+    }
+    else if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert-message">@error</div>
+    }
+    else
+    {
+        <div class="alert-summary-grid">
+            <div class="status-pill alert-severity-critical">Críticas: @summary.Criticas</div>
+            <div class="status-pill alert-severity-warning">Advertencias: @summary.Advertencias</div>
+            <div class="status-pill alert-severity-info">Informativas: @summary.Informativas</div>
+        </div>
+        <small>Evaluado @summary.EvaluadoAt.ToLocalTime().ToString("g")</small>
+    }
+</section>
+
+@code {
+    private AlertaResumenResponse summary = new(0, 0, 0, 0, DateTimeOffset.UtcNow);
+    private bool loading = true;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { summary = await AlertasApiClient.ObtenerResumenAsync(); }
+        catch (HttpRequestException) { error = "No se pudo consultar el semáforo preventivo."; }
+        finally { loading = false; }
+    }
+}

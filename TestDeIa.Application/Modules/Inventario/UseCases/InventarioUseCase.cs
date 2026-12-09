@@ -410,6 +410,49 @@ public sealed class InventarioUseCase : IInventarioUseCase
         };
     }
 
+    public Task<IReadOnlyCollection<SugerenciaReposicionResponse>> GetSugerenciasReposicionAsync(Guid? bodegaId, Guid? proveedorId, int diasAnalisis, bool incluirTodos, CancellationToken cancellationToken = default)
+    {
+        if (bodegaId == Guid.Empty || proveedorId == Guid.Empty) throw new InvalidOperationException("Los filtros de reposición no son válidos.");
+        if (incluirTodos && !bodegaId.HasValue) throw new InvalidOperationException("Selecciona una bodega para consultar el catálogo completo de parámetros.");
+        return inventarioRepository.GetSugerenciasReposicionAsync(bodegaId, proveedorId, Math.Clamp(diasAnalisis, 7, 180), incluirTodos, cancellationToken);
+    }
+
+    public Task<CrearOrdenCompraBorradorResponse> CrearOrdenCompraBorradorAsync(CrearOrdenCompraBorradorRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.BodegaId == Guid.Empty || request.ProveedorId == Guid.Empty || request.Items.Count == 0 || request.Items.Any(x => x.ProductoId == Guid.Empty || x.Cantidad <= 0))
+            throw new InvalidOperationException("Bodega, proveedor y cantidades válidas son obligatorios.");
+        return inventarioRepository.CrearOrdenCompraBorradorAsync(request, cancellationToken);
+    }
+
+    public Task<bool> ActualizarParametrosReposicionAsync(Guid productoId, ActualizarParametrosReposicionRequest request, CancellationToken cancellationToken = default)
+    {
+        if (productoId == Guid.Empty || request.BodegaId == Guid.Empty || request.StockMinimo < 0 || request.StockObjetivo < request.StockMinimo || request.DiasEntregaProveedor < 0)
+            throw new InvalidOperationException("Parámetros de reposición inválidos: el objetivo debe ser igual o mayor al mínimo.");
+        return inventarioRepository.ActualizarParametrosReposicionAsync(productoId, request, cancellationToken);
+    }
+
+    public Task<ConteoInventarioResponse> AbrirConteoInventarioAsync(AbrirConteoInventarioRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.BodegaId == Guid.Empty || request.ProductoIds.Count > 500 || request.ProductoIds.Contains(Guid.Empty)) throw new InvalidOperationException("La bodega y una selección válida (máximo 500 productos) son obligatorias.");
+        return inventarioRepository.AbrirConteoInventarioAsync(request, cancellationToken);
+    }
+
+    public Task<ConteoInventarioResponse?> GetConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
+        => id == Guid.Empty ? Task.FromResult<ConteoInventarioResponse?>(null) : inventarioRepository.GetConteoInventarioAsync(id, cancellationToken);
+
+    public Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosInventarioAbiertosAsync(CancellationToken cancellationToken = default)
+        => inventarioRepository.GetConteosInventarioAbiertosAsync(cancellationToken);
+
+    public Task<bool> RegistrarConteoInventarioAsync(RegistrarConteoInventarioRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.ConteoId == Guid.Empty || request.Items.Count == 0 || request.Items.Any(x => x.ProductoId == Guid.Empty || x.CantidadContada < 0))
+            throw new InvalidOperationException("El conteo y las cantidades son obligatorios y deben ser válidos.");
+        return inventarioRepository.RegistrarConteoInventarioAsync(request, cancellationToken);
+    }
+
+    public Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
+        => id == Guid.Empty ? Task.FromResult<ConteoInventarioResponse?>(null) : inventarioRepository.AprobarConteoInventarioAsync(id, cancellationToken);
+
     public Task DescontarStockPorFacturaAsync(DescontarStockFacturaRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.ReferenciaFactura))

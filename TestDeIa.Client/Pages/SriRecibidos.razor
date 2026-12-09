@@ -1,0 +1,251 @@
+@page "/compras/sri-recibidos"
+@attribute [Authorize(Policy = SecurityPolicyNames.ComprasRegistrar)]
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using TestDeIa.Client.Services
+@using TestDeIa.Client.Services.Financiero
+@using TestDeIa.Client.Services.Inventario
+@using TestDeIa.Shared.Requests.XmlSri
+@using TestDeIa.Shared.Responses.Common
+@using TestDeIa.Shared.Responses.Financiero
+@using TestDeIa.Shared.Responses.Inventario
+@using TestDeIa.Shared.Responses.XmlSri
+@using TestDeIa.Shared.Security
+@inject SriRecibidosApiClient SriApi
+@inject InventarioApiClient InventarioApi
+@inject PopupNotificationService Notifications
+@inject IJSRuntime JsRuntime
+
+<PageTitle>Conciliación SRI recibidos</PageTitle>
+
+<section class="module-page">
+    <header class="module-header">
+        <div>
+            <span class="eyebrow">COMPRAS · SRI</span>
+            <h1>Conciliación de comprobantes recibidos</h1>
+            <p>Importa archivos TXT, XML o ZIP descargados del SRI y coteja facturas y retenciones con los registros de esta empresa.</p>
+        </div>
+        <NavLink class="secondary-action" href="financiero/preliquidacion-sri">Pre-liquidación 103 / 104</NavLink>
+    </header>
+
+    <section class="table-card">
+        <div class="section-header">
+            <div>
+                <h2>Importar lote</h2>
+                <p>El TXT aporta claves de acceso; para ver valores y registrar compras se necesita el XML autorizado. Máximo 100 archivos y 30 MB por lote.</p>
+            </div>
+            <label class="primary-action">
+                @(isImporting ? "Importando..." : "Seleccionar archivos")
+                <InputFile multiple class="hidden-file-input" OnChange="ImportAsync" accept=".txt,.xml,.zip" disabled="@isImporting" />
+            </label>
+        </div>
+        @if (importResult is not null)
+        {
+            <div class="summary-pill">Lote: @importResult.ComprobantesInsertados insertados · @importResult.Duplicados duplicados · @importResult.Errores con observaciones</div>
+            @foreach (var message in importResult.Mensajes)
+            {
+                <div class="alert-message">@message</div>
+            }
+        }
+    </section>
+
+    <section class="filter-card">
+        <label class="form-field">
+            Estado de conciliación
+            <InputSelect class="form-control" @bind-Value="selectedStatus" @bind-Value:after="LoadAsync">
+                <option value="">Todos</option>
+                <option value="0">Pendiente de registrar</option>
+                <option value="1">Registrado en compras</option>
+                <option value="2">Sin retención emitida</option>
+                <option value="3">Diferencia</option>
+                <option value="4">Anulado</option>
+                <option value="5">Pendiente de XML</option>
+                <option value="6">Retención generada pendiente</option>
+                <option value="7">Retención recibida conciliada</option>
+            </InputSelect>
+        </label>
+        <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Consultando..." : "Actualizar")</button>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert-message">@errorMessage</div>
+    }
+
+    <section class="table-card">
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr><th>Fecha</th><th>Tipo / emisor</th><th>Documento</th><th>Clave de acceso</th><th>IVA retenido</th><th>Total</th><th>Conciliación</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in records.Items)
+                    {
+                        <tr>
+                            <td>@item.FechaEmision.ToString("dd/MM/yyyy")</td>
+                            <td><strong>@item.TipoDocumentoNombre</strong><br />@item.RazonSocialEmisor<br /><small>@item.RucEmisor</small></td>
+                            <td>@item.NumeroDocumento</td>
+                            <td class="access-key">@item.ClaveAcceso</td>
+                            <td>@item.RetencionIvaRecibida.ToString("C2")</td>
+                            <td>@item.Total.ToString("C2")</td>
+                            <td><span class="status-badge @GetStatusClass(item.Estado)">@item.EstadoNombre</span><br /><small>@item.ObservacionConciliacion</small></td>
+                            <td class="row-actions">
+                                @if (item.PuedeRegistrarCompra)
+                                {
+                                    <button class="primary-action compact" type="button" @onclick="() => OpenPurchaseMappingAsync(item)" disabled="@isBusy">Registrar compra</button>
+                                }
+                                @if (item.PuedeCrearRetencion)
+                                {
+                                    <button class="secondary-action compact" type="button" @onclick="() => CreateRetentionDraftAsync(item)" disabled="@isBusy">Crear borrador de retención</button>
+                                }
+                                @if (!item.PuedeRegistrarCompra && !item.PuedeCrearRetencion)
+                                {
+                                    <span>—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (records.Items.Count == 0)
+                    {
+                        <tr><td colspan="8"><div class="empty-state">No hay comprobantes para el filtro seleccionado.</div></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <footer class="pager">
+            <button class="ghost-button" type="button" @onclick="PreviousAsync" disabled="@(skip == 0 || isLoading)">Anterior</button>
+            <span>@records.TotalCount comprobante(s) · página @(skip / take + 1)</span>
+            <button class="ghost-button" type="button" @onclick="NextAsync" disabled="@(skip + take >= records.TotalCount || isLoading)">Siguiente</button>
+        </footer>
+    </section>
+</section>
+
+@if (selectedRecord is not null && selectedLog is not null && parsedXml is not null)
+{
+    <XmlMapeoModal Log="selectedLog" ParsedXml="parsedXml" Bodegas="warehouses" OnCancel="CloseMapping" OnConfirm="RegisterPurchaseAsync" />
+}
+
+<ProcessingOverlay IsVisible="@isBusy" Title="Procesando comprobante recibido" Message="La operación se ejecuta en la empresa activa y conserva el flujo normal de Compras." />
+
+@code {
+    private const int take = 20;
+    private int skip;
+    private byte? selectedStatus;
+    private bool isLoading;
+    private bool isBusy;
+    private bool isImporting;
+    private string? errorMessage;
+    private PagedResultResponse<SriComprobanteRecibidoResponse> records = new() { Take = take };
+    private SriRecibidoImportResponse? importResult;
+    private IReadOnlyCollection<BodegaResponse> warehouses = Array.Empty<BodegaResponse>();
+    private SriComprobanteRecibidoResponse? selectedRecord;
+    private FacturaCompraXmlLogResponse? selectedLog;
+    private XmlSriParserResultDto? parsedXml;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+        try { records = await SriApi.ConsultarAsync(skip, take, selectedStatus); }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs args)
+    {
+        isImporting = true;
+        errorMessage = null;
+        try
+        {
+            var files = args.GetMultipleFiles(100);
+            var payloads = new List<SriReceivedFilePayload>(files.Count);
+            long bytesTotal = 0;
+            foreach (var file in files)
+            {
+                if ((bytesTotal += file.Size) > 30_000_000)
+                    throw new InvalidOperationException("El total seleccionado supera los 30 MB permitidos.");
+                await using var stream = file.OpenReadStream(30_000_000);
+                using var memory = new MemoryStream();
+                await stream.CopyToAsync(memory);
+                payloads.Add(new SriReceivedFilePayload(file.Name, memory.ToArray()));
+            }
+            importResult = await SriApi.ImportarAsync(payloads);
+            await Notifications.ShowSuccessAsync($"Importación lista: {importResult.ComprobantesInsertados} comprobante(s), {importResult.Duplicados} duplicado(s).");
+            skip = 0;
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+        {
+            errorMessage = ex.Message;
+            await Notifications.ShowErrorAsync("No se pudo completar la importación SRI.");
+        }
+        finally { isImporting = false; }
+    }
+
+    private async Task OpenPurchaseMappingAsync(SriComprobanteRecibidoResponse record)
+    {
+        isBusy = true;
+        try
+        {
+            selectedRecord = record;
+            parsedXml = await SriApi.ObtenerParseadoAsync(record.Id);
+            if (parsedXml is null) throw new InvalidOperationException("No se pudo leer el XML cargado.");
+            selectedLog = new FacturaCompraXmlLogResponse
+            {
+                Id = record.Id, ClaveAcceso = record.ClaveAcceso, RucEmisor = record.RucEmisor,
+                RazonSocialEmisor = record.RazonSocialEmisor, RucComprador = record.RucReceptor,
+                FechaEmision = record.FechaEmision.UtcDateTime, CodDoc = "01", EstabPuntoEmiSecuencial = record.NumeroDocumento,
+                TotalSinImpuestos = record.BaseIva0 + record.BaseIva5 + record.BaseIva8 + record.BaseIva15,
+                ImporteTotal = record.Total
+            };
+            warehouses = await InventarioApi.GetBodegasAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            selectedRecord = null; selectedLog = null; parsedXml = null;
+            errorMessage = ex.Message;
+        }
+        finally { isBusy = false; }
+    }
+
+    private async Task RegisterPurchaseAsync(ConvertirXmlACompraRequest request)
+    {
+        if (selectedRecord is null) return;
+        isBusy = true;
+        try
+        {
+            var result = await SriApi.RegistrarCompraAsync(selectedRecord.Id, request);
+            if (!result.Success) { errorMessage = result.Error; return; }
+            await Notifications.ShowSuccessAsync("Compra registrada mediante el flujo normal del módulo.");
+            CloseMapping();
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isBusy = false; }
+    }
+
+    private async Task CreateRetentionDraftAsync(SriComprobanteRecibidoResponse record)
+    {
+        isBusy = true;
+        try
+        {
+            var result = await SriApi.CrearBorradorRetencionAsync(record.Id);
+            if (!result.Success) { errorMessage = result.Error; return; }
+            await Notifications.ShowSuccessAsync("Borrador creado. Revísalo en Retenciones SRI; no se ha firmado ni enviado al SRI.");
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { errorMessage = ex.Message; }
+        finally { isBusy = false; }
+    }
+
+    private void CloseMapping() { selectedRecord = null; selectedLog = null; parsedXml = null; }
+    private async Task PreviousAsync() { skip = Math.Max(0, skip - take); await LoadAsync(); }
+    private async Task NextAsync() { skip += take; await LoadAsync(); }
+    private static string GetStatusClass(byte status) => status switch { 1 or 7 => "success", 2 or 6 => "pending", 3 or 4 => "danger", _ => "neutral" };
+}

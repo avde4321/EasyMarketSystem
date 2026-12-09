@@ -19,7 +19,7 @@
             <header class="section-header">
                 <div>
                     <h2>@(cajaActiva is null ? "Abrir caja" : "Caja activa")</h2>
-                    <p>@(cajaActiva is null ? "Define el fondo inicial para habilitar el POS." : "Registra efectivo, vouchers y transferencias antes de confirmar el cierre.")</p>
+                    <p>@(cajaActiva is null ? "Define el fondo inicial para habilitar el POS." : "Declara el efectivo contado y los valores electrónicos. El sistema mostrará el cuadre después de cerrar.")</p>
                 </div>
             </header>
 
@@ -44,68 +44,36 @@
             }
             else
             {
-                <div class="summary-grid">
-                    <div class="summary-card accent">
-                        <span>Apertura</span>
-                        <strong>@cajaActiva.MontoApertura.ToString("0.00")</strong>
-                        <small>@cajaActiva.FechaApertura.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+                <div class="audit-note">
+                    <strong>Arqueo ciego:</strong> registra únicamente lo que cuentas físicamente. Los valores esperados y las diferencias se calculan en el servidor y se revelan después del cierre.
+                </div>
+                <div class="form-field">
+                    <label>Efectivo por denominación</label>
+                    <div class="form-grid">
+                        @foreach (var item in cashDenominations)
+                        {
+                            <div class="form-field">
+                                <label>$ @item.Denominacion.ToString("0.00")</label>
+                                <InputNumber class="form-control" @bind-Value="item.Cantidad" min="0" />
+                                <small>Importe: $ @((item.Denominacion * item.Cantidad).ToString("0.00"))</small>
+                            </div>
+                        }
                     </div>
-                    <div class="summary-card">
-                        <span>Ventas efectivo</span>
-                        <strong>@cajaActiva.TotalVentasEfectivoCalculado.ToString("0.00")</strong>
-                        <small>Calculado por facturas del turno</small>
-                    </div>
-                    <div class="summary-card">
-                        <span>Ventas tarjeta</span>
-                        <strong>@cajaActiva.TotalVentasTarjetaCalculado.ToString("0.00")</strong>
-                        <small>Vouchers fisicos del turno</small>
-                    </div>
-                    <div class="summary-card">
-                        <span>Transferencias</span>
-                        <strong>@cajaActiva.TotalVentasTransferenciaCalculado.ToString("0.00")</strong>
-                        <small>Comprobantes bancarios del turno</small>
-                    </div>
+                    <strong>Total contado en efectivo: $ @TotalEfectivoContado.ToString("0.00")</strong>
                 </div>
 
                 <div class="form-grid">
                     <div class="form-field">
-                        <label>Efectivo reportado</label>
-                        <InputNumber class="form-control" @bind-Value="montoFisicoEfectivoReal" />
-                        <small>Incluye fondo inicial + efectivo vendido.</small>
-                    </div>
-                    <div class="form-field">
-                        <label>Tarjeta reportada</label>
+                        <label>Total vouchers de tarjeta</label>
                         <InputNumber class="form-control" @bind-Value="montoFisicoTarjetaReal" />
-                        <small>Total de vouchers fisicos.</small>
+                        <small>Suma los comprobantes del turno; no se muestra el esperado antes de cerrar.</small>
                     </div>
                     <div class="form-field">
-                        <label>Transferencia reportada</label>
+                        <label>Total transferencias</label>
                         <InputNumber class="form-control" @bind-Value="montoFisicoTransferenciaReal" />
-                        <small>Total de comprobantes bancarios.</small>
+                        <small>Suma los comprobantes bancarios recibidos.</small>
                     </div>
-                </div>
-
-                <div class="summary-grid compact">
-                    <div class="summary-card @(GetDifferenceClass(DiferenciaEfectivoPreview))">
-                        <span>Diferencia efectivo</span>
-                        <strong>@DiferenciaEfectivoPreview.ToString("0.00")</strong>
-                    </div>
-                    <div class="summary-card @(GetDifferenceClass(DiferenciaTarjetaPreview))">
-                        <span>Diferencia tarjeta</span>
-                        <strong>@DiferenciaTarjetaPreview.ToString("0.00")</strong>
-                    </div>
-                    <div class="summary-card @(GetDifferenceClass(DiferenciaTransferenciaPreview))">
-                        <span>Diferencia transferencia</span>
-                        <strong>@DiferenciaTransferenciaPreview.ToString("0.00")</strong>
-                    </div>
-                    <div class="summary-card total @(GetDifferenceClass(DiferenciaTotalPreview))">
-                        <span>@DifferenceLabel</span>
-                        <strong>@DiferenciaTotalPreview.ToString("0.00")</strong>
-                    </div>
-                </div>
-
-                <div class="audit-note">
-                    <strong>Listo para auditoria:</strong> el cierre toma la fecha del servidor, bloquea la caja y genera el asiento automatico en Libro Diario.
+                    <div class="form-field"><label>Otros medios declarados</label><InputNumber class="form-control" @bind-Value="montoFisicoOtrosReal" /></div>
                 </div>
 
                 <div class="modal-actions">
@@ -114,6 +82,25 @@
                         @(isSaving ? "Cerrando..." : "Cerrar caja")
                     </button>
                 </div>
+            }
+
+            @if (ultimoCierre is not null)
+            {
+                <section class="summary-grid">
+                    <article class="summary-card accent"><span>Esperado por sistema</span><strong>$ @ultimoCierre.MontoCalculadoTotal.ToString("0.00")</strong></article>
+                    <article class="summary-card"><span>Declarado</span><strong>$ @((ultimoCierre.MontoDeclaradoTotal ?? 0m).ToString("0.00"))</strong></article>
+                    <article class="summary-card @(GetDifferenceClass(ultimoCierre.DiferenciaMonto))"><span>Diferencia</span><strong>$ @ultimoCierre.DiferenciaMonto.ToString("0.00")</strong></article>
+                </section>
+                @if (ultimoCierre.DetallesCierre.Count > 0)
+                {
+                    <div class="audit-note"><strong>Desglose del arqueo confirmado</strong></div>
+                    <div class="form-grid">
+                        @foreach (var detalle in ultimoCierre.DetallesCierre)
+                        {
+                            <div class="summary-card"><span>@GetPaymentMethodName(detalle.CodigoMedioPago) @if (detalle.Denominacion > 0) { <text>· $@detalle.Denominacion.ToString("0.00") × @detalle.Cantidad</text> }</span><strong>$ @detalle.MontoDeclarado.ToString("0.00")</strong></div>
+                        }
+                    </div>
+                }
             }
         </article>
     </section>

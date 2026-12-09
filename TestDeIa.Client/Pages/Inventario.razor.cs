@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using TestDeIa.Client.Services.Inventario;
 using TestDeIa.Shared.Requests.Inventario;
 using TestDeIa.Shared.Responses.Inventario;
+using TestDeIa.Shared.Requests.Auditoria;
 
 namespace TestDeIa.Client.Pages;
 
@@ -34,6 +35,8 @@ public partial class Inventario
     private bool isMermaModalOpen;
     private bool isTransferModalOpen;
     private bool isTomaFisicaModalOpen;
+    private bool showSupervisorPin;
+    private string? pendingSupervisorAction;
     private string? errorMessage;
     private string searchTerm = string.Empty;
     private string kardexSearchTerm = string.Empty;
@@ -254,6 +257,14 @@ public partial class Inventario
 
     private async Task SaveProductAsync()
     {
+        if (editingProductId.HasValue && editingProductSnapshot is not null &&
+            editingProductSnapshot.PrecioVenta != productoRequest.PrecioVenta && productoRequest.AutorizacionSupervisor is null)
+        {
+            pendingSupervisorAction = "price";
+            showSupervisorPin = true;
+            return;
+        }
+
         isSaving = true;
         errorMessage = null;
 
@@ -329,6 +340,14 @@ public partial class Inventario
             return;
         }
 
+        if (ajusteRequest.AutorizacionSupervisor is null)
+        {
+            pendingSupervisorAction = "stock";
+            showSupervisorPin = true;
+            showAdjustmentConfirmation = false;
+            return;
+        }
+
         var productId = selectedAdjustmentProduct.Id;
         isSaving = true;
         errorMessage = null;
@@ -355,6 +374,28 @@ public partial class Inventario
         {
             isSaving = false;
         }
+    }
+
+    private async Task CompleteSupervisorActionAsync(AutorizarAccionRequest authorization)
+    {
+        showSupervisorPin = false;
+        if (pendingSupervisorAction == "price")
+        {
+            productoRequest.AutorizacionSupervisor = authorization;
+            await SaveProductAsync();
+        }
+        else if (pendingSupervisorAction == "stock")
+        {
+            ajusteRequest.AutorizacionSupervisor = authorization;
+            await SaveAdjustmentAsync();
+        }
+        pendingSupervisorAction = null;
+    }
+
+    private void CancelSupervisorAction()
+    {
+        showSupervisorPin = false;
+        pendingSupervisorAction = null;
     }
 
     private void OpenMermaModal(ProductoResponse producto)

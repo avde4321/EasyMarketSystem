@@ -19,6 +19,7 @@ public sealed class FacturaPagoEntityConfiguration : IEntityTypeConfiguration<Fa
 
         builder.Property(entity => entity.Monto)
             .HasPrecision(18, 4);
+        builder.Property(entity => entity.EsCredito).HasDefaultValue(false);
 
         builder.Property(entity => entity.LoteNumero)
             .HasMaxLength(80)
@@ -38,7 +39,7 @@ public sealed class FacturaPagoEntityConfiguration : IEntityTypeConfiguration<Fa
         builder.HasIndex(entity => new { entity.EmpresaId, entity.CajaSesionId, entity.FacturaId });
 
         builder.HasOne(entity => entity.Factura)
-            .WithMany()
+            .WithMany(entity => entity.Pagos)
             .HasForeignKey(entity => entity.FacturaId)
             .OnDelete(DeleteBehavior.Restrict);
 

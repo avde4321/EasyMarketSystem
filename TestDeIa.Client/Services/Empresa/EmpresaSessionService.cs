@@ -7,6 +7,10 @@ public sealed class EmpresaSessionService
     private const string EmpresaIdKey = "testdeia.empresa.activa";
     private readonly IJSRuntime jsRuntime;
 
+    public event Action? BrandingChanged;
+
+    public void NotifyBrandingChanged() => BrandingChanged?.Invoke();
+
     public EmpresaSessionService(IJSRuntime jsRuntime)
     {
         this.jsRuntime = jsRuntime;

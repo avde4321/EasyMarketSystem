@@ -279,6 +279,7 @@
               <Paragraph><TextRuns><TextRun><Value>= "Email         " &amp; Parameters!ClienteEmail.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>= "Teléfono      " &amp; Parameters!ClienteTelefono.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>= "Observación   " &amp; Parameters!Observacion.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
+              <Paragraph><TextRuns><TextRun><Value>= "RUC Proveedor: " &amp; Parameters!RucProveedorSoftware.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
             </Paragraphs>
             <Top>13cm</Top>
             <Left>0.8cm</Left>
@@ -389,6 +390,7 @@
     <ReportParameter Name="EmisorRazonSocial"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>EmisorRazonSocial</Prompt></ReportParameter>
     <ReportParameter Name="EmisorNombreComercial"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>EmisorNombreComercial</Prompt></ReportParameter>
     <ReportParameter Name="EmisorRuc"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>EmisorRuc</Prompt></ReportParameter>
+    <ReportParameter Name="RucProveedorSoftware"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>RucProveedorSoftware</Prompt></ReportParameter>
     <ReportParameter Name="EmisorDireccionMatriz"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>EmisorDireccionMatriz</Prompt></ReportParameter>
     <ReportParameter Name="EmisorDireccionSucursal"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>EmisorDireccionSucursal</Prompt></ReportParameter>
     <ReportParameter Name="AmbienteSri"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>AmbienteSri</Prompt></ReportParameter>

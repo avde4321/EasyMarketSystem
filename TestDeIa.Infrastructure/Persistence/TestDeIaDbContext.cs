@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using TestDeIa.Application.Common;
 using TestDeIa.Infrastructure.Persistence.Entities;
 
@@ -34,6 +35,12 @@ public sealed class TestDeIaDbContext : DbContext
     public DbSet<SecurityUserRoleEntity> SecurityUserRoles => Set<SecurityUserRoleEntity>();
 
     public DbSet<SecurityUserEmpresaEntity> SecurityUserEmpresas => Set<SecurityUserEmpresaEntity>();
+    public DbSet<EmpresaSupervisorPinEntity> EmpresaSupervisorPins => Set<EmpresaSupervisorPinEntity>();
+    public DbSet<EmpresaAuditoriaConfiguracionEntity> EmpresaAuditoriaConfiguraciones => Set<EmpresaAuditoriaConfiguracionEntity>();
+    public DbSet<AuditoriaForenseEntity> AuditoriaForense => Set<AuditoriaForenseEntity>();
+    public DbSet<ApiKeyEntity> ApiKeys => Set<ApiKeyEntity>();
+    public DbSet<WebhookSubscriptionEntity> WebhookSubscriptions => Set<WebhookSubscriptionEntity>();
+    public DbSet<WebhookDeliveryEntity> WebhookDeliveries => Set<WebhookDeliveryEntity>();
 
     public DbSet<ClienteEntity> Clientes => Set<ClienteEntity>();
 
@@ -43,6 +50,8 @@ public sealed class TestDeIaDbContext : DbContext
     public DbSet<CompraEntity> Compras => Set<CompraEntity>();
     public DbSet<CompraDetalleEntity> CompraDetalles => Set<CompraDetalleEntity>();
     public DbSet<FacturaCompraXmlLogEntity> FacturaCompraXmlLogs => Set<FacturaCompraXmlLogEntity>();
+    public DbSet<SriRecibidoLoteEntity> SriRecibidoLotes => Set<SriRecibidoLoteEntity>();
+    public DbSet<SriComprobanteRecibidoEntity> SriComprobantesRecibidos => Set<SriComprobanteRecibidoEntity>();
     public DbSet<EstudioMercadoCompraEntity> EstudiosMercadoCompra => Set<EstudioMercadoCompraEntity>();
     public DbSet<CuentaPorPagarEntity> CuentasPorPagar => Set<CuentaPorPagarEntity>();
     public DbSet<PagoCxPEntity> PagosCxP => Set<PagoCxPEntity>();
@@ -59,6 +68,17 @@ public sealed class TestDeIaDbContext : DbContext
     public DbSet<EmpresaEmisoraEntity> EmpresasEmisoras => Set<EmpresaEmisoraEntity>();
     public DbSet<EmpresaPuntoEmisionEntity> EmpresaPuntosEmision => Set<EmpresaPuntoEmisionEntity>();
     public DbSet<CertificadoDigitalEmpresaEntity> CertificadosDigitalesEmpresa => Set<CertificadoDigitalEmpresaEntity>();
+    public DbSet<EmpresaAlertaConfiguracionEntity> EmpresaAlertaConfiguraciones => Set<EmpresaAlertaConfiguracionEntity>();
+    public DbSet<EmpresaAlertaEntity> EmpresaAlertas => Set<EmpresaAlertaEntity>();
+    public DbSet<EmpresaCobranzaConfiguracionEntity> EmpresaCobranzaConfiguraciones => Set<EmpresaCobranzaConfiguracionEntity>();
+    public DbSet<CobranzaGestionEntity> CobranzaGestiones => Set<CobranzaGestionEntity>();
+    public DbSet<PortalClienteTokenEntity> PortalClienteTokens => Set<PortalClienteTokenEntity>();
+    public DbSet<ListaPrecioEntity> ListasPrecio => Set<ListaPrecioEntity>();
+    public DbSet<ListaPrecioReglaEntity> ListaPrecioReglas => Set<ListaPrecioReglaEntity>();
+    public DbSet<PromocionPrecioEntity> PromocionesPrecio => Set<PromocionPrecioEntity>();
+    public DbSet<PromocionPrecioDetalleEntity> PromocionPrecioDetalles => Set<PromocionPrecioDetalleEntity>();
+    public DbSet<SaldoFavorCuentaEntity> SaldoFavorCuentas => Set<SaldoFavorCuentaEntity>();
+    public DbSet<SaldoFavorMovimientoEntity> SaldoFavorMovimientos => Set<SaldoFavorMovimientoEntity>();
     public DbSet<EmpresaConfiguracionServiciosEntity> EmpresaConfiguracionServicios => Set<EmpresaConfiguracionServiciosEntity>();
     public DbSet<EmpresaSmtpConfiguracionEntity> EmpresaSmtpConfiguraciones => Set<EmpresaSmtpConfiguracionEntity>();
     public DbSet<TransaccionPagoDigitalEntity> TransaccionesPagosDigitales => Set<TransaccionPagoDigitalEntity>();
@@ -72,6 +92,11 @@ public sealed class TestDeIaDbContext : DbContext
     public DbSet<BodegaEntity> Bodegas => Set<BodegaEntity>();
     public DbSet<ProductoBodegaEntity> ProductosBodega => Set<ProductoBodegaEntity>();
 
+    public DbSet<ConteoInventarioEntity> ConteosInventario => Set<ConteoInventarioEntity>();
+    public DbSet<ConteoInventarioDetalleEntity> ConteosInventarioDetalle => Set<ConteoInventarioDetalleEntity>();
+    public DbSet<OrdenCompraBorradorEntity> OrdenesCompraBorrador => Set<OrdenCompraBorradorEntity>();
+    public DbSet<OrdenCompraBorradorDetalleEntity> OrdenesCompraBorradorDetalle => Set<OrdenCompraBorradorDetalleEntity>();
+
     public DbSet<KardexMovimientoEntity> KardexMovimientos => Set<KardexMovimientoEntity>();
     public DbSet<TransferenciaInventarioEntity> TransferenciasInventario => Set<TransferenciaInventarioEntity>();
     public DbSet<TransferenciaInventarioDetalleEntity> TransferenciasInventarioDetalle => Set<TransferenciaInventarioDetalleEntity>();
@@ -79,6 +104,7 @@ public sealed class TestDeIaDbContext : DbContext
     public DbSet<FacturaEntity> Facturas => Set<FacturaEntity>();
     public DbSet<FacturaSecuencialEntity> FacturaSecuenciales => Set<FacturaSecuencialEntity>();
     public DbSet<CajaSesionEntity> CajaSesiones => Set<CajaSesionEntity>();
+    public DbSet<CajaCierreDetalleEntity> CajaCierreDetalles => Set<CajaCierreDetalleEntity>();
     public DbSet<CajaMovimientoEntity> CajaMovimientos => Set<CajaMovimientoEntity>();
     public DbSet<FacturaPagoEntity> FacturaPagos => Set<FacturaPagoEntity>();
 
@@ -111,6 +137,18 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<NumeracionHistorialEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<EmpresaSmtpConfiguracionEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<SriRecibidoLoteEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<SriComprobanteRecibidoEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ConteoInventarioEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<OrdenCompraBorradorEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ConteoInventarioDetalleEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<OrdenCompraBorradorDetalleEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
 
         modelBuilder.Entity<PersonaEntity>()
@@ -173,6 +211,8 @@ public sealed class TestDeIaDbContext : DbContext
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<CajaSesionEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<CajaCierreDetalleEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<CajaMovimientoEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<FacturaPagoEntity>()
@@ -204,7 +244,7 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<SecurityUserEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                entity.EmpresasAcceso.Any(link => link.EmpresaId == tenantContextAccessor.EmpresaId));
+                entity.EmpresasAcceso.Any(link => link.EmpresaId == tenantContextAccessor.EmpresaId && link.IsActive));
         modelBuilder.Entity<SecurityAuditLogEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<SaasSuscripcionEntity>()
@@ -212,12 +252,21 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<SecurityUserRoleEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                entity.User.EmpresasAcceso.Any(link => link.EmpresaId == tenantContextAccessor.EmpresaId));
+                entity.User.EmpresasAcceso.Any(link => link.EmpresaId == tenantContextAccessor.EmpresaId && link.IsActive));
         modelBuilder.Entity<SecurityUserEmpresaEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
                 entity.EmpresaId == tenantContextAccessor.EmpresaId ||
                 (tenantContextAccessor.UserId.HasValue && entity.SecurityUserId == tenantContextAccessor.UserId.Value));
+        modelBuilder.Entity<EmpresaSupervisorPinEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<EmpresaAuditoriaConfiguracionEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<AuditoriaForenseEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ApiKeyEntity>().HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<WebhookSubscriptionEntity>().HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<WebhookDeliveryEntity>().HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<SecurityUserPuntoEmisionEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
@@ -225,27 +274,119 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<EmpresaEmisoraEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value)
+                (tenantContextAccessor.IsApiKeyContext && entity.Id == tenantContextAccessor.EmpresaId) ||
+                (tenantContextAccessor.UserId.HasValue && entity.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
                  && (!tenantContextAccessor.IsPlatformOwner || entity.OwnerUserId == tenantContextAccessor.UserId)));
         modelBuilder.Entity<EmpresaPuntoEmisionEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value)
+                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
                  && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
         modelBuilder.Entity<CertificadoDigitalEmpresaEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value)
+                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
                  && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
         modelBuilder.Entity<EmpresaConfiguracionServiciosEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value)
+                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
                  && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
         modelBuilder.Entity<TransaccionPagoDigitalEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<WhatsAppNotificacionLogEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<EmpresaAlertaConfiguracionEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<EmpresaAlertaEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<EmpresaCobranzaConfiguracionEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<CobranzaGestionEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<PortalClienteTokenEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ListaPrecioEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ListaPrecioReglaEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<PromocionPrecioEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<PromocionPrecioDetalleEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<SaldoFavorCuentaEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<SaldoFavorMovimientoEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        EnforceForensicAppendOnly();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        EnforceForensicAppendOnly();
+        await QueueWebhookEventsAsync(cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private async Task QueueWebhookEventsAsync(CancellationToken cancellationToken)
+    {
+        var events = new List<(Guid EmpresaId, Guid EventId, string Name, object Payload)>();
+        foreach (var entry in ChangeTracker.Entries<FacturaEntity>().Where(x => x.State == EntityState.Modified && x.Property(y => y.Estado).IsModified))
+        {
+            if (entry.Property(x => x.Estado).OriginalValue != entry.Entity.Estado && entry.Entity.Estado.ToString().Equals("AUTORIZADO", StringComparison.OrdinalIgnoreCase))
+                events.Add((entry.Entity.EmpresaId, entry.Entity.Id, "invoice.authorized", new { facturaId = entry.Entity.Id, entry.Entity.Secuencial, entry.Entity.ClaveAcceso, entry.Entity.NumeroAutorizacion, entry.Entity.Total, entry.Entity.FechaEmision }));
+        }
+        foreach (var entry in ChangeTracker.Entries<KardexMovimientoEntity>().Where(x => x.State == EntityState.Added))
+            events.Add((entry.Entity.EmpresaId, entry.Entity.Id, "stock.changed", new { entry.Entity.ProductoId, entry.Entity.BodegaId, entry.Entity.StockAnterior, entry.Entity.StockNuevo, entry.Entity.FechaMovimiento, entry.Entity.Concepto }));
+        foreach (var eventEntry in ChangeTracker.Entries<FacturaSriEventoEntity>().Where(x => x.State == EntityState.Added && x.Entity.Estado.ToString().Equals("AUTORIZADO", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (!tenantContextAccessor.EmpresaId.HasValue && !tenantContextAccessor.IsSystemContext) continue;
+            var invoiceQuery = Facturas.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.Id == eventEntry.Entity.FacturaId && x.EmpresaId != Guid.Empty);
+            if (tenantContextAccessor.EmpresaId.HasValue) invoiceQuery = invoiceQuery.Where(x => x.EmpresaId == tenantContextAccessor.EmpresaId.Value);
+            var invoice = await invoiceQuery
+                .Select(x => new { x.Id, x.EmpresaId, x.Secuencial, x.ClaveAcceso, x.NumeroAutorizacion, x.Total, x.FechaEmision })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (invoice is not null)
+                events.Add((invoice.EmpresaId, invoice.Id, "invoice.authorized", new { facturaId = invoice.Id, invoice.Secuencial, invoice.ClaveAcceso, invoice.NumeroAutorizacion, invoice.Total, invoice.FechaEmision }));
+        }
+        if (events.Count == 0) return;
+
+        foreach (var batch in events.GroupBy(x => x.EmpresaId))
+        {
+            if (batch.Key == Guid.Empty) continue;
+            var subscriptions = await WebhookSubscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.EmpresaId == batch.Key && x.IsActive).ToListAsync(cancellationToken);
+            var tenantEvents = batch.GroupBy(x => (x.EventId, x.Name)).Select(x => x.First()).ToArray();
+            if (subscriptions.Count == 0 || tenantEvents.Length == 0) continue;
+            var eventIds = tenantEvents.Select(x => x.EventId).Distinct().ToArray();
+            var subscriptionIds = subscriptions.Select(x => x.Id).ToArray();
+            var existing = await WebhookDeliveries.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.EmpresaId == batch.Key && eventIds.Contains(x.EventId) && subscriptionIds.Contains(x.SubscriptionId))
+                .Select(x => new { x.SubscriptionId, x.EventId }).ToListAsync(cancellationToken);
+            var knownPairs = existing.Select(x => (x.SubscriptionId, x.EventId)).ToHashSet();
+            foreach (var item in tenantEvents)
+            foreach (var subscription in subscriptions)
+            {
+                if (!JsonSerializer.Deserialize<string[]>(subscription.EventosJson)!.Contains(item.Name, StringComparer.OrdinalIgnoreCase)) continue;
+                if (!knownPairs.Add((subscription.Id, item.EventId))) continue;
+                var payload = JsonSerializer.Serialize(new { id = item.EventId, type = item.Name, occurredAt = DateTimeOffset.UtcNow, empresaId = item.EmpresaId, data = item.Payload });
+                WebhookDeliveries.Add(new WebhookDeliveryEntity { Id = Guid.NewGuid(), EmpresaId = item.EmpresaId, SubscriptionId = subscription.Id, EventId = item.EventId, Evento = item.Name, PayloadJson = payload, Estado = "Pendiente", ProximoIntentoAt = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow });
+            }
+        }
+    }
+
+    private void EnforceForensicAppendOnly()
+    {
+        if (ChangeTracker.Entries<AuditoriaForenseEntity>().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted))
+        {
+            throw new InvalidOperationException("La bitácora forense es inmutable: solo permite inserciones.");
+        }
     }
 }
 

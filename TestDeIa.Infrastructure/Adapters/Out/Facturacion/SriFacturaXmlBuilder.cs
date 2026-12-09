@@ -61,12 +61,14 @@ internal static class SriFacturaXmlBuilder
                         new XElement("valor", detalle.IvaValor.ToString("0.00", CultureInfo.InvariantCulture)))));
         });
 
-        var pagos = new XElement("pagos",
-            new XElement("pago",
-                new XElement("formaPago", factura.FormaPagoSriCodigo),
-                new XElement("total", factura.Total.ToString("0.00", CultureInfo.InvariantCulture)),
-                new XElement("plazo", "0"),
-                new XElement("unidadTiempo", "dias")));
+        IReadOnlyCollection<FacturaFormaPago> formasPago = factura.FormasPago.Count == 0
+            ? [new FacturaFormaPago(factura.FormaPagoSriCodigo, factura.Total)]
+            : factura.FormasPago;
+        var pagos = new XElement("pagos", formasPago.Select(form => new XElement("pago",
+            new XElement("formaPago", form.Codigo),
+            new XElement("total", form.Monto.ToString("0.00", CultureInfo.InvariantCulture)),
+            new XElement("plazo", "0"),
+            new XElement("unidadTiempo", "dias"))));
 
         var infoAdicional = BuildInfoAdicional(factura, softwareRuc);
 

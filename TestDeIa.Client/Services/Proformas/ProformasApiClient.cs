@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using TestDeIa.Shared.Requests.Proformas;
+using TestDeIa.Shared.Requests.Auditoria;
 using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Proformas;
 
@@ -33,9 +34,9 @@ public sealed class ProformasApiClient(HttpClient httpClient)
         return await ReadResponseAsync<ProformaResponse>(response, "No se pudo actualizar la proforma.");
     }
 
-    public async Task<(bool Succeeded, string? ErrorMessage)> AnularAsync(Guid id)
+    public async Task<(bool Succeeded, string? ErrorMessage)> AnularAsync(Guid id, AutorizarAccionRequest? authorization)
     {
-        var response = await httpClient.PostAsync($"api/proformas/{id}/anular", null);
+        var response = await httpClient.PostAsJsonAsync($"api/proformas/{id}/anular", new AnularProformaRequest { AutorizacionSupervisor = authorization });
         if (response.IsSuccessStatusCode)
         {
             return (true, null);

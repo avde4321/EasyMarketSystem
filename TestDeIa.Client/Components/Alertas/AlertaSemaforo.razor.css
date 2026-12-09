@@ -1,0 +1,27 @@
+.alert-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.9rem 0;
+}
+
+.alert-severity-critical {
+    color: var(--text-error);
+    background: color-mix(in srgb, var(--brand-alert) 22%, var(--surface-1));
+}
+
+.alert-severity-warning {
+    color: var(--brand-orange);
+    background: color-mix(in srgb, var(--brand-gold) 20%, var(--surface-1));
+}
+
+.alert-severity-info {
+    color: var(--brand-teal);
+    background: color-mix(in srgb, var(--brand-teal) 12%, var(--surface-1));
+}
+
+@media (max-width: 760px) {
+    .alert-summary-grid {
+        grid-template-columns: 1fr;
+    }
+}

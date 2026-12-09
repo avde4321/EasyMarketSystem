@@ -115,6 +115,10 @@ public sealed class FacturacionController : ControllerBase
         {
             return Conflict(new { message = exception.Message });
         }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message });
+        }
     }
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.Sri)]

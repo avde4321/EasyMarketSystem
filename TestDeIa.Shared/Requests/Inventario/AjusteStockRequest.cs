@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using TestDeIa.Shared.Requests.Auditoria;
+
 namespace TestDeIa.Shared.Requests.Inventario;
 
 public sealed class AjusteStockRequest
@@ -21,4 +23,6 @@ public sealed class AjusteStockRequest
 
     [Range(typeof(decimal), "0", "999999999", ErrorMessage = "El costo unitario no puede ser negativo.", ParseLimitsInInvariantCulture = true)]
     public decimal CostoUnitario { get; set; }
+
+    public AutorizarAccionRequest? AutorizacionSupervisor { get; set; }
 }

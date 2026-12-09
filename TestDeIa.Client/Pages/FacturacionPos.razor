@@ -1,6 +1,8 @@
 @page "/facturacion/pos"
 @using Microsoft.AspNetCore.Components.Web
 @attribute [Authorize(Policy = SecurityPolicyNames.PosFacturar)]
+@using TestDeIa.Client.Components.Security
+@using TestDeIa.Shared.Requests.Auditoria
 @implements IDisposable
 
 <ProcessingOverlay IsVisible="@(isCreatingClienteExtension || isSyncingOfflineQueue || isLoadingProforma)" Title="@(isLoadingProforma ? "Cargando proforma" : isCreatingClienteExtension ? "Activando cliente" : "Sincronizando ventas")" Message="La operación está en curso. Espera hasta que termine." />
@@ -38,7 +40,7 @@
             <div class="context-pill context-pill-soft">
                 <span>Caja y bodega</span>
                 <strong>@(selectedPuntoEmision?.BodegaNombre ?? "Sin bodega")</strong>
-                <small>@(hasCajaVencida ? "Caja pendiente de cierre" : hasCajaActiva ? "Caja abierta" : "Caja cerrada")</small>
+                <small>@(cajaStateUnavailable ? "Estado sin verificar" : cajaEnArqueo ? "Caja en arqueo" : hasCajaVencida ? "Caja pendiente de cierre" : hasCajaActiva ? "Caja abierta" : "Caja cerrada")</small>
             </div>
             <div class="context-pill context-pill-soft">
                 <span>Punto de venta</span>
@@ -55,10 +57,23 @@
     {
         <div class="status-banner">Validando estado de caja...</div>
     }
+    else if (cajaStateUnavailable)
+    {
+        <div class="alert-message" role="alert">
+            No se pudo validar la caja después de los reintentos automáticos. No se asumirá que está cerrada ni se permitirá facturar con un estado desconocido.
+        </div>
+    }
+    else if (cajaEnArqueo)
+    {
+        <div class="alert-message">
+            La caja está en proceso de arqueo; no se permiten nuevas facturas hasta completar el cierre.
+            <button class="inline-link button-link" type="button" @onclick="GoToControlCaja">Continuar cierre de caja</button>
+        </div>
+    }
     else if (!hasCajaActiva)
     {
         <div class="alert-message">
-            Esta caja no esta abierta para tu usuario. Debes abrirla antes de buscar clientes, cargar productos o facturar.
+            No hay una caja abierta para tu usuario y la empresa activa. Debes abrirla antes de buscar clientes, cargar productos o facturar.
             <button class="inline-link button-link" type="button" @onclick="GoToControlCaja">Ir a control de caja</button>
         </div>
     }
@@ -173,7 +188,7 @@
                         <div class="quick-products-grid touch-product-cards">
                             @foreach (var producto in productoResults)
                             {
-                                <button class="quick-product-card" type="button" @onclick="() => AddProducto(producto)" disabled="@(isFromProforma || !CanOperateSearch || (producto.ControlaStock && producto.StockActual <= 0))" title="@(producto.ControlaStock && producto.StockActual <= 0 ? "Sin existencias en esta bodega" : "Agregar al detalle de la factura")">
+                                <button class="quick-product-card" type="button" @onclick="() => AddProducto(producto)" disabled="@(isResolvingPrices || isFromProforma || !CanOperateSearch || (producto.ControlaStock && producto.StockActual <= 0))" title="@(producto.ControlaStock && producto.StockActual <= 0 ? "Sin existencias en esta bodega" : "Agregar al detalle de la factura")">
                                     <div class="quick-product-main">
                                         <strong>@producto.Nombre</strong>
                                         <span>@producto.Codigo</span>
@@ -209,7 +224,7 @@
                                             <td>@(producto.ControlaStock ? (producto.StockActual > 0 ? $"Disponible: {producto.StockActual:0.##}" : "Sin existencias") : "Servicio")</td>
                                             <td class="product-table-price">$ @producto.PrecioVenta.ToString("0.00")</td>
                                             <td class="product-table-action">
-                                                <button class="secondary-action rounded-xl-button" type="button" @onclick="() => AddProducto(producto)" disabled="@(isFromProforma || !productoDisponible)">Agregar</button>
+                                                <button class="secondary-action rounded-xl-button" type="button" @onclick="() => AddProducto(producto)" disabled="@(isResolvingPrices || isFromProforma || !productoDisponible)">Agregar</button>
                                             </td>
                                         </tr>
                                     }
@@ -278,7 +293,6 @@
                                                     @if (!string.IsNullOrWhiteSpace(operadoresErrorMessage))
                                                     {
                                                         <small class="field-error" role="alert">@operadoresErrorMessage</small>
-                                                        <button class="inline-link button-link" type="button" @onclick="RetryLoadOperadoresAsync">Reintentar carga</button>
                                                     }
                                                     else if (operadores.Count == 0)
                                                     {
@@ -303,6 +317,10 @@
                                             {
                                                 <span>$ @item.PrecioVenta.ToString("0.00")</span>
                                             }
+                                            @if (!string.IsNullOrWhiteSpace(item.PrecioListaNombre) || item.DescuentoPromocion > 0)
+                                            {
+                                                <small class="field-hint">@item.PrecioListaNombre @if (item.DescuentoPromocion > 0) { <span>· Promo: −$ @item.DescuentoPromocion.ToString("0.00")</span> }</small>
+                                            }
                                         </td>
                                         <td>@item.PorcentajeIva.ToString("0.##")%</td>
                                         <td><strong>$ @item.Total.ToString("0.00")</strong></td>
@@ -317,6 +335,7 @@
         </main>
 
         <aside class="invoice-checkout-panel">
+            <button type="button" class="secondary-action rounded-xl-button" @onclick="ConfigurePrinterAgentAsync">Configurar impresora / gaveta local</button>
             <section class="checkout-block">
                 <span class="eyebrow-label">Totales</span>
                 <div class="totals-card invoice-totals-card">
@@ -326,19 +345,51 @@
                     <div class="totals-line subtle-line"><span>Base 8%</span><strong>$ @GetCartSubtotalByRate(8m).ToString("0.00")</strong></div>
                     <div class="totals-line subtle-line"><span>Base 15%</span><strong>$ @GetCartSubtotalByRate(15m).ToString("0.00")</strong></div>
                     <div class="totals-line"><span>IVA</span><strong>$ @GetCartIva().ToString("0.00")</strong></div>
+                    @if (GetCartPromotionSavings() > 0) { <div class="totals-line"><span>Ahorro en promociones</span><strong>−$ @GetCartPromotionSavings().ToString("0.00")</strong></div> }
                     <div class="totals-line total-highlight"><span>Total factura</span><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
                 </div>
             </section>
 
             <section class="checkout-block">
-                <span class="eyebrow-label">Forma de pago</span>
-                <select class="form-control rounded-control" @bind="formaPago" aria-label="Forma de pago">
-                    @foreach (var item in formasPago)
-                    {
-                        <option value="@item.Codigo">@item.Nombre</option>
-                    }
-                </select>
+                <span class="eyebrow-label">Pagos combinados</span>
+                @foreach (var payment in pagos)
+                {
+                    <div class="checkout-block">
+                        <label class="form-field">
+                            <span>Medio de pago</span>
+                            <select class="form-control rounded-control" @bind="payment.FormaPago">
+                                @foreach (var item in formasPago) { <option value="@item.Codigo">@item.Nombre</option> }
+                            </select>
+                        </label>
+                        <label class="form-field"><span>Importe aplicado</span>
+                            <input class="form-control rounded-control" type="number" min="0" step="0.01" @bind="payment.Monto" @bind:event="oninput" />
+                        </label>
+                        <label class="form-field"><span><input type="checkbox" @bind="payment.EsCredito" @bind:after="() => SetCreditPayment(payment)" /> Registrar este importe a crédito</span></label>
+                        @if (payment.FormaPago is "16" or "18" or "19" or "20")
+                        {
+                            <label class="form-field"><span>Referencia / voucher</span><input class="form-control rounded-control" @bind="payment.NumeroReferencia" maxlength="120" /></label>
+                            <label class="form-field"><span>Banco</span><input class="form-control rounded-control" @bind="payment.BancoNombre" maxlength="120" /></label>
+                        }
+                        @if (pagos.Count > 1) { <button type="button" class="secondary-action rounded-xl-button" @onclick="() => RemovePaymentLine(payment)">Quitar medio</button> }
+                    </div>
+                }
+                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto)).ToString("0.00")</strong></div>
+                <button type="button" class="secondary-action rounded-xl-button" @onclick="AddPaymentLine">Agregar medio de pago</button>
             </section>
+
+            @if (selectedCliente?.ClienteId.HasValue == true)
+            {
+                <section class="checkout-block wallet-settlement-card">
+                    <span class="eyebrow-label">Saldo a favor</span>
+                    <div class="totals-line"><span>Disponible</span><strong>$ @saldoFavorDisponible.ToString("0.00")</strong></div>
+                    <label class="form-field">
+                        <span>Agregar saldo a favor como medio</span>
+                        <input class="form-control rounded-control" type="number" min="0" max="@Math.Min(saldoFavorDisponible, GetCartTotal())" step="0.01"
+                               @bind="saldoFavorAplicado" @bind:event="oninput" disabled="@(!isOnline)" />
+                    </label>
+                    <small class="cash-note">El saldo se valida nuevamente y se descuenta de forma atómica al emitir la factura.</small>
+                </section>
+            }
 
             @if (IsCashPayment)
             {
@@ -363,7 +414,7 @@
                         <span>@(IsCashPaymentCovered ? "Vuelto a entregar" : "Pendiente por recibir")</span>
                         <strong>$ @((IsCashPaymentCovered ? VueltoCalculado : MontoPendienteEfectivo).ToString("0.00"))</strong>
                     </div>
-                    <small class="cash-note">Para arqueo se registra como ingreso el total neto de la venta; el recibido y vuelto quedan como trazabilidad.</small>
+                    <small class="cash-note">El efectivo recibido y el vuelto se validan contra el importe asignado a efectivo.</small>
                 </section>
             }
 
@@ -424,6 +475,9 @@
              EmailCliente="@selectedCliente?.Email"
              OnPagoAprobado="OnPagoDigitalAprobadoAsync"
              OnClose="ClosePagoQrModal" />
+
+<SupervisorPinModal IsOpen="showSupervisorPinModal" Description="El descuento aplicado supera el umbral de aprobación de esta empresa."
+                     OnAuthorized="AuthorizeHighDiscountAsync" OnCancel="CloseSupervisorPinModal" />
 
 @if (showPosInfoModal)
 {

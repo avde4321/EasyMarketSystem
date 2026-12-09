@@ -154,7 +154,18 @@ public sealed class WhatsAppService(
     {
         var phone = NormalizePhone(dto.NumeroTelefono);
         var log = await PrepareLogAsync(empresaId, phone, "RecordatorioPago", dto.DocumentoId ?? Guid.Empty,
-            null, cancellationToken) ?? throw new InvalidOperationException("No se pudo iniciar el registro del recordatorio WhatsApp.");
+            dto.IdempotencyKey, cancellationToken);
+        if (log is null)
+        {
+            var prior = await FindLogAsync(empresaId, dto.IdempotencyKey!, cancellationToken);
+            return new WhatsAppEnvioResponseDto
+            {
+                LogId = prior?.Id ?? Guid.Empty,
+                Succeeded = prior?.EstadoEnvio == EstadoEnvioWhatsApp.Enviado,
+                Estado = prior?.EstadoEnvio.ToString() ?? EstadoEnvioWhatsApp.EnProceso.ToString(),
+                Mensaje = "Este recordatorio ya está registrado o en proceso; no se duplicó el mensaje."
+            };
+        }
 
         try
         {
@@ -408,7 +419,9 @@ public sealed class WhatsAppService(
         WhatsAppNotificacionLogEntity? log = null;
         if (!string.IsNullOrWhiteSpace(idempotencyKey))
         {
-            if (!string.Equals(idempotencyKey, $"FACTURA:{documentId:N}", StringComparison.OrdinalIgnoreCase))
+            var facturaKey = string.Equals(idempotencyKey, $"FACTURA:{documentId:N}", StringComparison.OrdinalIgnoreCase);
+            var cobranzaKey = idempotencyKey.StartsWith($"COBRANZA:{documentId:N}:", StringComparison.OrdinalIgnoreCase);
+            if (!facturaKey && !cobranzaKey)
                 throw new InvalidOperationException("La clave de idempotencia del envío automático no es válida.");
             // Global filters are bypassed only for the worker flow; the tenant and key are mandatory in this lookup.
             log = await dbContext.WhatsAppNotificacionesLog.IgnoreQueryFilters()

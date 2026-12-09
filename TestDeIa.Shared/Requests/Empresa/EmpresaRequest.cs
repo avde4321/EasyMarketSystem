@@ -56,6 +56,12 @@ public sealed class EmpresaRequest
     [StringLength(200, ErrorMessage = "La clave del certificado no puede superar 200 caracteres.")]
     public string? CertificadoClave { get; set; }
 
+    public byte[]? LogoContenido { get; set; }
+
+    public string? LogoMimeType { get; set; }
+
+    public bool EliminarLogo { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     [Required(ErrorMessage = "Debes registrar al menos un punto de emision.")]

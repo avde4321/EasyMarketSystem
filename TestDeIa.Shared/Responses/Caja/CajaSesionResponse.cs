@@ -43,4 +43,13 @@ public sealed class CajaSesionResponse
     public string? ObservacionesCierre { get; set; }
     public Guid? AsientoContableId { get; set; }
     public string EstadoCaja { get; set; } = string.Empty;
+    public IReadOnlyCollection<CajaConteoDeclaradoResponse> DetallesCierre { get; set; } = [];
+}
+
+public sealed class CajaConteoDeclaradoResponse
+{
+    public string CodigoMedioPago { get; set; } = string.Empty;
+    public decimal Denominacion { get; set; }
+    public int Cantidad { get; set; }
+    public decimal MontoDeclarado { get; set; }
 }

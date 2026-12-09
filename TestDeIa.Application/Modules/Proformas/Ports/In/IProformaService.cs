@@ -17,5 +17,7 @@ public interface IProformaService
 
     Task<bool> AnularAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<bool> AnularAsync(Guid id, Guid autorizadoPorUsuarioId, string? direccionIp, CancellationToken cancellationToken = default);
+
     Task<FacturaEmissionResponse> ConvertirProformaAFacturaAsync(ConvertirProformaAFacturaDto request, CancellationToken cancellationToken = default);
 }

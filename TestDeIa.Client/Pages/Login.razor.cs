@@ -39,9 +39,6 @@ public partial class Login
                 return;
             }
 
-            var provider = (TokenAuthenticationStateProvider)AuthenticationStateProvider;
-            await provider.MarkUserAsAuthenticatedAsync(response.Token);
-
             if (response.ActiveEmpresaId.HasValue)
             {
                 await EmpresaSessionService.SetEmpresaIdAsync(response.ActiveEmpresaId.Value);
@@ -50,6 +47,10 @@ public partial class Login
             {
                 await EmpresaSessionService.ClearEmpresaIdAsync();
             }
+
+            // La empresa activa debe estar lista antes de notificar el cambio de identidad al layout.
+            var provider = (TokenAuthenticationStateProvider)AuthenticationStateProvider;
+            await provider.MarkUserAsAuthenticatedAsync(response.Token);
 
             NavigationManager.NavigateTo(response.Roles.Contains(TestDeIa.Shared.Security.SecurityRoleNames.SuperAdministrador, StringComparer.Ordinal)
                 ? "/saas/dashboard" : "/");

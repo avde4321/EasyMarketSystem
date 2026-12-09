@@ -1,0 +1,63 @@
+@using TestDeIa.Client.Services.Security
+@using TestDeIa.Shared.Requests.Auditoria
+@using TestDeIa.Shared.Responses.Auditoria
+@inject ForensicAuditApiClient Api
+
+@if (IsOpen)
+{
+    <div class="modal-backdrop" role="presentation">
+        <section class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="supervisor-pin-title">
+            <header class="modal-header"><div><h2 id="supervisor-pin-title">Autorización de supervisor</h2><p>@(string.IsNullOrWhiteSpace(Description) ? "Selecciona un supervisor y confirma su PIN." : Description)</p></div>
+                <button type="button" class="secondary-action" @onclick="OnCancel">Cerrar</button></header>
+            @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+            <EditForm Model="this" OnValidSubmit="ConfirmAsync">
+                <label>Supervisor
+                    <InputSelect class="form-control" @bind-Value="supervisorId">
+                        <option value="">Selecciona un supervisor</option>
+                        @foreach (var supervisor in supervisors) { <option value="@supervisor.Id">@supervisor.Nombre</option> }
+                    </InputSelect>
+                </label>
+                <label>PIN<InputText class="form-control" type="password" inputmode="numeric" autocomplete="off" @bind-Value="pin" /></label>
+                <div class="modal-actions"><button type="button" class="secondary-action" @onclick="OnCancel">Cancelar</button>
+                    <button type="submit" class="primary-action" disabled="@loading">@(loading ? "Validando…" : "Autorizar")</button></div>
+            </EditForm>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string? Description { get; set; }
+    [Parameter] public EventCallback<AutorizarAccionRequest> OnAuthorized { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private List<SupervisorResponse> supervisors = [];
+    private string? supervisorId;
+    private string pin = string.Empty;
+    private bool loading;
+    private bool loaded;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsOpen || loaded) return;
+        try { supervisors = (await Api.GetSupervisorsAsync()).ToList(); loaded = true; }
+        catch (Exception) { error = "No se pudo cargar la lista de supervisores autorizados."; }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        error = null;
+        if (!Guid.TryParse(supervisorId, out var id)) { error = "Selecciona un supervisor."; return; }
+        loading = true;
+        try
+        {
+            var request = new AutorizarAccionRequest { SupervisorUsuarioId = id, Pin = pin };
+            await Api.ValidatePinAsync(request);
+            pin = string.Empty;
+            await OnAuthorized.InvokeAsync(request);
+        }
+        catch (Exception) { error = "No se pudo validar el PIN. Verifica el código y los permisos del supervisor."; }
+        finally { loading = false; }
+    }
+}

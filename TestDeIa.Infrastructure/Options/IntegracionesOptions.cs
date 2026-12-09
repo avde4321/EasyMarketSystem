@@ -24,6 +24,9 @@ public sealed class WhatsAppCloudApiOptions
     public string LanguageCode { get; set; } = "es";
 
     public string PublicDocumentBaseUrl { get; set; } = string.Empty;
+
+    /// <summary>Origen HTTPS público del cliente Blazor, distinto del origen público de la API.</summary>
+    public string PublicClientPortalBaseUrl { get; set; } = string.Empty;
 }
 
 public sealed class PayPhoneOptions

@@ -39,7 +39,7 @@ public sealed class DashboardController : ControllerBase
     }
 
     [HttpGet("bodeguero")]
-    [Authorize(Roles = SecurityRoleNames.Bodeguero)]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetBodegueroOverview(CancellationToken cancellationToken)
     {
         return Ok(await dashboardUseCase.GetBodegueroOverviewAsync(cancellationToken));

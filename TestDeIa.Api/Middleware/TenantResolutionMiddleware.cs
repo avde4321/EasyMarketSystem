@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TestDeIa.Application.Common;
 using TestDeIa.Infrastructure.Persistence;
+using TestDeIa.Api.Security;
 
 namespace TestDeIa.Api.Middleware;
 
@@ -24,9 +25,31 @@ public sealed class TenantResolutionMiddleware
         tenantContextAccessor.EmpresaId = null;
         tenantContextAccessor.UserId = null;
         tenantContextAccessor.IsPlatformOwner = false;
+        tenantContextAccessor.IsApiKeyContext = false;
 
         if (context.User.Identity?.IsAuthenticated == true)
         {
+            if (context.User.HasClaim(ApiKeyAuthenticationDefaults.TenantClaim, "true"))
+            {
+                if (!Guid.TryParse(context.User.FindFirstValue(ApiKeyAuthenticationDefaults.CompanyClaim), out var apiEmpresaId) || apiEmpresaId == Guid.Empty)
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return;
+                }
+                if (context.Request.Headers.TryGetValue(EmpresaHeader, out var requested) &&
+                    !string.IsNullOrWhiteSpace(requested) && (!Guid.TryParse(requested, out var requestedId) || requestedId != apiEmpresaId))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsJsonAsync(new { message = "Una API key solo puede operar en su empresa asociada." }, context.RequestAborted);
+                    return;
+                }
+                tenantContextAccessor.EmpresaId = apiEmpresaId;
+                // Sentinel avoids nullable UserId.Value evaluation in legacy global filters; API keys have no human user identity.
+                tenantContextAccessor.UserId = Guid.Empty;
+                tenantContextAccessor.IsApiKeyContext = true;
+                await next(context);
+                return;
+            }
             if (Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             {
                 tenantContextAccessor.UserId = userId;
@@ -91,7 +114,7 @@ public sealed class TenantResolutionMiddleware
                     .IgnoreQueryFilters()
                     .AsNoTracking()
                     .AnyAsync(
-                        current => current.SecurityUserId == tenantContextAccessor.UserId.Value && current.EmpresaId == requestedEmpresaId.Value,
+                        current => current.SecurityUserId == tenantContextAccessor.UserId.Value && current.EmpresaId == requestedEmpresaId.Value && current.IsActive,
                         context.RequestAborted);
 
                 if (!hasAccess)

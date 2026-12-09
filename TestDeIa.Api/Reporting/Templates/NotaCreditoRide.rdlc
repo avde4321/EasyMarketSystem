@@ -279,6 +279,7 @@
               <Paragraph><TextRuns><TextRun><Value>= "Email         " &amp; Parameters!ClienteEmail.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>= "Teléfono      " &amp; Parameters!ClienteTelefono.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
               <Paragraph><TextRuns><TextRun><Value>= "Observación   " &amp; Parameters!MotivoModificacion.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
+            <Paragraph><TextRuns><TextRun><Value>= "RUC Proveedor: " &amp; Parameters!RucProveedorSoftware.Value</Value><Style><FontFamily>Arial</FontFamily><FontSize>8.5pt</FontSize></Style></TextRun></TextRuns></Paragraph>
             </Paragraphs>
             <Top>13cm</Top>
             <Left>0.8cm</Left>
@@ -409,6 +410,7 @@
     <ReportParameter Name="WatermarkText"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>WatermarkText</Prompt></ReportParameter>
     <ReportParameter Name="ValorTotalSinSubsidio"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>ValorTotalSinSubsidio</Prompt></ReportParameter>
     <ReportParameter Name="AhorroSubsidio"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>AhorroSubsidio</Prompt></ReportParameter>
+  <ReportParameter Name="RucProveedorSoftware"><DataType>String</DataType><AllowBlank>true</AllowBlank><Nullable>true</Nullable><Prompt>RucProveedorSoftware</Prompt></ReportParameter>
   </ReportParameters>
   <Language>es-EC</Language>
   <rd:ReportUnitType>Cm</rd:ReportUnitType>

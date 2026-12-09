@@ -1,5 +1,8 @@
 @page "/inventario"
 @attribute [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+@using TestDeIa.Client.Components.Security
+@using TestDeIa.Shared.Requests.Auditoria
+@using TestDeIa.Shared.Security
 
 <ProcessingOverlay IsVisible="@(isSaving)" Title="Procesando" Message="Espera hasta que termine la operación." />
 
@@ -107,7 +110,11 @@
                                 <td data-label="Estado"><span class="status-pill">@((producto.IsActive ? "Activo" : "Inactivo"))</span></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <button class="ghost-button" @onclick="() => OpenEditProductModal(producto)">Editar</button>
-                                    <button class="ghost-button" @onclick="() => LoadKardexAsync(producto)" disabled="@(!producto.ControlaStock)">Kardex</button>
+                                    <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                                        <Authorized>
+                                            <button class="ghost-button" @onclick="() => LoadKardexAsync(producto)" disabled="@(!producto.ControlaStock)">Kardex</button>
+                                        </Authorized>
+                                    </AuthorizeView>
                                     <button class="primary-soft-button" @onclick="() => OpenAdjustmentModal(producto)" disabled="@(!producto.ControlaStock)">Ajustar</button>
                                     <button class="secondary-action inline-action" @onclick="() => OpenMermaModal(producto)" disabled="@(!producto.ControlaStock)">Merma</button>
                                     <button class="secondary-action inline-action" @onclick="() => OpenTransferModal(producto)" disabled="@(!producto.ControlaStock || activeBodegas.Count < 2)">Transferir</button>
@@ -369,6 +376,9 @@
                    IsBusy="@isSaving"
                    OnConfirm="SaveAdjustmentAsync"
                    OnCancel="CancelAdjustmentConfirmation" />
+<SupervisorPinModal IsOpen="showSupervisorPin"
+                     Description="@(pendingSupervisorAction == "price" ? "Autoriza el cambio del precio de venta." : "Autoriza el ajuste de existencias de inventario.")"
+                     OnAuthorized="CompleteSupervisorActionAsync" OnCancel="CancelSupervisorAction" />
 
 @if (isMermaModalOpen && selectedMermaProduct is not null)
 {

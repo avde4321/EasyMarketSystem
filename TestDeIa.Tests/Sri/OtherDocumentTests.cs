@@ -90,6 +90,28 @@ public sealed class OtherDocumentTests
     }
 
     [Fact]
+    public void InvoiceXmlEmitsWalletAndCashAsSeparatePaymentRows()
+    {
+        var invoice = new TestDeIa.Domain.Modules.Facturacion.Entities.Factura(
+            Guid.NewGuid(), Guid.NewGuid(), 2, "001", "001", "0991111111001", "Empresa de pruebas", "Empresa",
+            "Guayaquil", "Guayaquil", "1", "1", false, null, null, null, Guid.NewGuid(), "04", "0992222222001",
+            "Cliente de prueba", "Guayaquil", null, null, "Efectivo + saldo a favor", "01",
+            TestDeIa.Domain.Modules.Facturacion.Entities.FacturaEstado.PENDIENTE, 100m, 0m, 0m, 0m, 0m, 100m,
+            15m, 115m, null, null, null, null, null, null, Date, null,
+            [new TestDeIa.Domain.Modules.Facturacion.Entities.FacturaDetalle(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+                "P001", "Producto de prueba", "4", 15m, 1m, 100m, 0m, 100m, 15m, 115m)],
+            [new TestDeIa.Domain.Modules.Facturacion.Entities.FacturaFormaPago("15", 25m),
+             new TestDeIa.Domain.Modules.Facturacion.Entities.FacturaFormaPago("01", 90m)]);
+
+        var xml = SriFacturaXmlBuilder.BuildUnsignedXml(invoice, SriFacturaXmlBuilder.GenerateClaveAcceso(invoice), "0991111111001");
+        new SriFacturaXmlSchemaValidator().Validate(xml);
+        var payments = XDocument.Parse(xml).Descendants("pago").ToArray();
+        Assert.Equal(2, payments.Length);
+        Assert.Equal(new[] { "15", "01" }, payments.Select(x => x.Element("formaPago")!.Value));
+        Assert.Equal(new[] { "25.00", "90.00" }, payments.Select(x => x.Element("total")!.Value));
+    }
+
+    [Fact]
     public void RetentionUsesPurchaseTotalsNotSumOfIncomeAndVatRetentionBases()
     {
         var (company, provider, purchase) = Fixture();

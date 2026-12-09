@@ -39,6 +39,7 @@ public sealed class CajaSesionUseCase(ICajaSesionRepository cajaSesionRepository
             request.MontoFisicoTarjetaReal,
             request.MontoFisicoTransferenciaReal,
             request.MontoFisicoOtrosReal,
+            request.Conteos,
             request.ObservacionesCierre,
             cancellationToken));
     }
@@ -120,7 +121,12 @@ public sealed class CajaSesionUseCase(ICajaSesionRepository cajaSesionRepository
             DiferenciaMonto = caja.DiferenciaMonto,
             ObservacionesCierre = caja.ObservacionesCierre,
             AsientoContableId = caja.AsientoContableId,
-            EstadoCaja = caja.EstadoCaja.ToString()
+            EstadoCaja = caja.EstadoCaja.ToString(),
+            DetallesCierre = caja.DetallesCierre.Select(item => new CajaConteoDeclaradoResponse
+            {
+                CodigoMedioPago = item.CodigoMedioPago, Denominacion = item.Denominacion,
+                Cantidad = item.Cantidad, MontoDeclarado = item.MontoDeclarado
+            }).ToArray()
         };
     }
 }

@@ -19,7 +19,11 @@
             <NotAuthorized Context="cashierDeniedContext">
                 <AuthorizeView Roles="Bodeguero">
                     <Authorized Context="warehouseContext">
-                        <DashboardBodeguero />
+                        <section class="dashboard-page">
+                            <div class="dashboard-section empty-state">
+                                Los historiales y resúmenes de movimientos de inventario están reservados al administrador y al gerente. Puedes consultar las existencias autorizadas desde Inventario.
+                            </div>
+                        </section>
                     </Authorized>
                     <NotAuthorized Context="warehouseDeniedContext">
                         <section class="dashboard-page">

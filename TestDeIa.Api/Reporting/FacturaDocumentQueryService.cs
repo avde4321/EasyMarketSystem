@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Infrastructure.Persistence;
+using TestDeIa.Infrastructure.Options;
 using TestDeIa.Shared.Reports.Facturacion;
 
 namespace TestDeIa.Api.Reporting;
@@ -8,29 +10,44 @@ namespace TestDeIa.Api.Reporting;
 public sealed class FacturaDocumentQueryService
 {
     private readonly TestDeIaDbContext dbContext;
+    private readonly IOptions<SriSoftwareProviderOptions> softwareProviderOptions;
 
-    public FacturaDocumentQueryService(TestDeIaDbContext dbContext)
+    public FacturaDocumentQueryService(
+        TestDeIaDbContext dbContext,
+        IOptions<SriSoftwareProviderOptions> softwareProviderOptions)
     {
         this.dbContext = dbContext;
+        this.softwareProviderOptions = softwareProviderOptions;
     }
 
     public async Task<FacturaRideReportModel?> GetFacturaRideAsync(Guid facturaId, CancellationToken cancellationToken)
+        => await GetFacturaRideAsync(facturaId, expectedEmpresaId: null, cancellationToken);
+
+    public async Task<FacturaRideReportModel?> GetFacturaRideAsync(Guid facturaId, Guid? expectedEmpresaId, CancellationToken cancellationToken)
     {
-        var factura = await dbContext.Facturas
+        var facturaQuery = dbContext.Facturas
             .AsNoTracking()
             .Include(current => current.Detalles)
-            .FirstOrDefaultAsync(current => current.Id == facturaId, cancellationToken);
+            .Where(current => current.Id == facturaId);
+        if (expectedEmpresaId.HasValue)
+            facturaQuery = facturaQuery.Where(current => current.EmpresaId == expectedEmpresaId.Value);
+        var factura = await facturaQuery.FirstOrDefaultAsync(cancellationToken);
 
         if (factura is null)
         {
             return null;
         }
 
-        var empresa = await dbContext.EmpresasEmisoras
-            .AsNoTracking()
-            .FirstOrDefaultAsync(current =>
-                current.Id == (factura.EmpresaEmisoraId ?? factura.EmpresaId),
-                cancellationToken);
+        var empresaId = factura.EmpresaEmisoraId ?? factura.EmpresaId;
+        if (expectedEmpresaId.HasValue && empresaId != expectedEmpresaId.Value)
+            return null;
+        var empresaQuery = dbContext.EmpresasEmisoras.AsNoTracking();
+        if (expectedEmpresaId.HasValue)
+        {
+            // El portal es anónimo: bypass solo con el ID del emisor previamente ligado a la factura validada.
+            empresaQuery = empresaQuery.IgnoreQueryFilters().Where(current => current.Id == expectedEmpresaId.Value);
+        }
+        var empresa = await empresaQuery.FirstOrDefaultAsync(current => current.Id == empresaId, cancellationToken);
 
         var bannerPath = Path.Combine(AppContext.BaseDirectory, "Reporting", "Templates", "SriFacturaBanner.png");
         var subtotalesPorTarifa = factura.Detalles
@@ -117,6 +134,7 @@ public sealed class FacturaDocumentQueryService
             EmisorRazonSocial = razonSocialEmisor,
             EmisorNombreComercial = nombreComercialEmisor,
             EmisorRuc = string.IsNullOrWhiteSpace(empresa?.Ruc) ? factura.RucEmisor : empresa.Ruc,
+            RucProveedorSoftware = softwareProviderOptions.Value.RequireValidRuc(),
             EmisorDireccionMatriz = direccionMatriz,
             EmisorDireccionSucursal = string.IsNullOrWhiteSpace(direccionSucursal) ? direccionMatriz : direccionSucursal,
             AmbienteSri = string.IsNullOrWhiteSpace(empresa?.AmbienteSri) ? factura.AmbienteSri : empresa.AmbienteSri,
@@ -255,6 +273,7 @@ public sealed class FacturaDocumentQueryService
             EmisorRazonSocial = emisorRazonSocial,
             EmisorNombreComercial = emisorNombreComercial,
             EmisorRuc = string.IsNullOrWhiteSpace(empresa?.Ruc) ? comprobante.RucEmisor : empresa.Ruc,
+            RucProveedorSoftware = softwareProviderOptions.Value.RequireValidRuc(),
             EmisorDireccionMatriz = emisorDireccionMatriz,
             EmisorDireccionSucursal = emisorDireccionSucursal,
             AmbienteSri = string.IsNullOrWhiteSpace(empresa?.AmbienteSri) ? comprobante.AmbienteSri : empresa.AmbienteSri,
@@ -316,6 +335,7 @@ public sealed class FacturaDocumentQueryService
             NumeroAutorizacion = comprobante.NumeroAutorizacion ?? string.Empty,
             FechaEmision = comprobante.FechaEmision,
             RucEmisor = comprobante.RucEmisor,
+            RucProveedorSoftware = softwareProviderOptions.Value.RequireValidRuc(),
             RazonSocialEmisor = comprobante.RazonSocialEmisor,
             NombreComercialEmisor = comprobante.NombreComercialEmisor ?? string.Empty,
             DireccionMatrizEmisor = comprobante.DireccionMatrizEmisor,

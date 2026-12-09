@@ -41,4 +41,5 @@ public sealed class CajaSesionEntity : ITenantEntity
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UsuarioModificacionId { get; set; }
     public byte[] RowVersion { get; set; } = [];
+    public ICollection<CajaCierreDetalleEntity> DetallesCierre { get; set; } = [];
 }

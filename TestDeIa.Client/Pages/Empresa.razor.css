@@ -136,6 +136,36 @@
     font-size: 0.84rem;
 }
 
+.company-logo-preview {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.85rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 1rem;
+    background: var(--surface-2);
+}
+
+.company-logo-preview img {
+    width: min(16rem, 55%);
+    height: 5rem;
+    padding: 0.35rem;
+    border: 1px solid var(--line-soft);
+    border-radius: 0.7rem;
+    background: var(--surface-1);
+    object-fit: contain;
+}
+
+.company-logo-preview div {
+    display: grid;
+    gap: 0.25rem;
+    color: var(--brand-blue);
+}
+
+.company-logo-preview small {
+    color: var(--text-muted);
+}
+
 @media (max-width: 1080px) {
     .empresa-summary-grid,
     .empresa-stepper {

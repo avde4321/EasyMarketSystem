@@ -105,7 +105,13 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
             request.IsActive,
             current?.CreatedAt ?? DateTimeOffset.UtcNow,
             current is null ? null : DateTimeOffset.UtcNow)
-        { PlanInicialId = current is null ? request.PlanInicialId : null };
+        {
+            PlanInicialId = current is null ? request.PlanInicialId : null,
+            LogoContenido = request.EliminarLogo ? null : request.LogoContenido ?? current?.LogoContenido,
+            LogoMimeType = request.EliminarLogo ? null : request.LogoContenido is { Length: > 0 }
+                ? request.LogoMimeType
+                : current?.LogoMimeType
+        };
 
         var saved = await empresaRepository.SaveAsync(empresa, cancellationToken);
 
@@ -138,6 +144,7 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
             AgenteRetencionResolucion = empresa.AgenteRetencionResolucion,
             CertificadoNombreArchivo = empresa.CertificadoNombreArchivo,
             TieneCertificadoConfigurado = empresa.CertificadoContenido is { Length: > 0 },
+            TieneLogoConfigurado = empresa.LogoContenido is { Length: > 0 },
             IsActive = empresa.IsActive,
             CreatedAt = empresa.CreatedAt,
             UpdatedAt = empresa.UpdatedAt,
@@ -260,6 +267,24 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
             }
         }
 
+        if (request.EliminarLogo && request.LogoContenido is { Length: > 0 })
+        {
+            throw new InvalidOperationException("Selecciona un logo para guardar o elimina el logo actual, pero no ambas opciones a la vez.");
+        }
+
+        if (request.LogoContenido is { Length: > 0 } logo)
+        {
+            if (logo.Length > 2 * 1024 * 1024)
+            {
+                throw new InvalidOperationException("El logo no puede superar 2 MB.");
+            }
+
+            if (!IsSupportedLogo(logo, request.LogoMimeType))
+            {
+                throw new InvalidOperationException("El logo debe ser una imagen PNG, JPG o WebP válida.");
+            }
+        }
+
         if (request.CertificadoContenido is { Length: > 0 } &&
             string.IsNullOrWhiteSpace(request.CertificadoClave))
         {
@@ -286,6 +311,17 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
         {
             throw new InvalidOperationException("Para trabajar en Produccion debes tener certificado digital y clave configurados.");
         }
+    }
+
+    private static bool IsSupportedLogo(byte[] content, string? mimeType)
+    {
+        return mimeType?.Trim().ToLowerInvariant() switch
+        {
+            "image/png" => content.Length >= 8 && content.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            "image/jpeg" => content.Length >= 3 && content[0] == 0xFF && content[1] == 0xD8 && content[2] == 0xFF,
+            "image/webp" => content.Length >= 12 && content.AsSpan(0, 4).SequenceEqual("RIFF"u8) && content.AsSpan(8, 4).SequenceEqual("WEBP"u8),
+            _ => false
+        };
     }
 
     private static string? NormalizeOptional(string? value)

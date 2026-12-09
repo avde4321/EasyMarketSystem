@@ -77,6 +77,9 @@ public static class SecurityPolicyCatalog
             [SecurityPolicyNames.UsuariosAdministrar] = [SecurityPermissions.SeguridadUsuarios],
             [SecurityPolicyNames.CajaOperar] = [SecurityPermissions.CajaOperar],
             [SecurityPolicyNames.ReporteriaVentas] = [SecurityPermissions.ReporteriaVentas],
+            [SecurityPolicyNames.ContabilidadConsolidada] = [SecurityPermissions.ContabilidadConsolidada],
+            [SecurityPolicyNames.SeguridadAprobarAcciones] = [SecurityPermissions.SeguridadAprobarAcciones],
+            [SecurityPolicyNames.AuditoriaForenseConsultar] = [SecurityPermissions.AuditoriaForenseConsultar],
             [SecurityPolicyNames.MenuComercialAccess] =
             [
                 SecurityPermissions.PersonasView,

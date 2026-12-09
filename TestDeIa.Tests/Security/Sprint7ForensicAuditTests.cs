@@ -1,0 +1,104 @@
+using Microsoft.EntityFrameworkCore;
+using TestDeIa.Application.Common;
+using TestDeIa.Infrastructure.Adapters.Out.Security;
+using TestDeIa.Infrastructure.Persistence;
+using TestDeIa.Infrastructure.Persistence.Entities;
+using TestDeIa.Infrastructure.Persistence.Tenancy;
+using TestDeIa.Infrastructure.Security;
+using TestDeIa.Shared.Requests.Auditoria;
+using TestDeIa.Shared.Security;
+using Xunit;
+
+namespace TestDeIa.Tests.Security;
+
+public sealed class Sprint7ForensicAuditTests
+{
+    [Fact]
+    public async Task SupervisorPin_IsHashedAndValidatedForAssignedCompanyOnly()
+    {
+        var companyId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = companyId, UserId = userId };
+        await using var db = CreateDb(tenant);
+        SeedSupervisor(db, companyId, userId);
+        await db.SaveChangesAsync();
+        var hasher = new Sha256PasswordHashService();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
+
+        await service.SetCurrentSupervisorPinAsync("483921", default);
+        var stored = await db.EmpresaSupervisorPins.SingleAsync();
+        Assert.NotEqual("483921", stored.PinHash);
+        Assert.True(hasher.Verify("483921", stored.PinHash).Succeeded);
+        var valid = await service.ValidateSupervisorAsync(new AutorizarAccionRequest { SupervisorUsuarioId = userId, Pin = "483921" }, default);
+        Assert.Equal(userId, valid.SupervisorId);
+        await service.RecordAsync(userId, "CambioPrecio", "Producto", Guid.NewGuid(),
+            new { Precio = 4m }, new { Precio = 5m }, "127.0.0.1", default);
+        var audit = await db.AuditoriaForense.SingleAsync();
+        Assert.Contains("4", audit.ValoresAntesJson);
+        Assert.DoesNotContain("483921", audit.ValoresAntesJson + audit.ValoresDespuesJson);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ValidateSupervisorAsync(
+            new AutorizarAccionRequest { SupervisorUsuarioId = userId, Pin = "000000" }, default));
+    }
+
+    [Fact]
+    public async Task ForensicAudit_RejectsUpdateAndDelete()
+    {
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = Guid.NewGuid() };
+        await using var db = CreateDb(tenant);
+        var row = new AuditoriaForenseEntity
+        {
+            Id = Guid.NewGuid(), EmpresaId = tenant.EmpresaId!.Value, UsuarioEjecutorId = Guid.NewGuid(),
+            UsuarioAutorizadorId = Guid.NewGuid(), Accion = "AjusteInventario", Entidad = "Producto",
+            CorrelationId = Guid.NewGuid().ToString("N"), FechaUtc = DateTimeOffset.UtcNow
+        };
+        db.AuditoriaForense.Add(row);
+        await db.SaveChangesAsync();
+        row.Accion = "Alterado";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+        db.Entry(row).State = EntityState.Deleted;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task ConsolidatedDashboard_OnlyReturnsActiveExplicitAssignments()
+    {
+        var companyA = Guid.NewGuid();
+        var companyB = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = companyA, UserId = userId };
+        await using var db = CreateDb(tenant);
+        db.EmpresasEmisoras.AddRange(
+            new EmpresaEmisoraEntity { Id = companyA, OwnerUserId = userId, IsActive = true, RazonSocial = "Empresa asignada", Ruc = "0910000000001" },
+            new EmpresaEmisoraEntity { Id = companyB, OwnerUserId = Guid.NewGuid(), IsActive = true, RazonSocial = "Empresa ajena", Ruc = "0910000000002" });
+        db.SecurityUsers.Add(new SecurityUserEntity { Id = userId, EmpresaId = companyA, PersonaId = Guid.NewGuid(), UserName = "contador", DisplayName = "Contador", Email = "contador@example.test", PasswordHash = "hash", IsActive = true });
+        db.SecurityUserEmpresas.AddRange(
+            new SecurityUserEmpresaEntity { SecurityUserId = userId, EmpresaId = companyA, IsActive = true },
+            new SecurityUserEmpresaEntity { SecurityUserId = userId, EmpresaId = companyB, IsActive = false });
+        await db.SaveChangesAsync();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), new Sha256PasswordHashService());
+
+        var rows = await service.GetAssignedCompaniesAsync(default);
+
+        Assert.Single(rows);
+        Assert.Equal(companyA, rows[0].EmpresaId);
+    }
+
+    private static void SeedSupervisor(TestDeIaDbContext db, Guid empresaId, Guid userId)
+    {
+        var roleId = Guid.NewGuid();
+        db.SecurityUsers.Add(new SecurityUserEntity
+        {
+            Id = userId, EmpresaId = empresaId, PersonaId = Guid.NewGuid(), UserName = "supervisor",
+            DisplayName = "Supervisor de prueba", Email = "supervisor@example.test", PasswordHash = "hash", IsActive = true
+        });
+        db.SecurityUserEmpresas.Add(new SecurityUserEmpresaEntity { SecurityUserId = userId, EmpresaId = empresaId, IsActive = true });
+        db.SecurityRoles.Add(new SecurityRoleEntity { Id = roleId, EmpresaId = empresaId, Name = "Supervisor", NormalizedName = "SUPERVISOR", IsActive = true });
+        db.SecurityPermisos.Add(new SecurityPermisoEntity { Id = SecurityPermissions.SeguridadAprobarAcciones, NombrePermiso = "Aprobar acciones", Descripcion = "Aprobar", Modulo = "Seguridad" });
+        db.SecurityRolPermisos.Add(new SecurityRolPermisoEntity { RoleId = roleId, PermisoId = SecurityPermissions.SeguridadAprobarAcciones });
+        db.SecurityUserRoles.Add(new SecurityUserRoleEntity { UserId = userId, RoleId = roleId });
+    }
+
+    private static TestDeIaDbContext CreateDb(ITenantContextAccessor tenant) => new(
+        new DbContextOptionsBuilder<TestDeIaDbContext>().UseInMemoryDatabase($"sprint7-{Guid.NewGuid():N}").Options,
+        tenant);
+}

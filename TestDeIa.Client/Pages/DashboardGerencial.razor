@@ -1,6 +1,7 @@
 @attribute [Authorize(Roles = "Administrador,Gerente,SuperAdministrador")]
 
 <section class="dashboard-page dashboard-gerencial">
+    <AlertaSemaforo />
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
         <div class="alert-message">@errorMessage</div>

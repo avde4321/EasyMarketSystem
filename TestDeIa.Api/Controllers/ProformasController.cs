@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TestDeIa.Application.Modules.Proformas.Ports.In;
+using TestDeIa.Infrastructure.Adapters.Out.Security;
 using TestDeIa.Shared.Requests.Proformas;
 using TestDeIa.Shared.Security;
 
@@ -9,7 +10,7 @@ namespace TestDeIa.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/proformas")]
-public sealed class ProformasController(IProformaService proformaService) : ControllerBase
+public sealed class ProformasController(IProformaService proformaService, ForensicAuditService forensicAuditService) : ControllerBase
 {
     [HttpGet]
     [Authorize(Policy = SecurityPolicyNames.ProformasConsultar)]
@@ -62,12 +63,17 @@ public sealed class ProformasController(IProformaService proformaService) : Cont
 
     [HttpPost("{id:guid}/anular")]
     [Authorize(Policy = SecurityPolicyNames.ProformasAnular)]
-    public async Task<IActionResult> Anular(Guid id, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Anular(Guid id, [FromBody] AnularProformaRequest request, CancellationToken cancellationToken = default)
     {
         try
         {
-            return await proformaService.AnularAsync(id, cancellationToken) ? NoContent() : NotFound();
+            var before = await proformaService.GetByIdAsync(id, cancellationToken);
+            if (before is null) return NotFound();
+            var authorizedBy = await forensicAuditService.AuthorizeActionAsync("Anulacion", request.AutorizacionSupervisor, cancellationToken);
+            if (!await proformaService.AnularAsync(id, authorizedBy, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken)) return NotFound();
+            return NoContent();
         }
+        catch (UnauthorizedAccessException exception) { return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message }); }
         catch (InvalidOperationException exception) when (exception is not TestDeIa.Application.Common.SaaSQuotaExceededException)
         {
             return Conflict(new { message = exception.Message });

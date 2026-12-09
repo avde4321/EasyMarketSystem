@@ -1,0 +1,105 @@
+@page "/alertas"
+@attribute [Authorize(Policy = SecurityPolicyNames.DashboardView)]
+@using TestDeIa.Client.Services.Alertas
+@using TestDeIa.Shared.Responses.Alertas
+@inject AlertasApiClient AlertasApiClient
+
+<PageTitle>Alertas preventivas</PageTitle>
+<section class="module-page alertas-page">
+    <header class="module-header">
+        <div><h1>Alertas preventivas</h1><p>Certificado, comprobantes SRI, retenciones y existencias de la empresa activa.</p></div>
+        <button class="secondary-action" disabled="@loading" @onclick="CargarAsync">Actualizar</button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    @if (configuration is not null)
+    {
+        <section class="table-card">
+            <header class="section-header"><div><h2>Umbrales de aviso</h2><p>Parámetros internos de seguimiento; valida el plazo de retenciones con tu contadora.</p></div></header>
+            <EditForm Model="configuration" OnValidSubmit="GuardarConfiguracionAsync">
+                <div class="form-grid">
+                    <label>Días de aviso de certificado <InputNumber class="form-control" @bind-Value="configuration.CertificadoAvisoDias" min="1" max="365" /></label>
+                    <label>Horas para alertar SRI pendiente <InputNumber class="form-control" @bind-Value="configuration.SriPendienteHoras" min="1" max="720" /></label>
+                    <label>Días para revisar retención <InputNumber class="form-control" @bind-Value="configuration.RetencionPlazoDias" min="1" max="90" /></label>
+                </div>
+                <button class="primary-action" type="submit" disabled="@savingConfig">@(savingConfig ? "Guardando..." : "Guardar umbrales")</button>
+            </EditForm>
+        </section>
+    }
+    @if (loading) { <div class="empty-state">Cargando alertas...</div> }
+    else if (alerts.Count == 0) { <div class="status-banner">No hay alertas activas. Todo está al día.</div> }
+    else
+    {
+        <section class="table-card">
+            <div class="table-responsive"><table class="data-table">
+                <thead><tr><th>Severidad</th><th>Módulo</th><th>Incidencia</th><th>Detectada</th><th>Acciones</th></tr></thead>
+                <tbody>@foreach (var alert in alerts)
+                {
+                    <tr>
+                        <td><span class="status-pill @SeverityClass(alert.Severidad)">@alert.Severidad</span></td>
+                        <td>@alert.Modulo</td>
+                        <td><strong>@alert.Titulo</strong><div>@alert.Detalle</div></td>
+                        <td>@alert.DetectadaAt.ToLocalTime().ToString("g")</td>
+                        <td class="alert-action-cell"><NavLink class="primary-action" href="@alert.Enlace">Resolver</NavLink>
+                            @if (alert.Estado == "Activa") { <button class="secondary-action" disabled="@savingId.HasValue" @onclick="() => RevisarAsync(alert.Id)">Marcar revisada</button> }
+                        </td>
+                    </tr>
+                }</tbody>
+            </table></div>
+        </section>
+    }
+</section>
+
+@code {
+    private List<AlertaResponse> alerts = [];
+    private bool loading = true;
+    private Guid? savingId;
+    private AlertaConfiguracionForm? configuration;
+    private bool savingConfig;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        loading = true; error = null;
+        try
+        {
+            alerts = (await AlertasApiClient.ListarAsync(incluirRevisadas: true)).ToList();
+            var saved = await AlertasApiClient.ObtenerConfiguracionAsync();
+            configuration = new() { CertificadoAvisoDias = saved.CertificadoAvisoDias, SriPendienteHoras = saved.SriPendienteHoras, RetencionPlazoDias = saved.RetencionPlazoDias };
+        }
+        catch (HttpRequestException) { error = "No se pudo cargar la bandeja de alertas."; }
+        finally { loading = false; }
+    }
+
+    private async Task RevisarAsync(Guid id)
+    {
+        savingId = id; error = null;
+        try { await AlertasApiClient.MarcarRevisadaAsync(id); await CargarAsync(); }
+        catch (HttpRequestException) { error = "No se pudo actualizar el estado de la alerta."; }
+        finally { savingId = null; }
+    }
+
+    private async Task GuardarConfiguracionAsync()
+    {
+        if (configuration is null) return;
+        savingConfig = true; error = null;
+        try { await AlertasApiClient.GuardarConfiguracionAsync(new(configuration.CertificadoAvisoDias, configuration.SriPendienteHoras, configuration.RetencionPlazoDias)); await CargarAsync(); }
+        catch (HttpRequestException) { error = "No se pudieron guardar los umbrales de alerta."; }
+        finally { savingConfig = false; }
+    }
+
+    private sealed class AlertaConfiguracionForm
+    {
+        public int CertificadoAvisoDias { get; set; } = 30;
+        public int SriPendienteHoras { get; set; } = 2;
+        public int RetencionPlazoDias { get; set; } = 5;
+    }
+
+    private static string SeverityClass(string severity) => severity switch
+    {
+        "Critica" => "alert-severity-critical",
+        "Advertencia" => "alert-severity-warning",
+        _ => "alert-severity-info"
+    };
+}

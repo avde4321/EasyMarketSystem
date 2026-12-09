@@ -15,6 +15,8 @@ using TestDeIa.Infrastructure.Options;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Persistence.Entities;
 using TestDeIa.Infrastructure.Persistence.Tenancy;
+using TestDeIa.Application.Modules.Pricing.Ports.In;
+using TestDeIa.Shared.Responses.Pricing;
 
 namespace TestDeIa.Tests.Sri;
 
@@ -38,7 +40,7 @@ public sealed class NotaCreditoProcessingTests
         var item = new ColaProcesamientoSriEntity { Id = Guid.NewGuid(), EmpresaId = company.Id, ComprobanteId = note.Id, TipoDocumentoId = "04", Estado = SriOutboxEstados.EnProceso, ProcessingNode = "test", RowVersion = [1] };
         db.ColaProcesamientoSRI.Add(item); await db.SaveChangesAsync();
         var handler = new OtherDocumentTests.FakeSri(note.ClaveAcceso) { AuthorizationState = response };
-        var processor = new SriComprobanteProcessor(db, new MemoryStorage(), new SriStateEngineService(db, NullLogger<SriStateEngineService>.Instance), new(), OtherDocumentTests.Submission(handler), new(), NullLogger<SriComprobanteProcessor>.Instance);
+        var processor = new SriComprobanteProcessor(db, new MemoryStorage(), new SriStateEngineService(db, NullLogger<SriStateEngineService>.Instance), new(), OtherDocumentTests.Submission(handler), new(), new NoopWallet(), NullLogger<SriComprobanteProcessor>.Instance);
         await processor.ProcessAsync(item.Id, "test"); await db.SaveChangesAsync();
         Assert.Equal(expected, note.Estado);
         Assert.True(SriDocumentSubmissionService.HasSignature(note.XmlFirmado));
@@ -63,7 +65,7 @@ public sealed class NotaCreditoProcessingTests
         await db.SaveChangesAsync();
         var options = Options.Create(new SriSoapOptions());
         var soap = new SriSoapClient(new HttpClient(new NoNetwork()), new(options), new(), NullLogger<SriSoapClient>.Instance);
-        var processor = new SriComprobanteProcessor(db, new MemoryStorage(), new SriStateEngineService(db, NullLogger<SriStateEngineService>.Instance), new(), new(soap), new(), NullLogger<SriComprobanteProcessor>.Instance);
+        var processor = new SriComprobanteProcessor(db, new MemoryStorage(), new SriStateEngineService(db, NullLogger<SriStateEngineService>.Instance), new(), new(soap), new(), new NoopWallet(), NullLogger<SriComprobanteProcessor>.Instance);
         if (development)
         {
             var result = await processor.ProcessAsync(item.Id, "test");
@@ -151,5 +153,12 @@ public sealed class NotaCreditoProcessingTests
     {
         public Task<DocumentoStorageResult> SaveAsync(DocumentoStorageRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new DocumentoStorageResult { RutaStorage = request.NombreArchivo, HashSHA256 = Convert.ToHexString(SHA256.HashData(request.Content)), TamanoBytes = request.Content.Length });
         public Task<DocumentoStorageReadResult> ReadAsync(string rutaStorage, bool esCifrado, string expectedHashSha256, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    }
+
+    private sealed class NoopWallet : ISaldoFavorService
+    {
+        public Task<SaldoFavorResponse> GetBalanceAsync(Guid clienteId, CancellationToken cancellationToken) =>
+            Task.FromResult(new SaldoFavorResponse(clienteId, 0m, Array.Empty<SaldoFavorMovimientoResponse>()));
+        public Task CreditAuthorizedCreditNoteAsync(Guid empresaId, Guid notaCreditoId, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

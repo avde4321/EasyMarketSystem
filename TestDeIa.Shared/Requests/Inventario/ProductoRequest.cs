@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
+using TestDeIa.Shared.Requests.Auditoria;
+
 namespace TestDeIa.Shared.Requests.Inventario;
 
 public sealed class ProductoRequest
@@ -58,5 +60,7 @@ public sealed class ProductoRequest
     public decimal? ValorComision { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    public AutorizarAccionRequest? AutorizacionSupervisor { get; set; }
 }
 

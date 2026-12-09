@@ -15,39 +15,20 @@ public partial class ControlCaja
     private PopupNotificationService PopupNotificationService { get; set; } = default!;
 
     private CajaSesionResponse? cajaActiva;
+    private CajaSesionResponse? ultimoCierre;
     private decimal montoApertura;
     private decimal montoFisicoEfectivoReal;
     private decimal montoFisicoTarjetaReal;
     private decimal montoFisicoTransferenciaReal;
+    private decimal montoFisicoOtrosReal;
+    private readonly List<DenominationCount> cashDenominations = [
+        new(0.01m), new(0.05m), new(0.10m), new(0.25m), new(0.50m), new(1m), new(5m), new(10m), new(20m), new(50m), new(100m)];
     private bool isLoading = true;
     private bool isSaving;
     private string? errorMessage;
     private string? statusMessage;
 
-    private decimal EfectivoEsperado => cajaActiva is null
-        ? 0m
-        : Math.Round(cajaActiva.MontoApertura + cajaActiva.TotalVentasEfectivoCalculado, 2);
-
-    private decimal DiferenciaEfectivoPreview => Math.Round(montoFisicoEfectivoReal - EfectivoEsperado, 2);
-
-    private decimal DiferenciaTarjetaPreview => cajaActiva is null
-        ? 0m
-        : Math.Round(montoFisicoTarjetaReal - cajaActiva.TotalVentasTarjetaCalculado, 2);
-
-    private decimal DiferenciaTransferenciaPreview => cajaActiva is null
-        ? 0m
-        : Math.Round(montoFisicoTransferenciaReal - cajaActiva.TotalVentasTransferenciaCalculado, 2);
-
-    private decimal DiferenciaTotalPreview => Math.Round(
-        DiferenciaEfectivoPreview + DiferenciaTarjetaPreview + DiferenciaTransferenciaPreview,
-        2);
-
-    private string DifferenceLabel => DiferenciaTotalPreview switch
-    {
-        > 0m => "Sobrante total",
-        < 0m => "Faltante total",
-        _ => "Caja cuadrada"
-    };
+    private decimal TotalEfectivoContado => cashDenominations.Sum(item => item.Denominacion * item.Cantidad);
 
     protected override async Task OnInitializedAsync()
     {
@@ -67,6 +48,7 @@ public partial class ControlCaja
                 montoFisicoEfectivoReal = cajaActiva.MontoFisicoEfectivoReal;
                 montoFisicoTarjetaReal = cajaActiva.MontoFisicoTarjetaReal;
                 montoFisicoTransferenciaReal = cajaActiva.MontoFisicoTransferenciaReal;
+                montoFisicoOtrosReal = cajaActiva.MontoDeclaradoOtros ?? 0m;
             }
         }
         catch (HttpRequestException)
@@ -101,6 +83,7 @@ public partial class ControlCaja
             }
 
             cajaActiva = result.Data;
+            ultimoCierre = null;
             statusMessage = "La caja quedo abierta y el POS ya puede operar.";
             await PopupNotificationService.ShowSuccessAsync(statusMessage);
             montoFisicoEfectivoReal = 0;
@@ -130,7 +113,18 @@ public partial class ControlCaja
             {
                 MontoFisicoEfectivoReal = montoFisicoEfectivoReal,
                 MontoFisicoTarjetaReal = montoFisicoTarjetaReal,
-                MontoFisicoTransferenciaReal = montoFisicoTransferenciaReal
+                MontoFisicoTransferenciaReal = montoFisicoTransferenciaReal,
+                MontoFisicoOtrosReal = montoFisicoOtrosReal,
+                Conteos = cashDenominations.Where(item => item.Cantidad > 0).Select(item => new CajaConteoDeclaradoRequest
+                {
+                    CodigoMedioPago = "01", Denominacion = item.Denominacion, Cantidad = item.Cantidad,
+                    MontoDeclarado = item.Denominacion * item.Cantidad
+                }).Concat(new[]
+                {
+                    new CajaConteoDeclaradoRequest { CodigoMedioPago = "19", Denominacion = 0m, Cantidad = 1, MontoDeclarado = montoFisicoTarjetaReal },
+                    new CajaConteoDeclaradoRequest { CodigoMedioPago = "20", Denominacion = 0m, Cantidad = 1, MontoDeclarado = montoFisicoTransferenciaReal },
+                    new CajaConteoDeclaradoRequest { CodigoMedioPago = "99", Denominacion = 0m, Cantidad = 1, MontoDeclarado = montoFisicoOtrosReal }
+                }).ToArray()
             });
 
             if (!result.Succeeded)
@@ -140,14 +134,18 @@ public partial class ControlCaja
                 return;
             }
 
+            ultimoCierre = result.Data;
+            var diferencia = result.Data?.DiferenciaMonto ?? 0m;
             cajaActiva = null;
             montoApertura = 0;
             montoFisicoEfectivoReal = 0;
             montoFisicoTarjetaReal = 0;
             montoFisicoTransferenciaReal = 0;
-            statusMessage = result.Data?.AsientoContableId is null
+            montoFisicoOtrosReal = 0;
+            foreach (var item in cashDenominations) item.Cantidad = 0;
+            statusMessage = $"Cierre confirmado. Diferencia: ${diferencia:0.00}. " + (result.Data?.AsientoContableId is null
                 ? "La caja se cerro correctamente."
-                : "La caja se cerro correctamente y el asiento contable fue generado.";
+                : "El asiento contable fue generado.");
             await PopupNotificationService.ShowSuccessAsync(statusMessage);
         }
         catch (HttpRequestException)
@@ -169,5 +167,19 @@ public partial class ControlCaja
         }
 
         return difference > 0 ? "positive" : "negative";
+    }
+
+    private static string GetPaymentMethodName(string code) => code switch
+    {
+        "01" => "Efectivo",
+        "16" or "18" or "19" => "Tarjetas",
+        "20" => "Transferencia / otros",
+        _ => $"Otros ({code})"
+    };
+
+    private sealed class DenominationCount(decimal denomination)
+    {
+        public decimal Denominacion { get; } = denomination;
+        public int Cantidad { get; set; }
     }
 }

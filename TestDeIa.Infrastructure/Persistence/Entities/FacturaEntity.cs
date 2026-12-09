@@ -118,5 +118,7 @@ public sealed class FacturaEntity : ITenantEntity
 
     public ICollection<FacturaDetalleEntity> Detalles { get; set; } = [];
 
+    public ICollection<FacturaPagoEntity> Pagos { get; set; } = [];
+
     public ICollection<FacturaSriEventoEntity> EventosSri { get; set; } = [];
 }

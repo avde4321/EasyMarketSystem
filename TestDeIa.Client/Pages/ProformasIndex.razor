@@ -5,6 +5,8 @@
 @using TestDeIa.Client.Services.Proformas
 @using TestDeIa.Shared.Responses.Common
 @using TestDeIa.Shared.Responses.Proformas
+@using TestDeIa.Client.Components.Security
+@using TestDeIa.Shared.Requests.Auditoria
 @inject ProformasApiClient ProformasApiClient
 @inject PopupNotificationService PopupNotificationService
 @inject IJSRuntime JsRuntime
@@ -112,6 +114,8 @@
                    IsBusy="@isProcessing"
                    OnConfirm="ConfirmAnularAsync"
                    OnCancel="CancelAnulacion" />
+<SupervisorPinModal IsOpen="showSupervisorPin" Description="Autoriza la anulación de esta proforma."
+                     OnAuthorized="ExecuteAnulacionAsync" OnCancel="CloseSupervisorPin" />
 
 <ProcessingOverlay IsVisible="@(isProcessing)" Title="Procesando" Message="Espera hasta que termine la operación." />
 
@@ -123,6 +127,7 @@
     private bool isLoading;
     private bool isProcessing;
     private bool showWhatsAppModal;
+    private bool showSupervisorPin;
     private ProformaResponse? pendingCancellation;
     private ProformaResponse? selectedWhatsAppProforma;
     private string SelectedProformaRideLink => selectedWhatsAppProforma is null ? string.Empty : $"api/reporteria/proformas/{selectedWhatsAppProforma.Id}/ride";
@@ -170,7 +175,7 @@
         NavigationManager.NavigateTo($"/facturacion/pos?proformaId={proforma.Id}");
     }
 
-    private async Task AnularAsync(ProformaResponse proforma)
+    private async Task AnularAsync(ProformaResponse proforma, AutorizarAccionRequest? authorization)
     {
         if (isProcessing)
         {
@@ -180,7 +185,7 @@
         isProcessing = true;
         try
         {
-            var result = await ProformasApiClient.AnularAsync(proforma.Id);
+            var result = await ProformasApiClient.AnularAsync(proforma.Id, authorization);
             if (!result.Succeeded)
             {
                 await PopupNotificationService.ShowErrorAsync(result.ErrorMessage ?? "No se pudo anular la proforma.");
@@ -201,7 +206,15 @@
 
     private void CancelAnulacion() => pendingCancellation = null;
 
-    private Task ConfirmAnularAsync() => pendingCancellation is null ? Task.CompletedTask : AnularAsync(pendingCancellation);
+    private Task ConfirmAnularAsync() { showSupervisorPin = true; return Task.CompletedTask; }
+
+    private async Task ExecuteAnulacionAsync(AutorizarAccionRequest authorization)
+    {
+        showSupervisorPin = false;
+        if (pendingCancellation is not null) await AnularAsync(pendingCancellation, authorization);
+    }
+
+    private void CloseSupervisorPin() => showSupervisorPin = false;
 
     private async Task DownloadRideAsync(ProformaResponse proforma)
     {

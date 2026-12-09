@@ -1,0 +1,62 @@
+@page "/estudio-contable"
+@attribute [Authorize(Policy = SecurityPolicyNames.ContabilidadConsolidada)]
+@using TestDeIa.Client.Services.Security
+@using TestDeIa.Client.Services.Empresa
+@using TestDeIa.Shared.Responses.Contabilidad
+@inject EstudioContableApiClient Api
+@inject EmpresaSessionService EmpresaSession
+@inject NavigationManager Navigation
+
+<PageTitle>Estudio contable</PageTitle>
+<section class="module-page">
+    <header class="module-header">
+        <div><h1>Tablero consolidado de estudio contable</h1><p>Vista de estado de las empresas con asignación activa para tu usuario.</p></div>
+        <button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    @if (loading) { <div class="empty-state">Cargando empresas asignadas…</div> }
+    else if (companies.Count == 0) { <div class="empty-state">No tienes empresas con asignación activa. Solicita al administrador que te asigne acceso.</div> }
+    else
+    {
+        <section class="table-card">
+            <div class="table-responsive"><table class="data-table">
+                <thead><tr><th>Empresa</th><th>RUC</th><th>Último estado SRI</th><th>Vence certificado</th><th>Cajas pendientes</th><th>SaaS</th><th></th></tr></thead>
+                <tbody>@foreach (var item in companies)
+                {
+                    <tr>
+                        <td><strong>@item.RazonSocial</strong></td><td>@item.Ruc</td>
+                        <td><span class="status-pill">@(item.EstadoSri ?? "Sin comprobantes")</span></td>
+                        <td>@(item.VencimientoCertificado?.ToLocalTime().ToString("d") ?? "Sin certificado activo")</td>
+                        <td>@item.CierresPendientes</td>
+                        <td><span class="status-pill">@(item.EstadoSaas ?? "Sin suscripción")</span><div>@(item.VencimientoSaas?.ToString("d") ?? "")</div></td>
+                        <td><button class="primary-action" disabled="@switching" @onclick="() => ActivateAsync(item.EmpresaId)">Abrir empresa</button></td>
+                    </tr>
+                }</tbody>
+            </table></div>
+        </section>
+    }
+</section>
+
+@code {
+    private List<EstudioContableEmpresaResponse> companies = [];
+    private bool loading = true;
+    private bool switching;
+    private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try { companies = (await Api.ObtenerEmpresasAsync()).ToList(); }
+        catch (Exception) { error = "No se pudo cargar el tablero. Comprueba tu acceso y vuelve a intentarlo."; }
+        finally { loading = false; }
+    }
+
+    private async Task ActivateAsync(Guid companyId)
+    {
+        switching = true;
+        await EmpresaSession.SetEmpresaIdAsync(companyId);
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+}

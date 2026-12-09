@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TestDeIa.Shared.Requests.Auditoria;
 
 namespace TestDeIa.Shared.Requests.Facturacion;
 
@@ -36,8 +37,31 @@ public sealed class EmitirFacturaRequest
     [Range(0, 999999999, ErrorMessage = "El vuelto entregado no puede ser negativo.")]
     public decimal? VueltoEntregado { get; set; }
 
+    [Range(0, 999999999, ErrorMessage = "El saldo a favor aplicado no puede ser negativo.")]
+    public decimal SaldoFavorAplicado { get; set; }
+
+    /// <summary>Pagos combinados. Si se omite, se conserva compatibilidad con FormaPago/SaldoFavorAplicado.</summary>
+    public IReadOnlyCollection<EmitirFacturaPagoRequest> Pagos { get; set; } = [];
+
     [Required]
     public IReadOnlyCollection<EmitirFacturaDetalleRequest> Items { get; set; } = [];
+
+    public AutorizarAccionRequest? AutorizacionSupervisor { get; set; }
+}
+
+public sealed class EmitirFacturaPagoRequest
+{
+    [Required, StringLength(2, MinimumLength = 2)]
+    public string FormaPago { get; set; } = "01";
+
+    [Range(0.01, 999999999)]
+    public decimal Monto { get; set; }
+    public bool EsCredito { get; set; }
+
+    [StringLength(80)] public string? LoteNumero { get; set; }
+    [StringLength(80)] public string? VoucherNumero { get; set; }
+    [StringLength(120)] public string? BancoNombre { get; set; }
+    [StringLength(120)] public string? NumeroReferencia { get; set; }
 }
 
 public sealed class EmitirFacturaDetalleRequest

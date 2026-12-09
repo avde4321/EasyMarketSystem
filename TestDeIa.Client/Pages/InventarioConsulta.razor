@@ -1,5 +1,6 @@
 @page "/inventario/consulta"
 @attribute [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+@using TestDeIa.Shared.Security
 
 <PageTitle>Analisis de inventario</PageTitle>
 
@@ -90,7 +91,11 @@
                                 <td data-label="Valor total">$ @((producto.StockActual * producto.CostoPromedio).ToString("0.00"))</td>
                                 <td data-label="Estado"><span class="status-pill @GetStockBadgeClass(producto)">@GetStockStatus(producto)</span></td>
                                 <td data-label="Acciones" class="row-actions">
-                                    <button class="ghost-button" type="button" @onclick="() => OpenKardexModalAsync(producto)">Ver Kardex</button>
+                                    <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                                        <Authorized>
+                                            <button class="ghost-button" type="button" @onclick="() => OpenKardexModalAsync(producto)">Ver Kardex</button>
+                                        </Authorized>
+                                    </AuthorizeView>
                                 </td>
                             </tr>
                         }

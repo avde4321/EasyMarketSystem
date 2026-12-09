@@ -15,6 +15,7 @@ public sealed class FacturaRideReportModel
     public string EmisorRazonSocial { get; init; } = string.Empty;
     public string EmisorNombreComercial { get; init; } = string.Empty;
     public string EmisorRuc { get; init; } = string.Empty;
+    public string RucProveedorSoftware { get; init; } = string.Empty;
     public string EmisorDireccionMatriz { get; init; } = string.Empty;
     public string EmisorDireccionSucursal { get; init; } = string.Empty;
     public string AmbienteSri { get; init; } = string.Empty;

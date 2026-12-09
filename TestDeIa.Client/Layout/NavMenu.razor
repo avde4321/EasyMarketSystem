@@ -5,10 +5,12 @@
 <div class="nav-shell @(IsCollapsed ? "is-collapsed" : string.Empty)">
     <div class="brand-row">
         <a class="brand" href="">
-            <img class="brand-mark-image" src="brand/easymarket-mark.svg" alt="EasyMarket Systems" />
+            <img class="brand-mark-image @(CompanyLogoDataUrl is null ? string.Empty : "tenant-brand-mark")"
+                 src="@(CompanyLogoDataUrl ?? "brand/easymarket-mark.svg")"
+                 alt="@(CompanyName ?? "EasyMarket Systems")" />
             <span class="brand-text">
-                <strong>EasyMarket</strong>
-                <small>Systems CRM</small>
+                <strong>@(CompanyName ?? "EasyMarket")</strong>
+                <small>@(CompanyName is null ? "Systems CRM" : "Sistema de gestión")</small>
             </span>
         </a>
         <button class="collapse-button" title="@(IsCollapsed ? "Expandir menú" : "Contraer menú")" aria-label="@(IsCollapsed ? "Expandir menú" : "Contraer menú")" aria-expanded="@(!IsCollapsed)" @onclick="OnToggle">
@@ -75,6 +77,15 @@
                             </svg>
                         </span>
                         <span class="nav-text">Inicio</span>
+                    </NavLink>
+                    <NavLink class="nav-link nav-link-root" href="alertas" title="Alertas preventivas">
+                        <span class="nav-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" class="icon-svg">
+                                <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                <path d="M10 21h4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                            </svg>
+                        </span>
+                        <span class="nav-text">Alertas</span>
                     </NavLink>
                 </Authorized>
             </AuthorizeView>
@@ -310,6 +321,22 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="inventario/reposicion" title="Sugerencias de reposición">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M4 18h16M6 15l4-4 3 2 5-6M15 7h3v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
+                                            <span class="nav-text">Sugerencias de reposición</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.InventarioManage">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="inventario/conteo-ciclico" title="Toma física y conteo cíclico">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M5 5h14v14H5zM8 9h8M8 12h5M8 15h3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
+                                            <span class="nav-text">Toma física y conteo</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioStockConsultar">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="inventario/stock" title="Existencias por bodega">
@@ -375,6 +402,20 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.ComprasRegistrar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="compras/sri-recibidos" title="Conciliación SRI recibidos">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                    <path d="M9 8.5h6M9 12h4M9 15.5h3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                                    <path d="m14 15.5 1.5 1.5 2.5-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Conciliación SRI</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasLiquidaciones">
                                     <Authorized>
                                         <NavLink class="nav-sublink" href="compras/liquidaciones" title="Liquidaciones">
@@ -427,6 +468,19 @@
                                                 </svg>
                                             </span>
                                             <span class="nav-text">Cuentas por pagar</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.ComprasCuentasPorPagar">
+                                    <Authorized>
+                                        <NavLink class="nav-sublink" href="cobranza" title="Cobranza clientes">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
+                                                    <path d="M15.2 8.8c-.5-.5-1.3-.8-2.3-.8-1.3 0-2.2.6-2.2 1.5 0 2.4 4.6.9 4.6 3.5 0 1-.9 1.8-2.4 1.8-1.1 0-2-.4-2.6-1M12 6.5v11" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Cobranza clientes</span>
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
@@ -582,6 +636,15 @@
                                                 </svg>
                                             </span>
                                             <span class="nav-text">IVA mensual</span>
+                                        </NavLink>
+                                        <NavLink class="nav-sublink" href="financiero/preliquidacion-sri" title="Pre-liquidación 103 / 104">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                                <svg viewBox="0 0 24 24" class="icon-svg">
+                                                    <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
+                                                    <path d="M9 8h6M9 11.5h6M9 15h2M14 15h2" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
+                                                </svg>
+                                            </span>
+                                            <span class="nav-text">Pre-liquidación 103 / 104</span>
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
@@ -823,6 +886,10 @@
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">WA</span>
                                             <span class="nav-text">WhatsApp Business</span>
                                         </NavLink>
+                                        <NavLink class="nav-sublink" href="configuracion/integraciones-api" title="Integraciones API y Webhooks">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">API</span>
+                                            <span class="nav-text">Integraciones API y Webhooks</span>
+                                        </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.CatalogosAdministrar">
@@ -837,6 +904,10 @@
                                                 </svg>
                                             </span>
                                             <span class="nav-text">Catalogos</span>
+                                        </NavLink>
+                                        <NavLink class="nav-sublink" href="configuracion/precios" title="Listas de precios y promociones">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true">%</span>
+                                            <span class="nav-text">Precios y promociones</span>
                                         </NavLink>
                                         <NavLink class="nav-sublink" href="sri/catalogo-errores" title="Errores SRI">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
@@ -858,6 +929,22 @@
                 </Authorized>
             </AuthorizeView>
             }
+            <AuthorizeView Policy="@SecurityPolicyNames.ContabilidadConsolidada">
+                <Authorized>
+                    <NavLink class="nav-link" href="estudio-contable" title="Tablero de estudio contable">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M4 19h16M6 16V9m6 7V5m6 11v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" /></svg></span>
+                        <span class="nav-text">Estudio contable</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                <Authorized>
+                    <NavLink class="nav-link" href="seguridad/auditoria-forense" title="Auditoría forense">
+                        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
+                        <span class="nav-text">Auditoría forense</span>
+                    </NavLink>
+                </Authorized>
+            </AuthorizeView>
         </div>
 
         <div class="nav-footer">
@@ -880,6 +967,8 @@
 
 @code {
     [Parameter] public bool AllowOperationalNavigation { get; set; } = true;
+    [Parameter] public string? CompanyLogoDataUrl { get; set; }
+    [Parameter] public string? CompanyName { get; set; }
     [Parameter]
     public bool IsCollapsed { get; set; }
 
@@ -940,13 +1029,13 @@
             "saas/solicitudes-pago" or "saas/dashboard" or "saas/consumo" => "saas",
             "personas" or "clientes" or "empleados" or "proveedores" => "comercial",
             "facturacion/pos" or "caja/control" => "operaciones",
-            "inventario" or "inventario/productos" or "inventario/consulta" or "inventario/bodegas" or "inventario/transferencias" or "inventario/activos-fijos" => "inventario",
+            "inventario" or "inventario/productos" or "inventario/consulta" or "inventario/bodegas" or "inventario/transferencias" or "inventario/activos-fijos" or "inventario/reposicion" or "inventario/conteo-ciclico" => "inventario",
             "compras/registrar" or "compras/liquidaciones" or "compras/cuentas-por-pagar" or "compras/estudio-mercado" or "compras/reporte-fisico-financiero" => "compras",
             "contabilidad/plan-cuentas" or "contabilidad/registro-asiento" or "contabilidad/libro-diario" or "contabilidad/libro-mayor" or "contabilidad/balance-general" or "contabilidad/estado-resultados" or "contabilidad/cierre-periodo" or "financiero/reportes/iva" or "facturacion/comisiones" => "contabilidad",
             "facturacion/monitor" => "sri",
             "reporteria/ventas" or "reporteria/compras-ventas" => "reporteria",
-            "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "catalogos" or "sri/catalogo-errores" => "configuracion",
-            "usuarios" or "seguridad/auditoria" => "seguridad",
+            "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "configuracion/integraciones-api" or "catalogos" or "sri/catalogo-errores" => "configuracion",
+            "usuarios" or "seguridad/auditoria" or "seguridad/auditoria-forense" => "seguridad",
             _ => expandedGroup
         };
     }

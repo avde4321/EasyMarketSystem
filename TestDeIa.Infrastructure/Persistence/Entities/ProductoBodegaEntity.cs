@@ -18,6 +18,14 @@ public sealed class ProductoBodegaEntity : ITenantEntity
 
     public decimal StockMaximo { get; set; }
 
+    public decimal StockObjetivo { get; set; }
+
+    public int DiasEntregaProveedor { get; set; }
+
+    public Guid? ProveedorId { get; set; }
+
+    public ProveedorEntity? Proveedor { get; set; }
+
     public bool EsActivo { get; set; } = true;
 
     public byte[] RowVersion { get; set; } = null!;

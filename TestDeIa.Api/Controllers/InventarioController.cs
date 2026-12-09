@@ -1,7 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TestDeIa.Application.Modules.Inventario.Ports.In;
+using TestDeIa.Infrastructure.Adapters.Out.Security;
+using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Shared.Requests.Inventario;
+using TestDeIa.Shared.Requests.Auditoria;
 using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Inventario;
 using TestDeIa.Shared.Security;
@@ -14,10 +18,14 @@ namespace TestDeIa.Api.Controllers;
 public sealed class InventarioController : ControllerBase
 {
     private readonly IInventarioUseCase inventarioUseCase;
+    private readonly ForensicAuditService forensicAuditService;
+    private readonly TestDeIaDbContext dbContext;
 
-    public InventarioController(IInventarioUseCase inventarioUseCase)
+    public InventarioController(IInventarioUseCase inventarioUseCase, ForensicAuditService forensicAuditService, TestDeIaDbContext dbContext)
     {
         this.inventarioUseCase = inventarioUseCase;
+        this.forensicAuditService = forensicAuditService;
+        this.dbContext = dbContext;
     }
 
     [HttpGet("bodegas")]
@@ -172,8 +180,27 @@ public sealed class InventarioController : ControllerBase
     {
         try
         {
+            var before = await inventarioUseCase.GetProductoByIdAsync(id, cancellationToken);
+            if (before is null) return NotFound();
+            var changedPrice = before.PrecioVenta != request.PrecioVenta;
+            var authorizer = changedPrice
+                ? await forensicAuditService.AuthorizeActionAsync("CambioPrecio", request.AutorizacionSupervisor, cancellationToken)
+                : Guid.Empty;
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var producto = await inventarioUseCase.UpdateProductoAsync(id, request, cancellationToken);
+            if (producto is not null && changedPrice)
+            {
+                await forensicAuditService.RecordAsync(authorizer, "CambioPrecio", "Producto", id,
+                    new { before.Codigo, before.Nombre, before.PrecioVenta },
+                    new { producto.Codigo, producto.Nombre, producto.PrecioVenta },
+                    HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
             return producto is null ? NotFound() : Ok(producto);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message });
         }
         catch (InvalidOperationException exception)
         {
@@ -183,7 +210,7 @@ public sealed class InventarioController : ControllerBase
 
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.KardexAvanzado)]
     [HttpGet("productos/{id:guid}/kardex")]
-    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetKardex(Guid id, [FromQuery] Guid? bodegaId = null, CancellationToken cancellationToken = default)
     {
         var movimientos = await inventarioUseCase.GetKardexAsync(id, bodegaId, cancellationToken);
@@ -223,8 +250,24 @@ public sealed class InventarioController : ControllerBase
     {
         try
         {
+            var before = await inventarioUseCase.GetProductoByIdAsync(id, cancellationToken);
+            if (before is null) return NotFound();
+            var authorizer = await forensicAuditService.AuthorizeActionAsync("AjusteInventario", request.AutorizacionSupervisor, cancellationToken);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var producto = await inventarioUseCase.AjustarStockAsync(id, request, cancellationToken);
+            if (producto is not null)
+            {
+                await forensicAuditService.RecordAsync(authorizer, "AjusteInventario", "Producto", id,
+                    new { before.Codigo, before.Nombre, before.StockActual },
+                    new { producto.Codigo, producto.Nombre, producto.StockActual, request.BodegaId, request.TipoMovimiento, request.Cantidad, request.Concepto },
+                    HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
             return producto is null ? NotFound() : Ok(producto);
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message });
         }
         catch (InvalidOperationException exception)
         {
@@ -353,6 +396,85 @@ public sealed class InventarioController : ControllerBase
         {
             return Conflict(new { message = exception.Message });
         }
+    }
+
+    [HttpGet("reposicion/sugerencias")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    public async Task<IActionResult> GetSugerenciasReposicion([FromQuery] Guid? bodegaId, [FromQuery] Guid? proveedorId, [FromQuery] int diasAnalisis = 30, [FromQuery] bool incluirTodos = false, CancellationToken cancellationToken = default)
+    {
+        try { return Ok(await inventarioUseCase.GetSugerenciasReposicionAsync(bodegaId, proveedorId, diasAnalisis, incluirTodos, cancellationToken)); }
+        catch (InvalidOperationException exception) { return BadRequest(new { message = exception.Message }); }
+    }
+
+    [HttpPut("productos/{id:guid}/reposicion")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> ActualizarParametrosReposicion(Guid id, [FromBody] ActualizarParametrosReposicionRequest request, CancellationToken cancellationToken)
+    {
+        try { return await inventarioUseCase.ActualizarParametrosReposicionAsync(id, request, cancellationToken) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPost("reposicion/orden-borrador")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> CrearOrdenCompraBorrador([FromBody] CrearOrdenCompraBorradorRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await inventarioUseCase.CrearOrdenCompraBorradorAsync(request, cancellationToken)); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPost("conteos")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> AbrirConteo([FromBody] AbrirConteoInventarioRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await inventarioUseCase.AbrirConteoInventarioAsync(request, cancellationToken)); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException) { return Conflict(new { message = "Ya existe un conteo abierto para esa bodega o no se pudo registrar la sesión." }); }
+    }
+
+    [HttpGet("conteos/{id:guid}")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    public async Task<IActionResult> GetConteo(Guid id, CancellationToken cancellationToken)
+    {
+        var conteo = await inventarioUseCase.GetConteoInventarioAsync(id, cancellationToken);
+        return conteo is null ? NotFound() : Ok(conteo);
+    }
+
+    [HttpGet("conteos/abiertos")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioView)]
+    public async Task<IActionResult> GetConteosAbiertos(CancellationToken cancellationToken)
+        => Ok(await inventarioUseCase.GetConteosInventarioAbiertosAsync(cancellationToken));
+
+    [HttpPut("conteos/captura")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> RegistrarConteo([FromBody] RegistrarConteoInventarioRequest request, CancellationToken cancellationToken)
+    {
+        try { return await inventarioUseCase.RegistrarConteoInventarioAsync(request, cancellationToken) ? NoContent() : NotFound(); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPost("conteos/{id:guid}/aprobar")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> AprobarConteo(Guid id, [FromBody] AutorizarAccionRequest authorization, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var before = await inventarioUseCase.GetConteoInventarioAsync(id, cancellationToken);
+            if (before is null) return NotFound();
+            var authorizedBy = await forensicAuditService.AuthorizeActionAsync("AjusteInventario", authorization, cancellationToken);
+            await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+            var conteo = await inventarioUseCase.AprobarConteoInventarioAsync(id, cancellationToken);
+            if (conteo is not null)
+            {
+                await forensicAuditService.RecordAsync(authorizedBy, "AjusteInventario", "ConteoInventario", id,
+                    new { before.Estado, Diferencias = before.Detalles.Select(item => new { item.ProductoId, item.StockTeorico, item.CantidadContada, item.Diferencia }) },
+                    new { conteo.Estado, conteo.UsuarioAprobacionId, Detalles = conteo.Detalles.Select(item => new { item.ProductoId, item.StockTeorico, item.CantidadContada, item.Diferencia }) },
+                    HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
+            return conteo is null ? NotFound() : Ok(conteo);
+        }
+        catch (UnauthorizedAccessException exception) { return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message }); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
     }
 
     [HttpPost("facturas/descontar-stock")]

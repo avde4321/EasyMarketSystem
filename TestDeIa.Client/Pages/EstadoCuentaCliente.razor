@@ -1,0 +1,45 @@
+@page "/estado-cuenta/{Token}"
+@attribute [AllowAnonymous]
+@using TestDeIa.Client.Services.Cobranza
+@using TestDeIa.Shared.Responses.Cobranza
+@inject PortalClienteApiClient PortalApi
+
+<PageTitle>Estado de cuenta</PageTitle>
+<section class="module-page public-statement-page">
+    <header class="module-header"><div><h1>Estado de cuenta</h1><p>Consulta saldos y documentos electrónicos emitidos para este cliente.</p></div></header>
+    @if (loading) { <section class="table-card empty-state">Validando enlace y cargando información…</section> }
+    else if (statement is null) { <section class="table-card"><h2>Enlace no disponible</h2><p>El enlace pudo vencer o ser revocado. Solicita uno nuevo a la empresa.</p></section> }
+    else
+    {
+        <section class="table-card">
+            <div class="statement-heading"><div><span>EMPRESA</span><h2>@statement.RazonSocialEmpresa</h2></div><div><span>CLIENTE</span><h2>@statement.NombreCliente</h2></div><div><span>CONSULTA</span><h2>@statement.GeneradoAt.ToLocalTime().ToString("g")</h2></div></div>
+            @if (statement.Facturas.Count == 0) { <div class="status-banner">No hay facturas pendientes de pago en este momento.</div> }
+            else
+            {
+                <div class="table-scroll"><table class="data-table responsive-table">
+                    <thead><tr><th>Comprobante</th><th>Emisión</th><th>Vencimiento</th><th>Total</th><th>Saldo</th><th>Estado</th><th>Documentos</th></tr></thead>
+                    <tbody>@foreach (var factura in statement.Facturas)
+                    {
+                        <tr><td data-label="Comprobante">@factura.NumeroComprobante</td><td data-label="Emisión">@factura.FechaEmision.ToLocalTime().ToString("d")</td><td data-label="Vencimiento">@factura.FechaVence.ToLocalTime().ToString("d")</td><td data-label="Total">@factura.MontoOriginal.ToString("C2")</td><td data-label="Saldo"><strong>@factura.SaldoActual.ToString("C2")</strong></td><td data-label="Estado">@factura.EstadoSri</td><td data-label="Documentos" class="row-actions"><a class="secondary-action" href="@RideUrl(factura.FacturaId)" target="_blank" rel="noopener noreferrer">RIDE PDF</a><a class="secondary-action" href="@XmlUrl(factura.FacturaId)" target="_blank" rel="noopener noreferrer">XML</a></td></tr>
+                    }</tbody>
+                </table></div>
+            }
+            <small class="statement-note">Este enlace es personal. Si recibiste esta página por error, puedes cerrarla.</small>
+        </section>
+    }
+</section>
+
+@code {
+    [Parameter] public string Token { get; set; } = string.Empty;
+    private CobranzaEstadoCuentaResponse? statement;
+    private bool loading = true;
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        try { statement = await PortalApi.ObtenerEstadoAsync(Token); }
+        catch (HttpRequestException) { statement = null; }
+        finally { loading = false; }
+    }
+    private string RideUrl(Guid id) => new Uri(PortalApi.BaseAddress, PortalApi.DescargarRideUrl(Token, id)).AbsoluteUri;
+    private string XmlUrl(Guid id) => new Uri(PortalApi.BaseAddress, PortalApi.DescargarXmlUrl(Token, id)).AbsoluteUri;
+}

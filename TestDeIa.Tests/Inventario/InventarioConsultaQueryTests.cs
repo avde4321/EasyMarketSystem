@@ -78,6 +78,52 @@ public sealed class InventarioConsultaQueryTests
     }
 
     [Fact]
+    public async Task ReplenishmentSuggestionsStayWithinActiveCompanyAndWarehouse()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        var repository = fixture.CreateInventoryRepository();
+        var stocks = await fixture.Db.ProductosBodega.Where(x => x.EmpresaId == fixture.Tenant.EmpresaId && x.BodegaId == fixture.SelectedWarehouseId).ToListAsync();
+        foreach (var stock in stocks)
+        {
+            stock.StockMinimo = 10m;
+            stock.StockObjetivo = 20m;
+            stock.DiasEntregaProveedor = 5;
+        }
+        await fixture.Db.SaveChangesAsync();
+
+        var suggestions = await repository.GetSugerenciasReposicionAsync(fixture.SelectedWarehouseId, null, 30, incluirTodos: false);
+
+        Assert.NotEmpty(suggestions);
+        Assert.All(suggestions, suggestion => Assert.Equal(fixture.SelectedWarehouseId, suggestion.BodegaId));
+        Assert.DoesNotContain(suggestions, suggestion => suggestion.Codigo == "B-001");
+    }
+
+    [Fact]
+    public async Task ApprovedCycleCountUpdatesStockAndCreatesKardexMovements()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Tenant.UserId = Guid.NewGuid();
+        var repository = fixture.CreateInventoryRepository();
+        var opened = await repository.AbrirConteoInventarioAsync(new TestDeIa.Shared.Requests.Inventario.AbrirConteoInventarioRequest { BodegaId = fixture.SelectedWarehouseId });
+        var counted = opened.Detalles.Select(item => new TestDeIa.Shared.Requests.Inventario.RegistrarConteoInventarioItemRequest
+        {
+            ProductoId = item.ProductoId,
+            CantidadContada = item.StockTeorico + 1m
+        }).ToList();
+        await repository.RegistrarConteoInventarioAsync(new TestDeIa.Shared.Requests.Inventario.RegistrarConteoInventarioRequest { ConteoId = opened.Id, Items = counted });
+
+        var approved = await repository.AprobarConteoInventarioAsync(opened.Id);
+
+        Assert.Equal("Aprobado", approved?.Estado);
+        Assert.Equal(counted.Count, await fixture.Db.KardexMovimientos.CountAsync(x => x.EmpresaId == fixture.Tenant.EmpresaId && x.Referencia == $"Conteo aprobado {opened.Id}"));
+        foreach (var item in counted)
+        {
+            var stock = await fixture.Db.ProductosBodega.SingleAsync(x => x.EmpresaId == fixture.Tenant.EmpresaId && x.BodegaId == fixture.SelectedWarehouseId && x.ProductoId == item.ProductoId);
+            Assert.Equal(item.CantidadContada, stock.StockActual);
+        }
+    }
+
+    [Fact]
     public async Task InventoryPageReducesMaterializedRowsComparedWithUnboundedGraphRead()
     {
         await using var fixture = await Fixture.CreateAsync(productCount: 180, stockRowsPerProduct: 3);
@@ -314,6 +360,7 @@ public sealed class SqliteInventoryTestModelCustomizer(ModelCustomizerDependenci
             {
                 property.ValueGenerated = ValueGenerated.Never;
                 property.IsConcurrencyToken = false;
+                property.SetDefaultValue(Array.Empty<byte>());
             }
         }
     }

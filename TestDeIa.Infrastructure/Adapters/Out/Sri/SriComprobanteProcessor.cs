@@ -9,6 +9,7 @@ using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Infrastructure.Adapters.Out.Facturacion;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Infrastructure.Persistence.Entities;
+using TestDeIa.Application.Modules.Pricing.Ports.In;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Sri;
 
@@ -19,6 +20,7 @@ public sealed class SriComprobanteProcessor(
     SriXadesBesSigner signer,
     SriDocumentSubmissionService submission,
     SriNotaCreditoXmlSchemaValidator schemaValidator,
+    ISaldoFavorService saldoFavorService,
     ILogger<SriComprobanteProcessor> logger) : ISriComprobanteProcessor
 {
     /// <summary>
@@ -68,6 +70,7 @@ public sealed class SriComprobanteProcessor(
 
         if (document.Estado == FacturaEstado.AUTORIZADO && !string.IsNullOrWhiteSpace(document.NumeroAutorizacion))
         {
+            await saldoFavorService.CreditAuthorizedCreditNoteAsync(item.EmpresaId, document.Id, cancellationToken);
             item.Estado = SriOutboxEstados.Autorizado;
             item.ProcessingNode = null;
             item.ProcessingStartedAt = null;
@@ -125,6 +128,8 @@ public sealed class SriComprobanteProcessor(
         item.ProcessingStartedAt = null;
         document.UpdatedAt = DateTimeOffset.UtcNow;
         if (finalState == SriEstadosComprobante.EnProceso) document.Estado = FacturaEstado.PENDIENTE;
+        if (finalState == SriEstadosComprobante.Autorizado)
+            await saldoFavorService.CreditAuthorizedCreditNoteAsync(item.EmpresaId, document.Id, cancellationToken);
         logger.LogInformation("Nota de crédito procesada. EmpresaId: {EmpresaId}, UsuarioId: {UsuarioId}, DocumentoId: {DocumentoId}, Estado: {Estado}",
             item.EmpresaId, null, document.Id, finalState);
         return new SriOutboxProcessingResult { Succeeded = finalState == SriEstadosComprobante.Autorizado,

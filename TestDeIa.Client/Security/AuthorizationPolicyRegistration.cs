@@ -20,5 +20,9 @@ internal static class AuthorizationPolicyRegistration
                     SecurityAuthorizationRules.HasAnyPermissionForClient(context.User, requiredPermissions));
             });
         }
+
+        options.AddPolicy(SecurityPolicyNames.DatosSensiblesEmpresa, builder => builder
+            .RequireAuthenticatedUser()
+            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
     }
 }

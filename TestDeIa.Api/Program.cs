@@ -49,6 +49,10 @@ builder.Services.AddControllers();
 builder.Services.AddSingleton<SimpleRidePdfRenderer>();
 builder.Services.AddScoped<ProformaRidePdfService>();
 builder.Services.AddOpenApi();
+if (!builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddHostedService<TestDeIa.Api.Messaging.CobranzaReminderWorker>();
+}
 if (args.Contains("--bootstrap-superadmin", StringComparer.OrdinalIgnoreCase))
 {
     // Modo de instalación local: no arranca Kestrel ni ningún BackgroundService/SRI.
@@ -84,12 +88,30 @@ builder.Services.AddRateLimiter(options =>
         limiter.QueueLimit = 0;
         limiter.AutoReplenishment = true;
     });
+    options.AddPolicy("public-client-portal", context =>
+        RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:RateLimiting:PublicPortalPermitLimit", 60),
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
     options.AddFixedWindowLimiter(SecurityRateLimitPolicyNames.WebhookPago, limiter =>
     {
         limiter.PermitLimit = builder.Configuration.GetValue("Security:RateLimiting:WebhookPagoPermitLimit", 60);
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
         limiter.AutoReplenishment = true;
+    });
+    options.AddPolicy("external-api", context =>
+    {
+        var keyId = context.User.FindFirst(TestDeIa.Api.Security.ApiKeyAuthenticationDefaults.KeyIdClaim)?.Value;
+        var partition = string.IsNullOrWhiteSpace(keyId) ? $"ip:{context.Connection.RemoteIpAddress}" : $"key:{keyId}";
+        return RateLimitPartition.GetFixedWindowLimiter(partition, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = builder.Configuration.GetValue("Security:RateLimiting:ExternalApiPermitLimit", 120),
+            Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        });
     });
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
@@ -176,11 +198,14 @@ builder.Services
             }
         };
     });
+builder.Services.AddAuthentication()
+    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TestDeIa.Api.Security.ApiKeyAuthenticationHandler>(TestDeIa.Api.Security.ApiKeyAuthenticationDefaults.Scheme, _ => { });
 
 builder.Services.AddApiComposition(builder.Configuration);
 if (!builder.Environment.IsEnvironment("Testing"))
 {
     builder.Services.AddHostedService<TestDeIa.Api.Messaging.FacturacionWhatsAppNotifier>();
+    builder.Services.AddHostedService<TestDeIa.Api.Messaging.WebhookDeliveryWorker>();
 }
 
 var app = builder.Build();

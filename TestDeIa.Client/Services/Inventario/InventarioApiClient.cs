@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using TestDeIa.Shared.Requests.Inventario;
+using TestDeIa.Shared.Requests.Auditoria;
 using TestDeIa.Shared.Responses.Common;
 using TestDeIa.Shared.Responses.Inventario;
 
@@ -196,6 +197,58 @@ public sealed class InventarioApiClient
         }
 
         return (false, "No se pudo procesar la toma fisica.", null);
+    }
+
+    public async Task<IReadOnlyCollection<SugerenciaReposicionResponse>> GetSugerenciasReposicionAsync(Guid? bodegaId, Guid? proveedorId, int dias = 30, bool incluirTodos = false)
+    {
+        var query = $"api/inventario/reposicion/sugerencias?diasAnalisis={dias}&incluirTodos={incluirTodos}";
+        if (bodegaId.HasValue) query += $"&bodegaId={bodegaId.Value}";
+        if (proveedorId.HasValue) query += $"&proveedorId={proveedorId.Value}";
+        return await httpClient.GetFromJsonAsync<IReadOnlyCollection<SugerenciaReposicionResponse>>(query) ?? [];
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage, CrearOrdenCompraBorradorResponse? Data)> CrearOrdenCompraBorradorAsync(CrearOrdenCompraBorradorRequest request)
+    {
+        var response = await httpClient.PostAsJsonAsync("api/inventario/reposicion/orden-borrador", request);
+        if (response.IsSuccessStatusCode) return (true, null, await response.Content.ReadFromJsonAsync<CrearOrdenCompraBorradorResponse>());
+        return (false, await ReadErrorAsync(response), null);
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage)> ActualizarParametrosReposicionAsync(Guid productoId, ActualizarParametrosReposicionRequest request)
+    {
+        var response = await httpClient.PutAsJsonAsync($"api/inventario/productos/{productoId}/reposicion", request);
+        return response.IsSuccessStatusCode ? (true, null) : (false, await ReadErrorAsync(response));
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage, ConteoInventarioResponse? Data)> AbrirConteoAsync(AbrirConteoInventarioRequest request)
+    {
+        var response = await httpClient.PostAsJsonAsync("api/inventario/conteos", request);
+        if (response.IsSuccessStatusCode) return (true, null, await response.Content.ReadFromJsonAsync<ConteoInventarioResponse>());
+        return (false, await ReadErrorAsync(response), null);
+    }
+
+    public Task<ConteoInventarioResponse?> GetConteoAsync(Guid id) => httpClient.GetFromJsonAsync<ConteoInventarioResponse>($"api/inventario/conteos/{id}");
+
+    public async Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosAbiertosAsync() =>
+        await httpClient.GetFromJsonAsync<IReadOnlyCollection<ConteoInventarioResponse>>("api/inventario/conteos/abiertos") ?? [];
+
+    public async Task<(bool Succeeded, string? ErrorMessage)> RegistrarConteoAsync(RegistrarConteoInventarioRequest request)
+    {
+        var response = await httpClient.PutAsJsonAsync("api/inventario/conteos/captura", request);
+        return response.IsSuccessStatusCode ? (true, null) : (false, await ReadErrorAsync(response));
+    }
+
+    public async Task<(bool Succeeded, string? ErrorMessage, ConteoInventarioResponse? Data)> AprobarConteoAsync(Guid id, AutorizarAccionRequest authorization)
+    {
+        var response = await httpClient.PostAsJsonAsync($"api/inventario/conteos/{id}/aprobar", authorization);
+        if (response.IsSuccessStatusCode) return (true, null, await response.Content.ReadFromJsonAsync<ConteoInventarioResponse>());
+        return (false, await ReadErrorAsync(response), null);
+    }
+
+    private static async Task<string> ReadErrorAsync(HttpResponseMessage response)
+    {
+        try { return (await response.Content.ReadFromJsonAsync<ApiError>())?.Message ?? "No se pudo completar la operación."; }
+        catch { return "No se pudo completar la operación."; }
     }
 
     private static async Task<(bool Succeeded, string? ErrorMessage)> BuildResultAsync(HttpResponseMessage response)

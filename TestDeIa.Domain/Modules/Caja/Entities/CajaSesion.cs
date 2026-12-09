@@ -68,4 +68,5 @@ public sealed class CajaSesion
     public Guid UsuarioCreacionId { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
     public Guid? UsuarioModificacionId { get; set; }
+    public IReadOnlyCollection<CajaConteoDeclarado> DetallesCierre { get; set; } = [];
 }

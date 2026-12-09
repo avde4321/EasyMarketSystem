@@ -38,6 +38,7 @@ public sealed class FacturaRideRdlcRenderer
                 CreateParameter("EmisorRazonSocial", model.EmisorRazonSocial),
                 CreateParameter("EmisorNombreComercial", model.EmisorNombreComercial),
                 CreateParameter("EmisorRuc", model.EmisorRuc),
+                CreateParameter("RucProveedorSoftware", model.RucProveedorSoftware),
                 CreateParameter("EmisorDireccionMatriz", model.EmisorDireccionMatriz),
                 CreateParameter("EmisorDireccionSucursal", model.EmisorDireccionSucursal),
                 CreateParameter("AmbienteSri", model.AmbienteSri),

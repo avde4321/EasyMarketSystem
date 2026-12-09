@@ -102,6 +102,58 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("ActivosFijos", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ApiKeyEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ExpiraAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("HashLlave")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PrefijoVisible")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<DateTimeOffset?>("RevocadaAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ScopesJson")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HashLlave")
+                        .IsUnique();
+
+                    b.HasIndex("EmpresaId", "PrefijoVisible")
+                        .IsUnique();
+
+                    b.ToTable("ApiKeys", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.AsientoContableEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -175,6 +227,67 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("AsientosDetalle", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.AuditoriaForenseEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("CorrelationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("DireccionIp")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid?>("EntidadId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("FechaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UsuarioAutorizadorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UsuarioEjecutorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ValoresAntesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ValoresDespuesJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioAutorizadorId");
+
+                    b.HasIndex("UsuarioEjecutorId");
+
+                    b.HasIndex("EmpresaId", "FechaUtc");
+
+                    b.HasIndex("EmpresaId", "Accion", "FechaUtc");
+
+                    b.ToTable("AuditoriaForense", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.BodegaEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -221,6 +334,44 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Bodegas", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CajaCierreDetalleEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CajaSesionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CodigoMedioPago")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2)");
+
+                    b.Property<decimal>("Denominacion")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("MontoDeclarado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
+
+                    b.HasIndex("EmpresaId", "CajaSesionId");
+
+                    b.ToTable("CajaCierreDetalles", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CajaMovimientoEntity", b =>
@@ -1160,6 +1311,79 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("Clientes", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CobranzaGestionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Canal")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ClaveIdempotencia")
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Etapa")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("FacturaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("FechaGestion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateOnly?>("PromesaFechaPago")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("PromesaMonto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Resultado")
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
+
+                    b.Property<string>("TipoGestion")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("EmpresaId", "ClaveIdempotencia")
+                        .IsUnique()
+                        .HasFilter("[ClaveIdempotencia] IS NOT NULL");
+
+                    b.HasIndex("EmpresaId", "ClienteId", "FechaGestion");
+
+                    b.HasIndex("EmpresaId", "FacturaId", "FechaGestion");
+
+                    b.ToTable("CobranzaGestiones", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ColaProcesamientoSriEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1865,6 +2089,98 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("ComprobantesRetencion", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioDetalleEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("CantidadContada")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("ConteoInventarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Diferencia")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("StockTeorico")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("ConteoInventarioId", "ProductoId")
+                        .IsUnique();
+
+                    b.ToTable("ConteosInventarioDetalle", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BodegaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Concepto")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("FechaApertura")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("FechaAprobacion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Observacion")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("UsuarioAperturaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("UsuarioAprobacionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BodegaId");
+
+                    b.HasIndex("EmpresaId", "BodegaId")
+                        .IsUnique()
+                        .HasFilter("[Estado] = 'Abierto'");
+
+                    b.HasIndex("EmpresaId", "Estado", "FechaApertura");
+
+                    b.ToTable("ConteosInventario", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CuentaBancariaEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2197,6 +2513,135 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("Empleados", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAlertaConfiguracionEntity", b =>
+                {
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CertificadoAvisoDias")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30);
+
+                    b.Property<int>("RetencionPlazoDias")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
+                    b.Property<int>("SriPendienteHoras")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(2);
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EmpresaId");
+
+                    b.ToTable("EmpresaAlertaConfiguraciones", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAlertaEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Clave")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<string>("Detalle")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("DetectadaAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Enlace")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Modulo")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("ReferenciaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RevisadaAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Severidad")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("nvarchar(180)");
+
+                    b.Property<DateTimeOffset>("UltimaEvaluacionAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Clave")
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 'Resuelta'");
+
+                    b.HasIndex("EmpresaId", "Estado", "Severidad", "UltimaEvaluacionAt");
+
+                    b.ToTable("EmpresaAlertas", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAuditoriaConfiguracionEntity", b =>
+                {
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DescuentoMaximoSinAprobacion")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(9, 4)
+                        .HasColumnType("decimal(9,4)")
+                        .HasDefaultValue(10m);
+
+                    b.Property<bool>("RequerirPinParaAjusteInventario")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RequerirPinParaAnulacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RequerirPinParaCambioPrecio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EmpresaId");
+
+                    b.ToTable("EmpresaAuditoriaConfiguraciones", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaClienteEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2250,6 +2695,48 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("EmpresasCliente", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaCobranzaConfiguracionEntity", b =>
+                {
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AutomatizacionHabilitada")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("DiasAvisoPrevio")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(3);
+
+                    b.Property<int>("DiasCreditoPorDefecto")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("DiasFrecuenciaMora")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(7);
+
+                    b.Property<int>("DiasVigenciaToken")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30);
+
+                    b.Property<bool>("EnviarEmail")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("EnviarWhatsApp")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EmpresaId");
+
+                    b.ToTable("EmpresaCobranzaConfiguraciones", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaConfiguracionServiciosEntity", b =>
@@ -2579,6 +3066,35 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("EmpresaSmtpConfiguraciones", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaSupervisorPinEntity", b =>
+                {
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UsuarioSupervisorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PinHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.HasKey("EmpresaId", "UsuarioSupervisorId");
+
+                    b.HasIndex("UsuarioSupervisorId");
+
+                    b.HasIndex("EmpresaId", "UsuarioSupervisorId")
+                        .IsUnique();
+
+                    b.ToTable("EmpresaSupervisorPins", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EstudioMercadoCompraEntity", b =>
@@ -3172,6 +3688,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("EsCredito")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("FacturaId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3530,6 +4051,81 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Prioridad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SegmentoCliente")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly>("VigenteDesde")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("VigenteHasta")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "IsActive", "SegmentoCliente", "VigenteDesde", "VigenteHasta", "Prioridad");
+
+                    b.ToTable("ListasPrecio", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioReglaEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CantidadMinima")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ListaPrecioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PrecioUnitario")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ListaPrecioId");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("EmpresaId", "ListaPrecioId", "ProductoId", "CantidadMinima")
+                        .IsUnique();
+
+                    b.ToTable("ListaPrecioReglas", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.MemoriaAnalisisFiscalEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3684,6 +4280,67 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmpresaId", "Fecha");
 
                     b.ToTable("NumeracionHistorial", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.OrdenCompraBorradorDetalleEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CantidadSugerida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrdenCompraBorradorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrdenCompraBorradorId");
+
+                    b.HasIndex("ProductoId");
+
+                    b.ToTable("OrdenesCompraBorradorDetalle", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.OrdenCompraBorradorEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BodegaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("ProveedorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UsuarioCreacionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "Estado", "FechaCreacion");
+
+                    b.ToTable("OrdenesCompraBorrador", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PagoCxPEntity", b =>
@@ -3942,6 +4599,46 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("PersonasNaturales", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PortalClienteTokenEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ExpiraAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("RevocadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenProtegido")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid?>("UsuarioCreacionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "ClienteId")
+                        .IsUnique()
+                        .HasFilter("[RevocadoAt] IS NULL");
+
+                    b.HasIndex("EmpresaId", "ClienteId", "ExpiraAt", "RevocadoAt");
+
+                    b.ToTable("PortalClienteTokens", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ProductoBodegaEntity", b =>
                 {
                     b.Property<Guid>("ProductoId")
@@ -3950,6 +4647,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BodegaId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("DiasEntregaProveedor")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid>("EmpresaId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3957,6 +4659,9 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
+
+                    b.Property<Guid?>("ProveedorId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -3982,9 +4687,17 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasColumnType("decimal(18,4)")
                         .HasDefaultValue(0m);
 
+                    b.Property<decimal>("StockObjetivo")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)")
+                        .HasDefaultValue(0m);
+
                     b.HasKey("ProductoId", "BodegaId");
 
                     b.HasIndex("BodegaId");
+
+                    b.HasIndex("ProveedorId");
 
                     b.HasIndex("EmpresaId", "BodegaId");
 
@@ -4217,6 +4930,80 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmpresaId", "Estado", "FechaEmision");
 
                     b.ToTable("Proformas", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioDetalleEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("CantidadRequerida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PromocionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductoId");
+
+                    b.HasIndex("PromocionId");
+
+                    b.HasIndex("EmpresaId", "PromocionId", "ProductoId")
+                        .IsUnique();
+
+                    b.ToTable("PromocionPrecioDetalles", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("SegmentoCliente")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("TipoBeneficio")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("ValorBeneficio")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset>("VigenteDesde")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("VigenteHasta")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "IsActive", "VigenteDesde", "VigenteHasta");
+
+                    b.ToTable("PromocionesPrecio", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ProveedorEntity", b =>
@@ -4547,6 +5334,89 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SaldoFavorCuentaEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("SaldoActual")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "ClienteId")
+                        .IsUnique();
+
+                    b.ToTable("SaldoFavorCuentas", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SaldoFavorMovimientoEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ClaveIdempotencia")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CuentaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("FacturaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("NotaCreditoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("SaldoPosterior")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CuentaId");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("EmpresaId", "ClaveIdempotencia")
+                        .IsUnique();
+
+                    b.HasIndex("EmpresaId", "ClienteId", "CreatedAt");
+
+                    b.ToTable("SaldoFavorMovimientos", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SecurityAuditLogEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4801,6 +5671,27 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             Descripcion = "Consulta de reportes detallados y proyecciones de ventas.",
                             Modulo = "Reporteria",
                             NombrePermiso = "reporteria.ventas"
+                        },
+                        new
+                        {
+                            Id = "contabilidad.consolidada",
+                            Descripcion = "Panel multiempresa para estudio contable con empresas asignadas.",
+                            Modulo = "Contabilidad",
+                            NombrePermiso = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            Id = "seguridad.aprobar-acciones",
+                            Descripcion = "Autorizar acciones sensibles mediante PIN de supervisor.",
+                            Modulo = "Seguridad",
+                            NombrePermiso = "seguridad.aprobar-acciones"
+                        },
+                        new
+                        {
+                            Id = "auditoria.forense.consultar",
+                            Descripcion = "Consulta la bitácora forense inmutable de la empresa.",
+                            Modulo = "Seguridad",
+                            NombrePermiso = "auditoria.forense.consultar"
                         });
                 });
 
@@ -4952,6 +5843,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "seguridad.aprobar-acciones"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "auditoria.forense.consultar"
+                        },
+                        new
+                        {
                             RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
                             PermisoId = "dashboard.ver"
                         },
@@ -5082,6 +5988,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "seguridad.aprobar-acciones"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "auditoria.forense.consultar"
+                        },
+                        new
+                        {
                             RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
                             PermisoId = "dashboard.ver"
                         },
@@ -5204,6 +6125,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
                             PermisoId = "reporteria.ventas"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "seguridad.aprobar-acciones"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "auditoria.forense.consultar"
                         },
                         new
                         {
@@ -5334,6 +6270,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
                             PermisoId = "reporteria.ventas"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "seguridad.aprobar-acciones"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "auditoria.forense.consultar"
                         },
                         new
                         {
@@ -5499,6 +6450,16 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("66666666-6666-6666-6666-666666666666"),
                             PermisoId = "reporteria.ventas"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("66666666-6666-6666-6666-666666666666"),
+                            PermisoId = "contabilidad.consolidada"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("66666666-6666-6666-6666-666666666666"),
+                            PermisoId = "auditoria.forense.consultar"
                         });
                 });
 
@@ -5607,6 +6568,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("IsDefault")
                         .HasColumnType("bit");
 
@@ -5622,6 +6588,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             SecurityUserId = new Guid("11111111-1111-1111-1111-111111111111"),
                             EmpresaId = new Guid("22222222-2222-2222-2222-222222222222"),
                             CreatedAt = new DateTimeOffset(new DateTime(2026, 6, 23, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsActive = true,
                             IsDefault = true
                         });
                 });
@@ -5850,6 +6817,140 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriComprobanteRecibidoEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("BaseIva0")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("BaseIva15")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("BaseIva5")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("BaseIva8")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("ClaveAcceso")
+                        .IsRequired()
+                        .HasMaxLength(49)
+                        .HasColumnType("nvarchar(49)");
+
+                    b.Property<string>("CodigoDocumento")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<Guid?>("CompraId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("EsAnulado")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("EstadoConciliacion")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("FacturaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("FechaEmision")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("IvaTotal")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<Guid>("LoteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NumeroAutorizacion")
+                        .HasMaxLength(49)
+                        .HasColumnType("nvarchar(49)");
+
+                    b.Property<string>("NumeroDocumento")
+                        .IsRequired()
+                        .HasMaxLength(17)
+                        .HasColumnType("nvarchar(17)");
+
+                    b.Property<string>("NumeroDocumentoSustento")
+                        .HasMaxLength(17)
+                        .HasColumnType("nvarchar(17)");
+
+                    b.Property<string>("ObservacionConciliacion")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("RazonSocialEmisor")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid?>("RetencionEmitidaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("RetencionIvaRecibida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<decimal>("RetencionRentaRecibida")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<string>("RucEmisor")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("RucReceptor")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<byte>("TipoDocumento")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("XmlContenido")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompraId");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("LoteId");
+
+                    b.HasIndex("RetencionEmitidaId");
+
+                    b.HasIndex("EmpresaId", "ClaveAcceso")
+                        .IsUnique();
+
+                    b.HasIndex("EmpresaId", "EstadoConciliacion", "FechaEmision");
+
+                    b.ToTable("SriComprobantesRecibidos", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriEstadoComprobanteEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -6027,6 +7128,42 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("SriHistorialEstadosComprobante", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriRecibidoLoteEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CantidadArchivos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ComprobantesProcesados")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Errores")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("FechaImportacion")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NombreArchivo")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<Guid?>("UsuarioImportacionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "FechaImportacion");
+
+                    b.ToTable("SriRecibidoLotes", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.TransaccionPagoDigitalEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6181,6 +7318,111 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("TransferenciasInventario", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WebhookDeliveryEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("EntregadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Evento")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PayloadJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("ProximoIntentoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("RespuestaHttp")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RespuestaResumen")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("SubscriptionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubscriptionId");
+
+                    b.HasIndex("Estado", "ProximoIntentoAt");
+
+                    b.HasIndex("EmpresaId", "SubscriptionId", "EventId")
+                        .IsUnique();
+
+                    b.ToTable("WebhookDeliveries", (string)null);
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WebhookSubscriptionEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("EventosJson")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SecretoProtegido")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("UrlDestino")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmpresaId", "IsActive");
+
+                    b.ToTable("WebhookSubscriptions", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WhatsAppNotificacionLogEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6247,6 +7489,15 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("CompraDetalle");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ApiKeyEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.AsientoDetalleEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.AsientoContableEntity", "AsientoContable")
@@ -6264,6 +7515,36 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("AsientoContable");
 
                     b.Navigation("CuentaContable");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.AuditoriaForenseEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioAutorizadorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioEjecutorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CajaCierreDetalleEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.CajaSesionEntity", null)
+                        .WithMany("DetallesCierre")
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CajaMovimientoEntity", b =>
@@ -6333,6 +7614,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Persona");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CobranzaGestionEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.FacturaEntity", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CompraDetalleEntity", b =>
@@ -6424,6 +7720,36 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioDetalleEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioEntity", "Conteo")
+                        .WithMany("Detalles")
+                        .HasForeignKey("ConteoInventarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ProductoEntity", "Producto")
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conteo");
+
+                    b.Navigation("Producto");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.BodegaEntity", "Bodega")
+                        .WithMany()
+                        .HasForeignKey("BodegaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bodega");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CuentaBancariaEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.CuentaContableEntity", "CuentaContable")
@@ -6483,6 +7809,42 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Persona");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAlertaConfiguracionEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAlertaEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaAuditoriaConfiguracionEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaCobranzaConfiguracionEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaConfiguracionServiciosEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", "Empresa")
@@ -6518,6 +7880,21 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("EmpresaId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaSupervisorPinEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioSupervisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -6594,7 +7971,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.FacturaEntity", "Factura")
-                        .WithMany()
+                        .WithMany("Pagos")
                         .HasForeignKey("FacturaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -6682,6 +8059,32 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Producto");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioReglaEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioEntity", "ListaPrecio")
+                        .WithMany("Reglas")
+                        .HasForeignKey("ListaPrecioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ProductoEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ListaPrecio");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.MovimientoTesoreriaEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.AsientoContableEntity", "AsientoContable")
@@ -6731,6 +8134,23 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.OrdenCompraBorradorDetalleEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.OrdenCompraBorradorEntity", "Orden")
+                        .WithMany("Detalles")
+                        .HasForeignKey("OrdenCompraBorradorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ProductoEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Orden");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PagoCxPEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.CuentaContableEntity", "CuentaContableSalida")
@@ -6749,6 +8169,15 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("CuentaPorPagar");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PortalClienteTokenEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ProductoBodegaEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.BodegaEntity", "Bodega")
@@ -6763,9 +8192,16 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ProveedorEntity", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Bodega");
 
                     b.Navigation("Producto");
+
+                    b.Navigation("Proveedor");
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ProformaDetalleEntity", b =>
@@ -6813,6 +8249,32 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioDetalleEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ProductoEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ProductoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioEntity", "Promocion")
+                        .WithMany("Detalles")
+                        .HasForeignKey("PromocionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Promocion");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -6873,6 +8335,35 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Empresa");
 
                     b.Navigation("Plan");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SaldoFavorCuentaEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SaldoFavorMovimientoEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SaldoFavorCuentaEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CuentaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.FacturaEntity", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SecurityRolPermisoEntity", b =>
@@ -6968,6 +8459,32 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriComprobanteRecibidoEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.CompraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("CompraId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.FacturaEntity", null)
+                        .WithMany()
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SriRecibidoLoteEntity", "Lote")
+                        .WithMany("Comprobantes")
+                        .HasForeignKey("LoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.ComprobanteRetencionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RetencionEmitidaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Lote");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriHistorialEstadoComprobanteEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SriEstadoComprobanteEntity", "EstadoAnterior")
@@ -7050,6 +8567,32 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("BodegaOrigen");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WebhookDeliveryEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.WebhookSubscriptionEntity", "Subscription")
+                        .WithMany()
+                        .HasForeignKey("SubscriptionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WebhookSubscriptionEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.WhatsAppNotificacionLogEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", "Empresa")
@@ -7077,6 +8620,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("TransferenciasOrigen");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CajaSesionEntity", b =>
+                {
+                    b.Navigation("DetallesCierre");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CatalogoEntity", b =>
                 {
                     b.Navigation("Items");
@@ -7098,6 +8646,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ComprobanteRetencionEntity", b =>
+                {
+                    b.Navigation("Detalles");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ConteoInventarioEntity", b =>
                 {
                     b.Navigation("Detalles");
                 });
@@ -7133,6 +8686,8 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Detalles");
 
                     b.Navigation("EventosSri");
+
+                    b.Navigation("Pagos");
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.GeoCiudadEntity", b =>
@@ -7150,9 +8705,19 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Provincias");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ListaPrecioEntity", b =>
+                {
+                    b.Navigation("Reglas");
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.MovimientoTesoreriaEntity", b =>
                 {
                     b.Navigation("ExtractosConciliados");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.OrdenCompraBorradorEntity", b =>
+                {
+                    b.Navigation("Detalles");
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PersonaEntity", b =>
@@ -7174,6 +8739,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ProformaEntity", b =>
+                {
+                    b.Navigation("Detalles");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.PromocionPrecioEntity", b =>
                 {
                     b.Navigation("Detalles");
                 });
@@ -7200,6 +8770,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("EmpresasAcceso");
 
                     b.Navigation("UserRoles");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.SriRecibidoLoteEntity", b =>
+                {
+                    b.Navigation("Comprobantes");
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.TransferenciaInventarioEntity", b =>

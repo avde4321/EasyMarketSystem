@@ -1,0 +1,112 @@
+@page "/configuracion/precios"
+@attribute [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+@inject PricingManagementApiClient Api
+@inject PopupNotificationService Notifications
+
+<PageTitle>Precios y promociones</PageTitle>
+<section class="module-page pricing-page">
+    <header class="module-header">
+        <div><h1>Listas de precios y promociones</h1><p>Configura precios por segmento y cantidad, combos vigentes y descuentos automáticos.</p></div>
+        <button class="secondary-action" @onclick="ReloadAsync" disabled="@loading">Actualizar consulta</button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    <div class="pricing-columns">
+        <section class="table-card pricing-section">
+            <header class="section-header"><div><h2>Listas de precios</h2><p>El precio aplicable se resolverá por segmento y por la mayor escala alcanzada.</p></div>
+                <button class="primary-action" @onclick="NewList">Nueva lista</button></header>
+            @if (editList)
+            {
+                <EditForm Model="list" OnValidSubmit="SaveListAsync"><DataAnnotationsValidator />
+                    <div class="form-grid">
+                        <label class="form-field"><span>Nombre</span><InputText class="form-control" @bind-Value="list.Nombre" /></label>
+                        <label class="form-field"><span>Segmento cliente (opcional)</span><InputText class="form-control" @bind-Value="list.SegmentoCliente" placeholder="Mayorista, frecuente..." /></label>
+                        <label class="form-field"><span>Prioridad</span><InputNumber class="form-control" @bind-Value="list.Prioridad" /></label>
+                        <label class="form-field"><span>Vigente desde</span><InputDate class="form-control" @bind-Value="listStart" /></label>
+                        <label class="form-field"><span>Vigente hasta (opcional)</span><InputDate class="form-control" @bind-Value="listEnd" /></label>
+                    </div>
+                    <div class="pricing-product-picker">
+                        <InputText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
+                        <button type="button" class="secondary-action" @onclick="SearchProductsAsync">Buscar</button>
+                        <select class="form-control" @bind="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</select>
+                        <label class="form-field"><span>Cantidad mínima</span><InputNumber class="form-control" @bind-Value="minimumQuantity" min="0.0001" step="0.01" /></label>
+                        <label class="form-field"><span>Precio unitario</span><InputNumber class="form-control" @bind-Value="tierPrice" min="0" step="0.01" /></label>
+                        <button type="button" class="secondary-action" @onclick="AddListRule">Agregar escala</button>
+                    </div>
+                    <p class="field-hint">Ingresa cantidad mínima y precio unitario. Puedes agregar varias escalas del mismo producto.</p>
+                    <div class="pricing-rule-list">@foreach (var rule in list.Reglas) { <div class="pricing-rule-row"><span>@ProductName(rule.ProductoId)</span><span>Desde @rule.CantidadMinima unidades</span><strong>$ @rule.PrecioUnitario.ToString("0.00")</strong><button type="button" class="remove-action" @onclick="() => list.Reglas.Remove(rule)">Quitar</button></div> }</div>
+                    <label class="inline-check"><InputCheckbox @bind-Value="list.IsActive" /> Habilitada</label>
+                    <div class="form-actions"><button type="button" class="secondary-action" @onclick="CloseEditors">Cancelar</button><button class="primary-action" type="submit" disabled="@saving">Guardar lista</button></div>
+                </EditForm>
+            }
+            @if (lists.Count == 0 && !loading) { <p class="empty-state">Aún no hay listas configuradas.</p> }
+            @foreach (var row in lists)
+            {
+                <article class="pricing-record"><div><strong>@row.Nombre</strong><span>@(row.SegmentoCliente ?? "Todos los segmentos") · @row.Reglas.Count escala(s) · @(row.IsActive ? "Habilitada" : "Inactiva")</span><small>Vigencia: @row.VigenteDesde.ToString("dd/MM/yyyy") – @(row.VigenteHasta?.ToString("dd/MM/yyyy") ?? "sin fecha final")</small></div><button class="secondary-action" @onclick="() => EditList(row)">Editar</button><button class="remove-action" @onclick="() => DeleteListAsync(row.Id)">Eliminar</button></article>
+            }
+        </section>
+        <section class="table-card pricing-section">
+            <header class="section-header"><div><h2>Promociones y combos</h2><p>El descuento se distribuye entre las líneas elegibles al cotizar o facturar.</p></div>
+                <button class="primary-action" @onclick="NewPromotion">Nueva promoción</button></header>
+            @if (editPromotion)
+            {
+                <EditForm Model="promotion" OnValidSubmit="SavePromotionAsync"><DataAnnotationsValidator />
+                    <div class="form-grid">
+                        <label class="form-field"><span>Nombre</span><InputText class="form-control" @bind-Value="promotion.Nombre" /></label>
+                        <label class="form-field"><span>Segmento (opcional)</span><InputText class="form-control" @bind-Value="promotion.SegmentoCliente" /></label>
+                        <label class="form-field"><span>Vigente desde</span><InputDate class="form-control" @bind-Value="promoStart" /></label>
+                        <label class="form-field"><span>Vigente hasta</span><InputDate class="form-control" @bind-Value="promoEnd" /></label>
+                        <label class="form-field"><span>Beneficio</span><InputSelect class="form-control" @bind-Value="promotion.TipoBeneficio"><option>Porcentaje</option><option>MontoFijo</option></InputSelect></label>
+                        <label class="form-field"><span>Valor</span><InputNumber class="form-control" @bind-Value="promotion.ValorBeneficio" min="0.01" step="0.01" /></label>
+                    </div>
+                    <div class="pricing-product-picker">
+                        <InputText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
+                        <button type="button" class="secondary-action" @onclick="SearchProductsAsync">Buscar</button>
+                        <select class="form-control" @bind="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</select>
+                        <label class="form-field"><span>Cantidad requerida</span><InputNumber class="form-control" @bind-Value="requiredQuantity" min="0.0001" step="0.01" /></label>
+                        <button type="button" class="secondary-action" @onclick="AddPromotionProduct">Agregar componente</button>
+                    </div>
+                    <p class="field-hint">La promoción se activa cuando se cumplen las cantidades mínimas de todos sus componentes.</p>
+                    <div class="pricing-rule-list">@foreach (var line in promotion.Productos) { <div class="pricing-rule-row"><span>@ProductName(line.ProductoId)</span><span>Cantidad requerida: @line.CantidadRequerida</span><button type="button" class="remove-action" @onclick="() => promotion.Productos.Remove(line)">Quitar</button></div> }</div>
+                    <label class="inline-check"><InputCheckbox @bind-Value="promotion.IsActive" /> Habilitada</label>
+                    <div class="form-actions"><button type="button" class="secondary-action" @onclick="CloseEditors">Cancelar</button><button class="primary-action" type="submit" disabled="@saving">Guardar promoción</button></div>
+                </EditForm>
+            }
+            @if (promotions.Count == 0 && !loading) { <p class="empty-state">Aún no hay promociones configuradas.</p> }
+            @foreach (var row in promotions)
+            {
+                <article class="pricing-record"><div><strong>@row.Nombre</strong><span>@(row.SegmentoCliente ?? "Todos los segmentos") · @row.Productos.Count componente(s) · @row.TipoBeneficio: @row.ValorBeneficio · @(row.IsActive ? "Habilitada" : "Inactiva")</span><small>Vigencia: @row.VigenteDesde.ToLocalTime().ToString("dd/MM/yyyy HH:mm") – @row.VigenteHasta.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small></div><button class="secondary-action" @onclick="() => EditPromotion(row)">Editar</button><button class="remove-action" @onclick="() => DeletePromotionAsync(row.Id)">Eliminar</button></article>
+            }
+        </section>
+    </div>
+</section>
+
+@code {
+    private readonly List<PriceListResponse> lists = [];
+    private readonly List<PromotionResponse> promotions = [];
+    private readonly List<PricingProductOption> products = [];
+    private SavePriceListRequest list = new();
+    private SavePromotionRequest promotion = new();
+    private DateTime listStart = DateTime.Today;
+    private DateTime? listEnd;
+    private DateTime promoStart = DateTime.Now, promoEnd = DateTime.Now.AddDays(7);
+    private string productTerm = string.Empty, error = string.Empty;
+    private Guid? selectedProductId;
+    private decimal minimumQuantity = 1, tierPrice, requiredQuantity = 1;
+    private bool editList, editPromotion, loading, saving;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+    private async Task ReloadAsync() { loading = true; error = string.Empty; try { lists.Clear(); lists.AddRange(await Api.GetListsAsync()); promotions.Clear(); promotions.AddRange(await Api.GetPromotionsAsync()); } catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { error = ex.Message; } finally { loading = false; } }
+    private void NewList() { CloseEditors(); list = new SavePriceListRequest(); listStart = DateTime.Today; listEnd = null; editList = true; }
+    private void NewPromotion() { CloseEditors(); promotion = new SavePromotionRequest { VigenteDesde = DateTimeOffset.Now, VigenteHasta = DateTimeOffset.Now.AddDays(7) }; promoStart = DateTime.Now; promoEnd = DateTime.Now.AddDays(7); editPromotion = true; }
+    private void EditList(PriceListResponse row) { CloseEditors(); list = new SavePriceListRequest { Id = row.Id, Nombre = row.Nombre, SegmentoCliente = row.SegmentoCliente, Prioridad = row.Prioridad, VigenteDesde = row.VigenteDesde, VigenteHasta = row.VigenteHasta, IsActive = row.IsActive, Reglas = row.Reglas.Select(x => new SavePriceRuleRequest { ProductoId = x.ProductoId, CantidadMinima = x.CantidadMinima, PrecioUnitario = x.PrecioUnitario }).ToList() }; listStart = row.VigenteDesde.ToDateTime(TimeOnly.MinValue); listEnd = row.VigenteHasta?.ToDateTime(TimeOnly.MinValue); editList = true; }
+    private void EditPromotion(PromotionResponse row) { CloseEditors(); promotion = new SavePromotionRequest { Id = row.Id, Nombre = row.Nombre, SegmentoCliente = row.SegmentoCliente, VigenteDesde = row.VigenteDesde, VigenteHasta = row.VigenteHasta, TipoBeneficio = row.TipoBeneficio, ValorBeneficio = row.ValorBeneficio, IsActive = row.IsActive, Productos = row.Productos.Select(x => new SavePromotionLineRequest { ProductoId = x.ProductoId, CantidadRequerida = x.CantidadRequerida }).ToList() }; promoStart = row.VigenteDesde.LocalDateTime; promoEnd = row.VigenteHasta.LocalDateTime; editPromotion = true; }
+    private void CloseEditors() { editList = false; editPromotion = false; }
+    private async Task SearchProductsAsync() { try { products.Clear(); products.AddRange(await Api.SearchProductsAsync(productTerm)); } catch (HttpRequestException ex) { error = ex.Message; } }
+    private void AddListRule() { if (selectedProductId is not Guid id || id == Guid.Empty) { error = "Busca y selecciona un producto."; return; } list.Reglas.Add(new SavePriceRuleRequest { ProductoId = id, CantidadMinima = minimumQuantity, PrecioUnitario = tierPrice }); error = string.Empty; }
+    private void AddPromotionProduct() { if (selectedProductId is not Guid id || id == Guid.Empty) { error = "Busca y selecciona un producto."; return; } if (promotion.Productos.Any(x => x.ProductoId == id)) { error = "Ese producto ya está en el combo."; return; } promotion.Productos.Add(new SavePromotionLineRequest { ProductoId = id, CantidadRequerida = requiredQuantity }); error = string.Empty; }
+    private string ProductName(Guid id) { var product = products.FirstOrDefault(x => x.ProductoId == id); if (product is not null) return $"{product.Codigo} · {product.Nombre}"; var rule = lists.SelectMany(x => x.Reglas).FirstOrDefault(x => x.ProductoId == id); if (rule is not null) return $"{rule.ProductoCodigo} · {rule.ProductoNombre}"; var line = promotions.SelectMany(x => x.Productos).FirstOrDefault(x => x.ProductoId == id); return line is null ? id.ToString("N") : $"{line.ProductoCodigo} · {line.ProductoNombre}"; }
+    private async Task SaveListAsync() { saving = true; error = string.Empty; try { list.VigenteDesde = DateOnly.FromDateTime(listStart); list.VigenteHasta = listEnd.HasValue ? DateOnly.FromDateTime(listEnd.Value) : null; await Api.SaveListAsync(list); CloseEditors(); await ReloadAsync(); await Notifications.ShowSuccessAsync("Lista de precios guardada."); } catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { error = ex.Message; } finally { saving = false; } }
+    private async Task SavePromotionAsync() { saving = true; error = string.Empty; try { promotion.VigenteDesde = new DateTimeOffset(promoStart); promotion.VigenteHasta = new DateTimeOffset(promoEnd); await Api.SavePromotionAsync(promotion); CloseEditors(); await ReloadAsync(); await Notifications.ShowSuccessAsync("Promoción guardada."); } catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { error = ex.Message; } finally { saving = false; } }
+    private async Task DeleteListAsync(Guid id) { try { await Api.DeleteListAsync(id); await ReloadAsync(); } catch (HttpRequestException ex) { error = ex.Message; } }
+    private async Task DeletePromotionAsync(Guid id) { try { await Api.DeletePromotionAsync(id); await ReloadAsync(); } catch (HttpRequestException ex) { error = ex.Message; } }
+}

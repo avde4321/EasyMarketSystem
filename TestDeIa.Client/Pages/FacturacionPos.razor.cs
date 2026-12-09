@@ -7,12 +7,14 @@ using TestDeIa.Client.Services.Caja;
 using TestDeIa.Client.Services.Clientes;
 using TestDeIa.Client.Services.Catalogos;
 using TestDeIa.Client.Services.Facturacion;
+using TestDeIa.Shared.Requests.Pricing;
 using TestDeIa.Client.Services.OfflinePos;
 using TestDeIa.Client.Services.Proformas;
 using TestDeIa.Client.Services.Empresa;
 using TestDeIa.Client.Services;
 using TestDeIa.Shared.Requests.Clientes;
 using TestDeIa.Shared.Requests.Facturacion;
+using TestDeIa.Shared.Requests.Auditoria;
 using TestDeIa.Shared.Requests.OfflinePos;
 using TestDeIa.Shared.Responses.Catalogos;
 using TestDeIa.Shared.Responses.Caja;
@@ -21,6 +23,7 @@ using TestDeIa.Shared.Responses.OfflinePos;
 using TestDeIa.Shared.Responses.Proformas;
 using TestDeIa.Shared.Security;
 using TestDeIa.Shared.Sri;
+using TestDeIa.Shared.Requests.Hardware;
 
 namespace TestDeIa.Client.Pages;
 
@@ -30,6 +33,9 @@ public partial class FacturacionPos : IDisposable
     private FacturacionApiClient FacturacionApiClient { get; set; } = default!;
 
     [Inject]
+    private PricingApiClient PricingApiClient { get; set; } = default!;
+
+    [Inject]
     private CatalogosApiClient CatalogosApiClient { get; set; } = default!;
 
     [Inject]
@@ -37,6 +43,9 @@ public partial class FacturacionPos : IDisposable
 
     [Inject]
     private CajaApiClient CajaApiClient { get; set; } = default!;
+
+    [Inject]
+    private ILogger<FacturacionPos> Logger { get; set; } = default!;
 
     [Inject]
     private NavigationManager NavigationManager { get; set; } = default!;
@@ -56,6 +65,9 @@ public partial class FacturacionPos : IDisposable
     [Inject]
     private IJSRuntime JsRuntime { get; set; } = default!;
 
+    [Inject]
+    private PosHardwareService PosHardwareService { get; set; } = default!;
+
     [CascadingParameter]
     private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
 
@@ -66,6 +78,7 @@ public partial class FacturacionPos : IDisposable
     private Guid? administradorOperadorPredeterminado;
     private string? operadoresErrorMessage;
     private readonly List<CatalogoItemResponse> formasPago = [];
+    private readonly List<EmitirFacturaPagoRequest> pagos = [new() { FormaPago = "01" }];
     private readonly List<CartItemModel> cartItems = [];
     private string clienteSearchTerm = string.Empty;
     private string productoSearchTerm = string.Empty;
@@ -84,8 +97,10 @@ public partial class FacturacionPos : IDisposable
     private string? posInfoModalMessage;
     private bool showPosInfoModal;
     private bool isCajaLoading;
+    private bool cajaStateUnavailable;
     private bool hasCajaActiva;
     private bool hasCajaVencida;
+    private bool cajaEnArqueo;
     private CajaSesionResponse? cajaActiva;
     private bool showCajaRequiredModal;
     private bool canEditServicePrice;
@@ -97,12 +112,17 @@ public partial class FacturacionPos : IDisposable
     private bool canConvertProformas;
     private Guid? proformaId;
     private string? proformaSecuencial;
+    private decimal saldoFavorDisponible;
+    private decimal saldoFavorAplicado;
+    private bool isResolvingPrices;
 
     [Parameter]
     [SupplyParameterFromQuery(Name = "proformaId")]
     public Guid? ProformaId { get; set; }
     private bool showWhatsAppModal;
     private bool showPagoQrModal;
+    private bool showSupervisorPinModal;
+    private AutorizarAccionRequest? highDiscountAuthorization;
     private FacturaEmissionResponse? lastFactura;
     private decimal lastFacturaTotal;
     private DotNetObjectReference<FacturacionPos>? dotNetReference;
@@ -120,17 +140,22 @@ public partial class FacturacionPos : IDisposable
     private bool CanGoPreviousProductos => productoSkip > 0;
     private bool CanGoNextProductos => productoSkip + SearchPageSize < productoTotalCount;
     private bool HasOperationalContext => selectedPuntoEmision is not null;
-    private bool CanOperatePos => HasOperationalContext && hasCajaActiva && !hasCajaVencida;
-    private bool CanOperateSearch => HasOperationalContext && ((hasCajaActiva && !hasCajaVencida) || !isOnline);
-    private bool IsCashPayment => string.Equals(SriCatalogCodes.NormalizeFormaPagoCode(formaPago), SriCatalogCodes.FormaPagoEfectivo, StringComparison.Ordinal);
-    private decimal VueltoCalculado => Math.Max(0m, Math.Round((efectivoRecibido ?? 0m) - GetCartTotal(), 2, MidpointRounding.AwayFromZero));
-    private decimal MontoPendienteEfectivo => IsCashPayment ? Math.Max(0m, Math.Round(GetCartTotal() - (efectivoRecibido ?? 0m), 2, MidpointRounding.AwayFromZero)) : 0m;
-    private bool IsCashPaymentCovered => !IsCashPayment || GetCartTotal() <= 0 || (efectivoRecibido ?? 0m) >= GetCartTotal();
-    private string CajaModalTitle => hasCajaVencida ? "Caja pendiente de cierre" : "Caja cerrada";
-    private string CajaModalMessage => hasCajaVencida && cajaActiva is not null
-        ? $"Tienes una caja abierta desde {cajaActiva.FechaApertura.ToLocalTime():dd/MM/yyyy HH:mm}. Debes cerrarla antes de operar el POS y abrir una nueva caja con la fecha correcta de hoy."
-        : "No tienes una caja abierta para operar el POS. Debes abrir la caja antes de buscar clientes, cargar productos o facturar.";
-    private string CajaModalActionText => hasCajaVencida ? "Ir a cerrar caja" : "Ir a abrir caja";
+    private bool CanOperatePos => HasOperationalContext && hasCajaActiva && !hasCajaVencida && !cajaEnArqueo;
+    private bool CanOperateSearch => HasOperationalContext && !hasCajaVencida && !cajaEnArqueo && (hasCajaActiva || !isOnline);
+    private bool IsCashPayment => pagos.Any(payment => !payment.EsCredito && SriCatalogCodes.NormalizeFormaPagoCode(payment.FormaPago) == SriCatalogCodes.FormaPagoEfectivo);
+    private decimal MontoPorCobrar => Math.Max(0m, GetCartTotal() - saldoFavorAplicado);
+    private decimal MontoEfectivoAplicado => pagos.Where(payment => !payment.EsCredito && SriCatalogCodes.NormalizeFormaPagoCode(payment.FormaPago) == SriCatalogCodes.FormaPagoEfectivo).Sum(payment => payment.Monto);
+    private decimal TotalPagosAplicados => pagos.Sum(payment => payment.Monto) + saldoFavorAplicado;
+    private decimal VueltoCalculado => Math.Max(0m, Math.Round((efectivoRecibido ?? 0m) - MontoEfectivoAplicado, 2, MidpointRounding.AwayFromZero));
+    private decimal MontoPendienteEfectivo => IsCashPayment ? Math.Max(0m, Math.Round(MontoEfectivoAplicado - (efectivoRecibido ?? 0m), 2, MidpointRounding.AwayFromZero)) : 0m;
+    private bool IsCashPaymentCovered => !IsCashPayment || MontoEfectivoAplicado <= 0 || (efectivoRecibido ?? 0m) >= MontoEfectivoAplicado;
+    private string CajaModalTitle => cajaEnArqueo ? "Caja en proceso de arqueo" : hasCajaVencida ? "Caja pendiente de cierre" : "Caja cerrada";
+    private string CajaModalMessage => cajaEnArqueo
+        ? "La caja de este usuario está en proceso de arqueo y no puede usarse para facturar hasta que finalice el cierre."
+        : hasCajaVencida && cajaActiva is not null
+            ? $"Tienes una caja abierta desde {cajaActiva.FechaApertura.ToLocalTime():dd/MM/yyyy HH:mm}. Debes cerrarla antes de operar el POS y abrir una nueva caja con la fecha correcta de hoy."
+            : "No tienes una caja abierta para operar el POS. Debes abrir la caja antes de buscar clientes, cargar productos o facturar.";
+    private string CajaModalActionText => cajaEnArqueo || hasCajaVencida ? "Ir a cerrar caja" : "Ir a abrir caja";
     private string LastFacturaRideLink => lastFactura is null ? string.Empty : $"api/reporteria/facturas/{lastFactura.FacturaId}/ride";
     private string LastFacturaXmlLink => lastFactura is null ? string.Empty : $"api/reporteria/facturas/{lastFactura.FacturaId}/xml-generado";
 
@@ -188,6 +213,11 @@ public partial class FacturacionPos : IDisposable
                 Direccion = proforma.ClienteDireccion,
                 HasClienteExtension = true
             };
+            if (isOnline && selectedCliente.ClienteId.HasValue)
+            {
+                try { saldoFavorDisponible = (await PricingApiClient.GetWalletAsync(selectedCliente.ClienteId.Value)).SaldoActual; }
+                catch (HttpRequestException ex) { errorMessage = ex.Message; }
+            }
 
             var preparedLines = new List<CartItemModel>();
             foreach (var detail in proforma.Detalles)
@@ -231,6 +261,8 @@ public partial class FacturacionPos : IDisposable
 
             var efectivo = formasPago.FirstOrDefault(item => item.Codigo == "01");
             formaPago = efectivo?.Codigo ?? formasPago.FirstOrDefault()?.Codigo ?? "01";
+            pagos.Clear();
+            pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago, Monto = proforma.Total });
             efectivoRecibido = formaPago == "01" ? proforma.Total : null;
             statusMessage = $"Proforma {proforma.Secuencial} cargada. Revisa la forma de pago y pulsa “Emitir factura” para confirmar.";
         }
@@ -298,7 +330,7 @@ public partial class FacturacionPos : IDisposable
         }
     }
 
-    private bool IsPosModalOpen => showCajaRequiredModal || showOperationalContextModal || showPosInfoModal || showWhatsAppModal || showPagoQrModal;
+    private bool IsPosModalOpen => showCajaRequiredModal || showOperationalContextModal || showPosInfoModal || showWhatsAppModal || showPagoQrModal || showSupervisorPinModal;
 
     private void CloseTopmostModalOrClearSearch()
     {
@@ -339,6 +371,7 @@ public partial class FacturacionPos : IDisposable
         formasPago.Clear();
         formasPago.AddRange(await CatalogosApiClient.GetItemsAsync("FORMA_PAGO_SRI", true));
         formaPago = formasPago.FirstOrDefault()?.Codigo ?? "01";
+        pagos[0].FormaPago = formaPago;
     }
 
     private async Task LoadPuntosEmisionAsync()
@@ -356,7 +389,7 @@ public partial class FacturacionPos : IDisposable
         }
 
         selectedPuntoEmision ??= puntosEmision.FirstOrDefault(current => current.IsDefault) ?? puntosEmision[0];
-        showOperationalContextModal = !showCajaRequiredModal;
+        showOperationalContextModal = hasCajaActiva && !hasCajaVencida && !cajaEnArqueo && !cajaStateUnavailable;
     }
 
     private async Task LoadOperadoresAsync()
@@ -366,30 +399,68 @@ public partial class FacturacionPos : IDisposable
 
         try
         {
-            operadores.AddRange(await FacturacionApiClient.GetOperadoresAsync());
+            operadores.AddRange(await GetReadOnlyDataWithAutomaticRetriesAsync(FacturacionApiClient.GetOperadoresAsync));
         }
         catch (HttpRequestException)
         {
-            operadoresErrorMessage = "No se pudo cargar la lista de operadores. Reintenta la consulta antes de facturar un servicio.";
+            operadoresErrorMessage = "No se pudo cargar la lista de operadores después de los reintentos automáticos. No se permitirá facturar servicios sin validar el operador.";
         }
     }
 
-    private Task RetryLoadOperadoresAsync() => LoadOperadoresAsync();
+    private static async Task<IReadOnlyCollection<T>> GetReadOnlyDataWithAutomaticRetriesAsync<T>(Func<Task<IReadOnlyCollection<T>>> load)
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await load();
+            }
+            catch (HttpRequestException exception) when ((exception.StatusCode is null || (int)exception.StatusCode.Value >= 500) && attempt < maxAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300 * attempt));
+            }
+        }
+    }
 
     private async Task LoadCajaStateAsync()
     {
         isCajaLoading = true;
+        cajaStateUnavailable = false;
 
         try
         {
-            cajaActiva = await CajaApiClient.GetActivaAsync();
-            hasCajaActiva = cajaActiva is not null;
-            hasCajaVencida = cajaActiva is not null && cajaActiva.FechaApertura.ToLocalTime().Date < DateTime.Today;
+            var cajaConsultada = await GetCajaWithAutomaticRetriesAsync();
+            if (cajaConsultada is not null &&
+                (!await CajaBelongsToCurrentUserAndCompanyAsync(cajaConsultada) ||
+                 cajaConsultada.EstadoCaja is not ("Abierta" or "EnArqueo")))
+            {
+                Logger.LogWarning(
+                    "La API devolvió una sesión de caja que no coincide con el usuario o empresa activos del POS. CajaSesionId: {CajaSesionId}, EmpresaCaja: {EmpresaCajaId}, UsuarioCaja: {UsuarioCajaId}.",
+                    cajaConsultada.Id,
+                    cajaConsultada.EmpresaId,
+                    cajaConsultada.UsuarioId);
+                cajaActiva = null;
+                hasCajaActiva = false;
+                hasCajaVencida = false;
+                cajaEnArqueo = false;
+                cajaStateUnavailable = true;
+                showCajaRequiredModal = false;
+                showOperationalContextModal = false;
+                return;
+            }
+
+            cajaActiva = cajaConsultada;
+            cajaEnArqueo = cajaActiva?.EstadoCaja == "EnArqueo";
+            hasCajaActiva = cajaActiva?.EstadoCaja == "Abierta";
+            hasCajaVencida = hasCajaActiva && cajaActiva!.FechaApertura.ToLocalTime().Date < DateTime.Today;
             showCajaRequiredModal = !hasCajaActiva || hasCajaVencida;
             if (showCajaRequiredModal)
             {
                 showOperationalContextModal = false;
-                errorMessage = hasCajaVencida
+                errorMessage = cajaEnArqueo
+                    ? "La caja está en proceso de arqueo y no puede usarse para facturar."
+                    : hasCajaVencida
                     ? "Tienes una caja abierta de un dia anterior. Cierra esa caja antes de volver a operar el POS."
                     : "Debes abrir una caja para este usuario antes de operar el POS.";
             }
@@ -398,12 +469,46 @@ public partial class FacturacionPos : IDisposable
         {
             hasCajaActiva = false;
             hasCajaVencida = false;
+            cajaEnArqueo = false;
             cajaActiva = null;
-            showCajaRequiredModal = true;
+            cajaStateUnavailable = true;
+            showCajaRequiredModal = false;
+            showOperationalContextModal = false;
+            errorMessage = null;
         }
         finally
         {
             isCajaLoading = false;
+        }
+    }
+
+    private async Task<bool> CajaBelongsToCurrentUserAndCompanyAsync(CajaSesionResponse caja)
+    {
+        var empresaActivaId = await GetActiveEmpresaIdAsync();
+        if (empresaActivaId is null || caja.EmpresaId != empresaActivaId.Value || caja.UsuarioId == Guid.Empty || AuthenticationStateTask is null)
+        {
+            return false;
+        }
+
+        var authenticationState = await AuthenticationStateTask;
+        return Guid.TryParse(authenticationState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var usuarioActivoId)
+            && usuarioActivoId != Guid.Empty
+            && caja.UsuarioId == usuarioActivoId;
+    }
+
+    private async Task<CajaSesionResponse?> GetCajaWithAutomaticRetriesAsync()
+    {
+        const int maxAttempts = 3;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await CajaApiClient.GetActivaAsync();
+            }
+            catch (HttpRequestException exception) when ((exception.StatusCode is null || (int)exception.StatusCode.Value >= 500) && attempt < maxAttempts)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300 * attempt));
+            }
         }
     }
 
@@ -545,11 +650,19 @@ public partial class FacturacionPos : IDisposable
         }
     }
 
-    private void SelectCliente(PosClienteResponse cliente)
+    private async Task SelectCliente(PosClienteResponse cliente)
     {
         selectedCliente = cliente;
         clienteResults.Clear();
         clienteSearchTerm = cliente.Identificacion;
+        saldoFavorAplicado = 0m;
+        saldoFavorDisponible = 0m;
+        if (isOnline && cliente.ClienteId.HasValue)
+        {
+            try { saldoFavorDisponible = (await PricingApiClient.GetWalletAsync(cliente.ClienteId.Value)).SaldoActual; }
+            catch (HttpRequestException ex) { errorMessage = ex.Message; }
+        }
+        await RecalculateCartPricesAsync();
     }
 
     private async Task PreviousClientesAsync()
@@ -596,7 +709,7 @@ public partial class FacturacionPos : IDisposable
         await LoadProductosPageAsync();
     }
 
-    private void AddProducto(PosProductoResponse producto)
+    private async Task AddProducto(PosProductoResponse producto)
     {
         if (isFromProforma)
         {
@@ -629,6 +742,7 @@ public partial class FacturacionPos : IDisposable
 
                 existing.Cantidad += 1;
                 statusMessage = $"Cantidad de {producto.Nombre} actualizada en la factura.";
+                await RecalculateCartPricesAsync();
                 return;
             }
         }
@@ -640,6 +754,7 @@ public partial class FacturacionPos : IDisposable
             Codigo = producto.Codigo,
             Nombre = producto.Nombre,
             PrecioVenta = producto.PrecioVenta,
+            PrecioBase = producto.PrecioVenta,
             PorcentajeIva = producto.PorcentajeIva,
             ControlaStock = producto.ControlaStock,
             StockDisponible = producto.StockActual,
@@ -649,6 +764,7 @@ public partial class FacturacionPos : IDisposable
             Cantidad = 1
         });
         statusMessage = $"{producto.Nombre} agregado a la factura.";
+        await RecalculateCartPricesAsync();
     }
 
     private void AddCashDenomination(decimal amount)
@@ -656,9 +772,16 @@ public partial class FacturacionPos : IDisposable
         efectivoRecibido = Math.Round((efectivoRecibido ?? 0m) + amount, 2, MidpointRounding.AwayFromZero);
     }
 
+    private async Task ConfigurePrinterAgentAsync()
+    {
+        var saved = await PosHardwareService.ConfigureAgentAsync();
+        if (saved) await PopupNotificationService.ShowSuccessAsync("Preferencia de impresión guardada en este terminal.");
+        else await PopupNotificationService.ShowErrorAsync("Usa una URL HTTP local de localhost o 127.0.0.1 para el agente ESC/POS.");
+    }
+
     private void SetExactCash()
     {
-        efectivoRecibido = GetCartTotal();
+        efectivoRecibido = MontoEfectivoAplicado;
     }
 
     private void ClearCash()
@@ -666,7 +789,27 @@ public partial class FacturacionPos : IDisposable
         efectivoRecibido = null;
     }
 
-    private void IncrementQuantity(CartItemModel item)
+    private void AddPaymentLine()
+    {
+        var code = formasPago.FirstOrDefault(item => !pagos.Any(payment => payment.FormaPago == item.Codigo))?.Codigo
+            ?? formasPago.FirstOrDefault()?.Codigo ?? "01";
+        pagos.Add(new EmitirFacturaPagoRequest { FormaPago = code, Monto = 0m });
+    }
+
+    private void RemovePaymentLine(EmitirFacturaPagoRequest payment)
+    {
+        if (pagos.Count > 1) pagos.Remove(payment);
+    }
+
+    private void SetCreditPayment(EmitirFacturaPagoRequest payment)
+    {
+        if (payment.EsCredito) payment.FormaPago = "20";
+    }
+
+    private decimal GetPaymentRemaining(EmitirFacturaPagoRequest payment) =>
+        Math.Max(0m, Math.Round(MontoPorCobrar - pagos.Where(item => !ReferenceEquals(item, payment)).Sum(item => item.Monto), 2));
+
+    private async Task IncrementQuantity(CartItemModel item)
     {
         if (isFromProforma) return;
         if (item.ControlaStock && item.Cantidad + 1 > item.StockDisponible)
@@ -676,9 +819,10 @@ public partial class FacturacionPos : IDisposable
         }
 
         item.Cantidad += 1;
+        await RecalculateCartPricesAsync();
     }
 
-    private void DecrementQuantity(CartItemModel item)
+    private async Task DecrementQuantity(CartItemModel item)
     {
         if (isFromProforma) return;
         if (item.Cantidad <= 1)
@@ -687,16 +831,51 @@ public partial class FacturacionPos : IDisposable
         }
 
         item.Cantidad -= 1;
+        await RecalculateCartPricesAsync();
     }
 
-    private void RemoveProducto(Guid rowId)
+    private async Task RemoveProducto(Guid rowId)
     {
         if (isFromProforma) return;
         var existing = cartItems.FirstOrDefault(item => item.RowId == rowId);
         if (existing is not null)
         {
             cartItems.Remove(existing);
+            await RecalculateCartPricesAsync();
         }
+    }
+
+    private async Task RecalculateCartPricesAsync()
+    {
+        if (pagos.Count == 1) pagos[0].Monto = MontoPorCobrar;
+        if (!isOnline || selectedCliente?.ClienteId is not Guid clienteId || cartItems.Count == 0 || isFromProforma) return;
+        isResolvingPrices = true;
+        try
+        {
+            var resolved = await PricingApiClient.ResolveAsync(new PriceCartRequest
+            {
+                ClienteId = clienteId,
+                Items = cartItems.GroupBy(x => x.ProductoId).Select(g => new PriceCartLineRequest { ProductoId = g.Key, Cantidad = g.Sum(x => x.Cantidad) }).ToList()
+            });
+            var byProduct = resolved.Items.ToDictionary(x => x.ProductoId);
+            foreach (var productGroup in cartItems.GroupBy(x => x.ProductoId))
+            {
+                if (!byProduct.TryGetValue(productGroup.Key, out var price)) continue;
+                var rows = productGroup.ToArray();
+                var remainingDiscount = price.DescuentoPromocion;
+                foreach (var row in rows)
+                {
+                    row.PrecioVenta = row.IsService && canEditServicePrice ? row.PrecioVenta : price.PrecioAplicado;
+                    row.PrecioListaNombre = price.ListaPrecio;
+                    row.DescuentoPromocion = rows[^1] == row ? remainingDiscount : Math.Round(price.DescuentoPromocion * row.Cantidad / price.Cantidad, 2, MidpointRounding.AwayFromZero);
+                    remainingDiscount -= row.DescuentoPromocion;
+                }
+            }
+            saldoFavorAplicado = Math.Min(saldoFavorAplicado, Math.Min(saldoFavorDisponible, GetCartTotal()));
+            if (pagos.Count == 1) pagos[0].Monto = MontoPorCobrar;
+        }
+        catch (HttpRequestException ex) { errorMessage = ex.Message; }
+        finally { isResolvingPrices = false; }
     }
 
     private async Task CobrarAsync()
@@ -742,6 +921,13 @@ public partial class FacturacionPos : IDisposable
             return;
         }
 
+        if (!isOnline && (pagos.Count != 1 || saldoFavorAplicado > 0m || pagos[0].EsCredito))
+        {
+            errorMessage = "El modo contingencia admite un solo medio de pago; los cobros combinados o a crédito requieren conexión para guardarse con trazabilidad.";
+            ShowPosInfoModal("Se requiere conexión", errorMessage);
+            return;
+        }
+
         if (cartItems.Any(item => item.Cantidad <= 0))
         {
             errorMessage = "Todas las cantidades deben ser mayores a cero.";
@@ -760,6 +946,13 @@ public partial class FacturacionPos : IDisposable
         {
             errorMessage = "El precio de los servicios no puede ser negativo.";
             ShowPosInfoModal("Revisa el precio", errorMessage);
+            return;
+        }
+
+        if (isOnline && Math.Abs(TotalPagosAplicados - GetCartTotal()) > 0.01m)
+        {
+            errorMessage = "La suma de los pagos y el saldo a favor debe cubrir exactamente el total de la factura.";
+            ShowPosInfoModal("Revisa los medios de pago", errorMessage);
             return;
         }
 
@@ -791,10 +984,21 @@ public partial class FacturacionPos : IDisposable
                 BodegaId = selectedPuntoEmision!.BodegaId,
                 Establecimiento = selectedPuntoEmision!.Establecimiento,
                 PuntoEmision = selectedPuntoEmision.PuntoEmision,
-                FormaPago = formaPago,
+                FormaPago = pagos.FirstOrDefault()?.FormaPago ?? formaPago,
                 Observacion = observacion,
                 MontoRecibido = IsCashPayment ? efectivoRecibido : null,
                 VueltoEntregado = IsCashPayment ? VueltoCalculado : null,
+                SaldoFavorAplicado = saldoFavorAplicado,
+                AutorizacionSupervisor = highDiscountAuthorization,
+                Pagos = isOnline ? pagos.Select(payment => new EmitirFacturaPagoRequest
+                {
+                    FormaPago = payment.FormaPago, Monto = payment.Monto,
+                    EsCredito = payment.EsCredito,
+                    LoteNumero = payment.LoteNumero, VoucherNumero = payment.VoucherNumero,
+                    BancoNombre = payment.BancoNombre, NumeroReferencia = payment.NumeroReferencia
+                }).Concat(saldoFavorAplicado > 0m
+                    ? new[] { new EmitirFacturaPagoRequest { FormaPago = "15", Monto = saldoFavorAplicado } }
+                    : Array.Empty<EmitirFacturaPagoRequest>()).ToArray() : [],
                 Items = cartItems.Select(item => new EmitirFacturaDetalleRequest
                 {
                     ProductoId = item.ProductoId,
@@ -807,6 +1011,12 @@ public partial class FacturacionPos : IDisposable
 
             if (!result.Succeeded)
             {
+                if (result.ErrorMessage?.Contains("SUPERVISOR_PIN_REQUIRED", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    showSupervisorPinModal = true;
+                    statusMessage = "Se requiere autorización de supervisor para continuar con este descuento.";
+                    return;
+                }
                 ShowPosInfoModal(
                     "No se pudo emitir la factura",
                     result.ErrorMessage ?? "No se pudo registrar la factura.");
@@ -815,9 +1025,39 @@ public partial class FacturacionPos : IDisposable
 
             lastFacturaTotal = GetCartTotal();
             statusMessage = $"{result.Data?.NumeroComprobante} registrada en estado pendiente. La validacion SRI sigue en segundo plano.";
+            highDiscountAuthorization = null;
             lastFactura = result.Data;
+            try
+            {
+                await PosHardwareService.PrintTicketAsync(new EscPosTicketRequest
+                {
+                    NumeroDocumento = result.Data?.NumeroComprobante ?? string.Empty,
+                    Fecha = DateTimeOffset.Now,
+                    Cliente = selectedCliente.NombreCompleto,
+                    Total = lastFacturaTotal,
+                    EfectivoRecibido = efectivoRecibido ?? 0m,
+                    Vuelto = VueltoCalculado,
+                    Lineas = cartItems.Select(item => new EscPosTicketLine
+                    {
+                        Descripcion = item.Nombre, Cantidad = item.Cantidad, Total = item.Total
+                    }).ToArray(),
+                    Pagos = pagos.Select(payment => new EscPosPaymentLine
+                    {
+                        MedioPago = payment.EsCredito ? "Crédito" : formasPago.FirstOrDefault(item => item.Codigo == payment.FormaPago)?.Nombre ?? payment.FormaPago,
+                        Monto = payment.Monto, Referencia = payment.NumeroReferencia
+                    }).Concat(saldoFavorAplicado > 0m ? new[] { new EscPosPaymentLine { MedioPago = "Saldo a favor", Monto = saldoFavorAplicado } } : Array.Empty<EscPosPaymentLine>()).ToArray()
+                });
+            }
+            catch (JSException)
+            {
+                await PopupNotificationService.ShowInfoAsync("Factura emitida; puedes imprimir el ticket desde el navegador.");
+            }
             await PopupNotificationService.ShowSuccessAsync(statusMessage);
             cartItems.Clear();
+            saldoFavorAplicado = 0m;
+            saldoFavorDisponible = 0m;
+            pagos.Clear();
+            pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago });
             productoResults.Clear();
             proformaId = null;
             proformaSecuencial = null;
@@ -886,7 +1126,7 @@ public partial class FacturacionPos : IDisposable
             var refreshed = clienteResults.FirstOrDefault(current => current.PersonaId == selectedCliente.PersonaId);
             if (refreshed is not null)
             {
-                SelectCliente(refreshed);
+                await SelectCliente(refreshed);
             }
         }
         catch (HttpRequestException)
@@ -909,6 +1149,8 @@ public partial class FacturacionPos : IDisposable
 
     private decimal GetCartIvaByRate(decimal rate)
         => cartItems.Where(item => item.PorcentajeIva == rate).Sum(item => item.IvaValor);
+
+    private decimal GetCartPromotionSavings() => cartItems.Sum(item => item.DescuentoPromocion);
 
     private decimal GetCartTotal() => cartItems.Sum(item => item.Total);
 
@@ -937,9 +1179,26 @@ public partial class FacturacionPos : IDisposable
         showPagoQrModal = false;
     }
 
+    private async Task AuthorizeHighDiscountAsync(AutorizarAccionRequest authorization)
+    {
+        highDiscountAuthorization = authorization;
+        showSupervisorPinModal = false;
+        await CobrarAsync();
+    }
+
+    private void CloseSupervisorPinModal()
+    {
+        showSupervisorPinModal = false;
+        highDiscountAuthorization = null;
+    }
+
     private async Task OnPagoDigitalAprobadoAsync(string transactionId)
     {
         formaPago = "19";
+        pagos.Clear();
+        pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago, Monto = GetCartTotal() });
+        efectivoRecibido = null;
+        saldoFavorAplicado = 0m;
         showPagoQrModal = false;
         await PopupNotificationService.ShowSuccessAsync($"Pago digital confirmado: {transactionId}.");
     }
@@ -951,6 +1210,12 @@ public partial class FacturacionPos : IDisposable
 
     private void OpenOperationalContextModal()
     {
+        if (cajaStateUnavailable)
+        {
+            errorMessage = "No se pudo verificar la caja; el servidor no confirmó que esté abierta ni cerrada.";
+            return;
+        }
+
         if (!hasCajaActiva || hasCajaVencida)
         {
             showCajaRequiredModal = true;
@@ -986,26 +1251,34 @@ public partial class FacturacionPos : IDisposable
 
     private bool EnsureOperationalContext()
     {
-        if (HasOperationalContext && hasCajaActiva && !hasCajaVencida)
+        if (cajaStateUnavailable)
+        {
+            errorMessage = "No se pudo verificar la caja; el servidor no confirmó que esté abierta ni cerrada.";
+            return false;
+        }
+
+        if (HasOperationalContext && hasCajaActiva && !hasCajaVencida && !cajaEnArqueo)
         {
             return true;
         }
 
         errorMessage = puntosEmision.Count == 0
             ? "La empresa activa no tiene puntos de emision configurados."
-            : hasCajaVencida
+            : cajaEnArqueo
+                ? "La caja está en proceso de arqueo y debe finalizarse antes de facturar."
+                : hasCajaVencida
                 ? "Tienes una caja abierta de un dia anterior. Debes cerrarla antes de operar el POS."
                 : !hasCajaActiva
                 ? "Debes abrir una caja para este usuario antes de operar el POS."
                 : "Debes seleccionar un establecimiento y punto de emision antes de operar el POS.";
-        showCajaRequiredModal = !hasCajaActiva || hasCajaVencida;
+        showCajaRequiredModal = !hasCajaActiva || hasCajaVencida || cajaEnArqueo;
         showOperationalContextModal = !showCajaRequiredModal && puntosEmision.Count > 0;
         return false;
     }
 
     private bool EnsureOperationalContextForSearch()
     {
-        if (HasOperationalContext && ((hasCajaActiva && !hasCajaVencida) || !isOnline))
+        if (HasOperationalContext && !hasCajaVencida && !cajaEnArqueo && (hasCajaActiva || !isOnline))
         {
             return true;
         }
@@ -1091,6 +1364,12 @@ public partial class FacturacionPos : IDisposable
         {
             statusMessage = exception.Message;
         }
+        if (selectedCliente?.ClienteId is Guid clienteId)
+        {
+            try { saldoFavorDisponible = (await PricingApiClient.GetWalletAsync(clienteId)).SaldoActual; }
+            catch (HttpRequestException ex) { errorMessage = ex.Message; }
+        }
+        await RecalculateCartPricesAsync();
         await SyncOfflineQueueAsync();
         await RefreshOfflineQueueStateAsync();
         await InvokeAsync(StateHasChanged);
@@ -1100,7 +1379,14 @@ public partial class FacturacionPos : IDisposable
     public async Task OnBrowserOffline()
     {
         isOnline = false;
-        await PopupNotificationService.ShowInfoAsync("Modo contingencia offline activo. Las ventas se guardaran localmente.");
+        saldoFavorAplicado = 0m;
+        foreach (var item in cartItems)
+        {
+            item.PrecioVenta = item.PrecioBase;
+            item.DescuentoPromocion = 0m;
+            item.PrecioListaNombre = null;
+        }
+        await PopupNotificationService.ShowInfoAsync("Modo contingencia activo. Listas, promociones y saldo a favor requieren conexión; se limpiaron del carrito para no mostrar importes sin validar.");
         await InvokeAsync(StateHasChanged);
     }
 
@@ -1149,7 +1435,7 @@ public partial class FacturacionPos : IDisposable
             BodegaId = selectedPuntoEmision.BodegaId,
             Establecimiento = selectedPuntoEmision.Establecimiento,
             PuntoEmision = selectedPuntoEmision.PuntoEmision,
-            FormaPago = formaPago,
+            FormaPago = pagos.FirstOrDefault()?.FormaPago ?? formaPago,
             MontoRecibido = IsCashPayment ? efectivoRecibido : null,
             VueltoEntregado = IsCashPayment ? VueltoCalculado : null,
             TotalEstimado = GetCartTotal(),
@@ -1281,8 +1567,11 @@ public partial class FacturacionPos : IDisposable
         public decimal Cantidad { get; set; } = 1;
 
         public decimal PrecioVenta { get; set; }
+        public decimal PrecioBase { get; set; }
 
         public decimal Descuento { get; set; }
+        public decimal DescuentoPromocion { get; set; }
+        public string? PrecioListaNombre { get; set; }
 
         public decimal PorcentajeIva { get; set; }
 
@@ -1292,7 +1581,7 @@ public partial class FacturacionPos : IDisposable
 
         public bool IsService => !ControlaStock;
 
-        public decimal Subtotal => Math.Max(0m, Math.Round(Cantidad * PrecioVenta - Descuento, 2));
+        public decimal Subtotal => Math.Max(0m, Math.Round(Cantidad * PrecioVenta - Descuento - DescuentoPromocion, 2));
 
         public decimal IvaValor => Math.Round(Subtotal * (PorcentajeIva / 100m), 2);
 

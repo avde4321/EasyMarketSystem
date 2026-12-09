@@ -1,0 +1,130 @@
+@page "/configuracion/integraciones-api"
+@attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
+@using System.Net.Http.Json
+@using TestDeIa.Shared.Requests.Integraciones
+@using TestDeIa.Shared.Responses.Integraciones
+@using TestDeIa.Shared.Security
+@inject HttpClient Api
+
+<PageTitle>Integraciones API y Webhooks</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><h1>Integraciones API y Webhooks</h1><p>Administra credenciales externas y notificaciones salientes para la empresa activa.</p></div><button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button></header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    @if (!string.IsNullOrWhiteSpace(success)) { <div class="success-message">@success</div> }
+    @if (!string.IsNullOrWhiteSpace(oneTimeSecret)) { <div class="alert-message"><strong>Guarda este secreto ahora; no volverá a mostrarse.</strong><div class="one-time-secret"><code>@oneTimeSecret</code></div></div> }
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>API Keys</h2><p>La llave completa solo se muestra al crearla. Revoca inmediatamente cualquier llave expuesta.</p></div></header>
+        <EditForm Model="keyForm" OnValidSubmit="CreateKeyAsync">
+            <div class="form-grid">
+                <label>Nombre<InputText class="form-control" @bind-Value="keyForm.Nombre" maxlength="100" /></label>
+                <label>Vence el (opcional)<InputDate class="form-control" @bind-Value="keyExpires" /></label>
+                <label class="check-field"><InputCheckbox @bind-Value="allowCatalog" /> Scope catalog:read</label>
+                <label class="check-field"><InputCheckbox @bind-Value="allowOrders" /> Scope orders:write</label>
+            </div>
+            <button class="primary-action" disabled="@saving">@(saving ? "Creando…" : "Crear API Key")</button>
+        </EditForm>
+        @if (keys.Count == 0) { <div class="empty-state">No hay API Keys para esta empresa.</div> }
+        else { <div class="table-responsive"><table class="data-table"><thead><tr><th>Nombre</th><th>Prefijo</th><th>Scopes</th><th>Expira</th><th>Estado</th><th></th></tr></thead><tbody>
+            @foreach (var key in keys) { <tr><td>@key.Nombre</td><td><code>@key.PrefijoVisible…</code></td><td>@string.Join(", ", key.Scopes)</td><td>@(key.ExpiraAt?.ToLocalTime().ToString("g") ?? "Sin expiración")</td><td>@(key.IsActive ? "Activa" : "Revocada")</td><td>@if (key.IsActive) { <button class="secondary-action" disabled="@saving" @onclick="() => RevokeKeyAsync(key.Id)">Revocar</button> }</td></tr> }
+        </tbody></table></div> }
+    </section>
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>Suscripciones Webhook</h2><p>Solo HTTPS. Los secretos se cifran y se presentan una sola vez al guardarlos.</p></div></header>
+        <EditForm Model="webhookForm" OnValidSubmit="CreateWebhookAsync">
+            <div class="form-grid">
+                <label>Nombre<InputText class="form-control" @bind-Value="webhookForm.Nombre" maxlength="100" /></label>
+                <label>URL destino HTTPS<InputText class="form-control" @bind-Value="webhookForm.UrlDestino" placeholder="https://integrador.example/webhooks/easymarket" /></label>
+                <label>Secreto propio opcional<InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="webhookForm.Secreto" placeholder="Vacío: generar uno automáticamente" /></label>
+                <label class="check-field"><InputCheckbox @bind-Value="subscribeStock" /> Evento stock.changed</label>
+                <label class="check-field"><InputCheckbox @bind-Value="subscribeInvoice" /> Evento invoice.authorized</label>
+            </div>
+            <button class="primary-action" disabled="@saving">@(saving ? "Guardando…" : "Crear suscripción")</button>
+        </EditForm>
+        @if (webhooks.Count == 0) { <div class="empty-state">No hay destinos Webhook configurados.</div> }
+        else { <div class="table-responsive"><table class="data-table"><thead><tr><th>Nombre</th><th>Destino</th><th>Eventos</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+            @foreach (var hook in webhooks) { <tr><td>@hook.Nombre</td><td>@hook.UrlDestino</td><td>@string.Join(", ", hook.Eventos)</td><td>@(hook.IsActive ? "Activo" : "Inactivo")</td><td><button class="secondary-action" @onclick="() => ShowDeliveriesAsync(hook.Id)">Entregas</button> <button class="secondary-action" disabled="@saving" @onclick="() => ToggleWebhookAsync(hook)">@(hook.IsActive ? "Desactivar" : "Activar")</button> <button class="secondary-action" disabled="@saving" @onclick="() => DeleteWebhookAsync(hook.Id)">Revocar</button></td></tr> }
+        </tbody></table></div> }
+        @if (selectedWebhookId.HasValue)
+        {
+            <div class="webhook-deliveries"><h3>Historial de entregas</h3>
+                @if (deliveries.Count == 0) { <p class="empty-state">Aún no existen entregas para esta suscripción.</p> }
+                else { <div class="table-responsive"><table class="data-table"><thead><tr><th>Evento</th><th>Estado</th><th>Intentos</th><th>HTTP</th><th>Próximo intento</th><th>Respuesta</th><th></th></tr></thead><tbody>
+                    @foreach (var delivery in deliveries) { <tr><td>@delivery.Evento</td><td>@delivery.Estado</td><td>@delivery.Intentos</td><td>@delivery.RespuestaHttp</td><td>@delivery.ProximoIntentoAt.ToLocalTime().ToString("g")</td><td>@delivery.RespuestaResumen</td><td>@if (delivery.Estado != "Entregado") { <button class="secondary-action" disabled="@saving" @onclick="() => RetryAsync(delivery.Id)">Reintentar</button> }</td></tr> }
+                </tbody></table></div> }
+            </div>
+        }
+    </section>
+</section>
+
+@code {
+    private sealed class KeyForm { public string Nombre { get; set; } = string.Empty; }
+    private KeyForm keyForm = new();
+    private WebhookSubscriptionRequest webhookForm = new();
+    private List<ApiKeyResponse> keys = [];
+    private List<WebhookSubscriptionResponse> webhooks = [];
+    private List<WebhookDeliveryResponse> deliveries = [];
+    private Guid? selectedWebhookId;
+    private DateTime? keyExpires;
+    private string? oneTimeSecret, error, success;
+    private bool loading = true, saving, allowCatalog = true, allowOrders, subscribeStock = true, subscribeInvoice = true;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try { keys = await Api.GetFromJsonAsync<List<ApiKeyResponse>>("api/integraciones/api-keys") ?? []; webhooks = await Api.GetFromJsonAsync<List<WebhookSubscriptionResponse>>("api/integraciones/webhooks") ?? []; }
+        catch { error = "No se pudieron consultar las integraciones de la empresa activa."; }
+        finally { loading = false; }
+    }
+    private async Task CreateKeyAsync()
+    {
+        saving = true; error = null; success = null; oneTimeSecret = null;
+        try
+        {
+            var scopes = new List<string>(); if (allowCatalog) scopes.Add("catalog:read"); if (allowOrders) scopes.Add("orders:write");
+            if (scopes.Count == 0) { error = "Selecciona al menos un permiso para la llave."; return; }
+            var expiry = keyExpires.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(keyExpires.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc)) : (DateTimeOffset?)null;
+            using var response = await Api.PostAsJsonAsync("api/integraciones/api-keys", new ApiKeyCreateRequest { Nombre = keyForm.Nombre, Scopes = scopes.ToArray(), ExpiraAt = expiry });
+            if (!response.IsSuccessStatusCode) { error = "No se pudo crear la API Key. Revisa el nombre y los scopes."; return; }
+            var created = await response.Content.ReadFromJsonAsync<ApiKeyResponse>(); oneTimeSecret = created?.Key; keyForm = new(); keyExpires = null; success = "API Key creada."; await LoadAsync();
+        }
+        catch { error = "No se pudo crear la API Key."; }
+        finally { saving = false; }
+    }
+    private async Task RevokeKeyAsync(Guid id)
+    {
+        saving = true; try { using var response = await Api.DeleteAsync($"api/integraciones/api-keys/{id}"); if (!response.IsSuccessStatusCode) error = "No se pudo revocar la llave."; else { success = "API Key revocada."; await LoadAsync(); } } catch { error = "No se pudo revocar la llave."; } finally { saving = false; }
+    }
+    private async Task CreateWebhookAsync()
+    {
+        saving = true; error = null; success = null; oneTimeSecret = null;
+        try
+        {
+            webhookForm.Eventos = new[] { subscribeStock ? "stock.changed" : null, subscribeInvoice ? "invoice.authorized" : null }.Where(x => x is not null).Select(x => x!).ToArray();
+            using var response = await Api.PostAsJsonAsync("api/integraciones/webhooks", webhookForm);
+            if (!response.IsSuccessStatusCode) { error = "No se pudo guardar el Webhook. Confirma una URL HTTPS pública y eventos válidos."; return; }
+            using var result = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonDocument>();
+            oneTimeSecret = result?.RootElement.GetProperty("secret").GetString(); webhookForm = new(); success = "Suscripción Webhook guardada."; await LoadAsync();
+        }
+        catch { error = "No se pudo guardar la suscripción Webhook."; }
+        finally { saving = false; }
+    }
+    private async Task ToggleWebhookAsync(WebhookSubscriptionResponse hook)
+    {
+        saving = true; try { using var response = await Api.PutAsJsonAsync($"api/integraciones/webhooks/{hook.Id}", new WebhookSubscriptionRequest { Nombre = hook.Nombre, UrlDestino = hook.UrlDestino, Eventos = hook.Eventos.ToArray(), IsActive = !hook.IsActive }); if (response.IsSuccessStatusCode) await LoadAsync(); else error = "No se pudo actualizar la suscripción."; } catch { error = "No se pudo actualizar la suscripción."; } finally { saving = false; }
+    }
+    private async Task DeleteWebhookAsync(Guid id)
+    {
+        saving = true; try { using var response = await Api.DeleteAsync($"api/integraciones/webhooks/{id}"); if (response.IsSuccessStatusCode) { success = "Suscripción revocada; las entregas pendientes dejarán de enviarse."; await LoadAsync(); } else error = "No se pudo revocar la suscripción."; } catch { error = "No se pudo revocar la suscripción."; } finally { saving = false; }
+    }
+    private async Task ShowDeliveriesAsync(Guid id)
+    {
+        selectedWebhookId = id; try { deliveries = await Api.GetFromJsonAsync<List<WebhookDeliveryResponse>>($"api/integraciones/webhooks/{id}/deliveries?take=100") ?? []; } catch { error = "No se pudo consultar el historial."; }
+    }
+    private async Task RetryAsync(Guid id)
+    {
+        saving = true; try { using var response = await Api.PostAsync($"api/integraciones/webhooks/deliveries/{id}/retry", null); if (response.IsSuccessStatusCode && selectedWebhookId.HasValue) await ShowDeliveriesAsync(selectedWebhookId.Value); else error = "No se pudo programar el reintento."; } catch { error = "No se pudo programar el reintento."; } finally { saving = false; }
+    }
+}

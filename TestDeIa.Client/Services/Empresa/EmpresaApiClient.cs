@@ -56,6 +56,22 @@ public sealed class EmpresaApiClient
         return await httpClient.GetFromJsonAsync<EmpresaResponse>($"api/empresa/{id}");
     }
 
+    public async Task<string?> GetLogoDataUrlAsync(Guid id)
+    {
+        using var response = await httpClient.GetAsync($"api/empresa/{id}/logo");
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var mimeType = response.Content.Headers.ContentType?.MediaType;
+        var content = await response.Content.ReadAsByteArrayAsync();
+        return string.IsNullOrWhiteSpace(mimeType) || content.Length == 0
+            ? null
+            : $"data:{mimeType};base64,{Convert.ToBase64String(content)}";
+    }
+
     public async Task<IReadOnlyCollection<TestDeIa.Shared.Responses.Inventario.BodegaResponse>> GetBodegasAsync(Guid id)
     {
         return await httpClient.GetFromJsonAsync<IReadOnlyCollection<TestDeIa.Shared.Responses.Inventario.BodegaResponse>>($"api/empresa/{id}/bodegas") ?? [];

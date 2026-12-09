@@ -276,6 +276,26 @@
                                     <label>Agente de retención</label>
                                     <InputText class="form-control" @bind-Value="empresaRequest.AgenteRetencionResolucion" />
                                 </div>
+                                <div class="form-field full company-logo-field">
+                                    <label>Logo de la empresa</label>
+                                    <div class="company-logo-preview">
+                                        <img src="@GetLogoPreviewSource()" alt="Vista previa del logo de la empresa" />
+                                        <div>
+                                            <strong>@(logoPreviewDataUrl is null ? "Logo predeterminado EasyMarket" : "Logo de la empresa")</strong>
+                                            <small>Se mostrará en el sistema y en el encabezado de sus RIDE.</small>
+                                        </div>
+                                    </div>
+                                    <InputFile class="form-control" OnChange="OnLogoSelectedAsync" accept="image/png,image/jpeg,image/webp" />
+                                    <small class="file-hint">PNG, JPG o WebP; máximo 2 MB. Recomendado: imagen horizontal de 800 × 300 px para una presentación nítida.</small>
+                                    @if (!string.IsNullOrWhiteSpace(logoFileName))
+                                    {
+                                        <small class="file-hint">Archivo seleccionado: @logoFileName</small>
+                                    }
+                                    @if (logoPreviewDataUrl is not null)
+                                    {
+                                        <button class="ghost-button" type="button" @onclick="RemoveLogo">Usar logo predeterminado EasyMarket</button>
+                                    }
+                                </div>
                             </div>
                         </section>
                     }

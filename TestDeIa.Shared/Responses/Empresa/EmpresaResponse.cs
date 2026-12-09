@@ -24,6 +24,7 @@ public sealed class EmpresaResponse
     public string? AgenteRetencionResolucion { get; set; }
     public string? CertificadoNombreArchivo { get; set; }
     public bool TieneCertificadoConfigurado { get; set; }
+    public bool TieneLogoConfigurado { get; set; }
     public bool IsActive { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }

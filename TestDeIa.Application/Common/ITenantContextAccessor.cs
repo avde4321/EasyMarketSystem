@@ -6,4 +6,5 @@ public interface ITenantContextAccessor
     Guid? UserId { get; set; }
     bool IsSystemContext { get; set; }
     bool IsPlatformOwner { get; set; }
+    bool IsApiKeyContext { get; set; }
 }

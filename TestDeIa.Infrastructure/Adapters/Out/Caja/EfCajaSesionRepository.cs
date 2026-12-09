@@ -35,17 +35,7 @@ public sealed class EfCajaSesionRepository(
             return null;
         }
 
-        var (efectivo, tarjeta, transferencia, otros) = await CalcularTotalesVentasAsync(caja.Id, cancellationToken);
-        var movimientos = await CalcularMovimientosCajaAsync(caja.Id, cancellationToken);
-        caja.TotalVentasEfectivoCalculado = efectivo;
-        caja.TotalVentasTarjetaCalculado = tarjeta;
-        caja.TotalVentasTransferenciaCalculado = transferencia;
-        caja.MontoCalculadoEfectivo = Math.Round(caja.MontoApertura + efectivo + movimientos.Efectivo, 2);
-        caja.MontoCalculadoTarjetas = tarjeta;
-        caja.MontoCalculadoTransferencias = transferencia;
-        caja.MontoCalculadoOtros = otros;
-        caja.MontoCalculadoTotal = Math.Round(caja.MontoCalculadoEfectivo + tarjeta + transferencia + otros, 2);
-
+        // El endpoint de consulta no revela el saldo esperado: solo CerrarAsync devuelve el arqueo.
         return Map(caja);
     }
 
@@ -108,6 +98,7 @@ public sealed class EfCajaSesionRepository(
         decimal montoFisicoTarjetaReal,
         decimal montoFisicoTransferenciaReal,
         decimal montoFisicoOtrosReal,
+        IReadOnlyCollection<TestDeIa.Shared.Requests.Caja.CajaConteoDeclaradoRequest> conteos,
         string? observacionesCierre,
         CancellationToken cancellationToken = default)
     {
@@ -130,20 +121,27 @@ public sealed class EfCajaSesionRepository(
 
         var (efectivo, tarjeta, transferencia, otros) = await CalcularTotalesVentasAsync(entity.Id, cancellationToken);
         var movimientos = await CalcularMovimientosCajaAsync(entity.Id, cancellationToken);
-        var efectivoReal = Math.Round(montoFisicoEfectivoReal, 2);
-        var tarjetaReal = Math.Round(montoFisicoTarjetaReal, 2);
-        var transferenciaReal = Math.Round(montoFisicoTransferenciaReal, 2);
-        var otrosReal = Math.Round(montoFisicoOtrosReal, 2);
+        var declaredCash = conteos.Count == 0 ? montoFisicoEfectivoReal : conteos.Where(row => row.CodigoMedioPago == "01").Sum(row => row.MontoDeclarado);
+        var declaredCard = conteos.Count == 0 ? montoFisicoTarjetaReal : conteos.Where(row => IsCardPayment(row.CodigoMedioPago)).Sum(row => row.MontoDeclarado);
+        var declaredTransfer = conteos.Count == 0 ? montoFisicoTransferenciaReal : conteos.Where(row => row.CodigoMedioPago == SriCatalogCodes.FormaPagoTransferencia).Sum(row => row.MontoDeclarado);
+        var declaredOther = conteos.Count == 0 ? montoFisicoOtrosReal : conteos.Where(row => row.CodigoMedioPago != "01" && !IsCardPayment(row.CodigoMedioPago) && row.CodigoMedioPago != SriCatalogCodes.FormaPagoTransferencia).Sum(row => row.MontoDeclarado);
+        if (conteos.Any(row => row.Cantidad < 0 || row.Denominacion < 0 || row.MontoDeclarado < 0 ||
+            (row.Denominacion > 0m && Math.Abs(row.Denominacion * row.Cantidad - row.MontoDeclarado) > 0.01m)))
+            throw new InvalidOperationException("El conteo declarado contiene una denominación, cantidad o importe inconsistente.");
+        var efectivoReal = Math.Round(declaredCash, 2);
+        var tarjetaReal = Math.Round(declaredCard, 2);
+        var transferenciaReal = Math.Round(declaredTransfer, 2);
+        var otrosReal = Math.Round(declaredOther, 2);
         var efectivoCalculado = Math.Round(entity.MontoApertura + efectivo + movimientos.Efectivo, 2);
         var tarjetaCalculada = Math.Round(tarjeta, 2);
         var transferenciaCalculada = Math.Round(transferencia, 2);
         var otrosCalculado = Math.Round(otros, 2);
         var totalCalculado = Math.Round(efectivoCalculado + tarjetaCalculada + transferenciaCalculada + otrosCalculado, 2);
         var totalDeclarado = Math.Round(efectivoReal + tarjetaReal + transferenciaReal + otrosReal, 2);
-        var diferenciaEfectivo = Math.Round(efectivoReal - efectivoCalculado, 2);
-        var diferenciaTarjeta = Math.Round(tarjetaReal - tarjeta, 2);
-        var diferenciaTransferencia = Math.Round(transferenciaReal - transferencia, 2);
-        var diferenciaTotal = Math.Round(totalDeclarado - totalCalculado, 2);
+        var diferenciaEfectivo = CajaArqueoRules.CalcularDiferencia(efectivoReal, efectivoCalculado);
+        var diferenciaTarjeta = CajaArqueoRules.CalcularDiferencia(tarjetaReal, tarjeta);
+        var diferenciaTransferencia = CajaArqueoRules.CalcularDiferencia(transferenciaReal, transferencia);
+        var diferenciaTotal = CajaArqueoRules.CalcularDiferencia(totalDeclarado, totalCalculado);
         var fechaServidor = DateTime.Today;
         var updatedAt = new DateTimeOffset(fechaServidor);
         var cuentas = await EnsureCajaAccountsAsync(empresaId, cancellationToken);
@@ -184,6 +182,18 @@ public sealed class EfCajaSesionRepository(
         entity.AsientoContableId = asiento.Id;
         entity.UpdatedAt = updatedAt;
         entity.UsuarioModificacionId = usuarioId;
+
+        if (conteos.Count > 0)
+        {
+            var detailEntities = conteos.Select(row => new CajaCierreDetalleEntity
+            {
+                Id = Guid.NewGuid(), EmpresaId = empresaId, CajaSesionId = entity.Id,
+                CodigoMedioPago = row.CodigoMedioPago.Trim(), Denominacion = row.Denominacion,
+                Cantidad = row.Cantidad, MontoDeclarado = row.MontoDeclarado
+            }).ToArray();
+            dbContext.Set<CajaCierreDetalleEntity>().AddRange(detailEntities);
+            entity.DetallesCierre = detailEntities;
+        }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -301,6 +311,7 @@ public sealed class EfCajaSesionRepository(
             .Select(current => new
             {
                 FormaPagoSriCodigo = current.FormaPagoCodigo,
+                EsCredito = current.EsCredito,
                 Total = current.Monto
             })
             .ToListAsync(cancellationToken);
@@ -315,10 +326,14 @@ public sealed class EfCajaSesionRepository(
                 .Select(current => new
                 {
                     current.FormaPagoSriCodigo,
+                    EsCredito = false,
                     current.Total
                 })
                 .ToListAsync(cancellationToken);
         }
+
+        // El saldo a favor es una aplicación de pasivo del cliente, no efectivo ni depósito de caja.
+        pagos = pagos.Where(payment => payment.FormaPagoSriCodigo != "15" && !payment.EsCredito).ToList();
 
         var efectivo = pagos
             .Where(current => string.Equals(current.FormaPagoSriCodigo, SriCatalogCodes.FormaPagoEfectivo, StringComparison.Ordinal))
@@ -547,9 +562,9 @@ public sealed class EfCajaSesionRepository(
             FechaApertura = entity.FechaApertura,
             FechaCierre = entity.FechaCierre,
             MontoApertura = entity.MontoApertura,
-            TotalVentasEfectivoCalculado = entity.TotalVentasEfectivoCalculado,
-            TotalVentasTarjetaCalculado = entity.TotalVentasTarjetaCalculado,
-            TotalVentasTransferenciaCalculado = entity.TotalVentasTransferenciaCalculado,
+            TotalVentasEfectivoCalculado = entity.EstadoCaja == CajaEstado.Cerrada ? entity.TotalVentasEfectivoCalculado : 0m,
+            TotalVentasTarjetaCalculado = entity.EstadoCaja == CajaEstado.Cerrada ? entity.TotalVentasTarjetaCalculado : 0m,
+            TotalVentasTransferenciaCalculado = entity.EstadoCaja == CajaEstado.Cerrada ? entity.TotalVentasTransferenciaCalculado : 0m,
             MontoFisicoEfectivoReal = entity.MontoFisicoEfectivoReal,
             MontoFisicoTarjetaReal = entity.MontoFisicoTarjetaReal,
             MontoFisicoTransferenciaReal = entity.MontoFisicoTransferenciaReal,
@@ -562,19 +577,21 @@ public sealed class EfCajaSesionRepository(
             MontoDeclaradoTransferencias = entity.MontoDeclaradoTransferencias,
             MontoDeclaradoOtros = entity.MontoDeclaradoOtros,
             MontoDeclaradoTotal = entity.MontoDeclaradoTotal,
-            MontoCalculadoEfectivo = entity.MontoCalculadoEfectivo,
-            MontoCalculadoTarjetas = entity.MontoCalculadoTarjetas,
-            MontoCalculadoTransferencias = entity.MontoCalculadoTransferencias,
-            MontoCalculadoOtros = entity.MontoCalculadoOtros,
-            MontoCalculadoTotal = entity.MontoCalculadoTotal,
-            DiferenciaMonto = entity.DiferenciaMonto,
+            MontoCalculadoEfectivo = entity.EstadoCaja == CajaEstado.Cerrada ? entity.MontoCalculadoEfectivo : 0m,
+            MontoCalculadoTarjetas = entity.EstadoCaja == CajaEstado.Cerrada ? entity.MontoCalculadoTarjetas : 0m,
+            MontoCalculadoTransferencias = entity.EstadoCaja == CajaEstado.Cerrada ? entity.MontoCalculadoTransferencias : 0m,
+            MontoCalculadoOtros = entity.EstadoCaja == CajaEstado.Cerrada ? entity.MontoCalculadoOtros : 0m,
+            MontoCalculadoTotal = entity.EstadoCaja == CajaEstado.Cerrada ? entity.MontoCalculadoTotal : 0m,
+            DiferenciaMonto = entity.EstadoCaja == CajaEstado.Cerrada ? entity.DiferenciaMonto : 0m,
             ObservacionesCierre = entity.ObservacionesCierre,
             EstadoCaja = entity.EstadoCaja,
             AsientoContableId = entity.AsientoContableId,
             CreatedAt = entity.CreatedAt,
             UsuarioCreacionId = entity.UsuarioCreacionId,
             UpdatedAt = entity.UpdatedAt,
-            UsuarioModificacionId = entity.UsuarioModificacionId
+            UsuarioModificacionId = entity.UsuarioModificacionId,
+            DetallesCierre = entity.DetallesCierre.Select(item => new CajaConteoDeclarado(
+                item.CodigoMedioPago, item.Denominacion, item.Cantidad, item.MontoDeclarado)).ToArray()
         };
     }
 

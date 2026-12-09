@@ -45,6 +45,7 @@ public sealed class EfContabilidadRepository(
         new("2.1.02.01", "Cuentas por Pagar Proveedores", 4, TipoCuentaContable.Pasivo, true),
         new("2.1.03", "Impuestos por Pagar", 3, TipoCuentaContable.Pasivo, false),
         new("2.1.03.01", "IVA Ventas por Pagar", 4, TipoCuentaContable.Pasivo, true),
+        new("2.1.04.01", "Anticipos y saldos a favor de clientes", 4, TipoCuentaContable.Pasivo, true),
         new("4", "Ingresos", 1, TipoCuentaContable.Ingreso, false),
         new("4.1", "Ingresos Operacionales", 2, TipoCuentaContable.Ingreso, false),
         new("4.1.01", "Ventas", 3, TipoCuentaContable.Ingreso, false),
@@ -529,6 +530,7 @@ public sealed class EfContabilidadRepository(
         var factura = await dbContext.Facturas
             .AsNoTracking()
             .Include(current => current.Detalles)
+            .Include(current => current.Pagos)
             .FirstOrDefaultAsync(current => current.Id == facturaId, cancellationToken)
             ?? throw new InvalidOperationException("La factura de origen no existe para generar el asiento contable.");
 
@@ -669,15 +671,28 @@ public sealed class EfContabilidadRepository(
 
     private List<CrearAsientoDetalleRequest> BuildPosDetalles(FacturaEntity factura, OperationalAccounts cuentas, decimal totalCostoVentas)
     {
-        var detalles = new List<CrearAsientoDetalleRequest>
+        var detalles = new List<CrearAsientoDetalleRequest>();
+        if (factura.Pagos.Count > 0)
         {
-            CreateDetalle(
+            var efectivo = factura.Pagos.Where(pago => !pago.EsCredito && pago.FormaPagoCodigo == "01").Sum(pago => pago.Monto);
+            var bancos = factura.Pagos.Where(pago => !pago.EsCredito && pago.FormaPagoCodigo != "01" && pago.FormaPagoCodigo != "15").Sum(pago => pago.Monto);
+            var credito = factura.Pagos.Where(pago => pago.EsCredito).Sum(pago => pago.Monto);
+            var saldoFavor = factura.Pagos.Where(pago => !pago.EsCredito && pago.FormaPagoCodigo == "15").Sum(pago => pago.Monto);
+            if (efectivo > 0m) detalles.Add(CreateDetalle(cuentas.CajaGeneral.Id, efectivo, 0m));
+            if (bancos > 0m) detalles.Add(CreateDetalle(cuentas.Bancos.Id, bancos, 0m));
+            if (credito > 0m) detalles.Add(CreateDetalle(cuentas.CuentasPorCobrarClientes.Id, credito, 0m));
+            if (saldoFavor > 0m) detalles.Add(CreateDetalle(cuentas.SaldosFavorClientes.Id, saldoFavor, 0m));
+        }
+        else
+        {
+            detalles.Add(CreateDetalle(
                 IsCreditPayment(factura.FormaPagoSriCodigo, factura.FormaPago) ? cuentas.CuentasPorCobrarClientes.Id : cuentas.CajaGeneral.Id,
                 factura.Total,
-                0m),
-            CreateDetalle(cuentas.IngresoPorVentas.Id, 0m, factura.Subtotal),
-            CreateDetalle(cuentas.IvaVentasPorPagar.Id, 0m, factura.IvaTotal)
-        };
+                0m));
+        }
+
+        detalles.Add(CreateDetalle(cuentas.IngresoPorVentas.Id, 0m, factura.Subtotal));
+        detalles.Add(CreateDetalle(cuentas.IvaVentasPorPagar.Id, 0m, factura.IvaTotal));
 
         if (totalCostoVentas > 0m)
         {
@@ -738,7 +753,8 @@ public sealed class EfContabilidadRepository(
             cuentas["2.1.03.01"],
             cuentas["4.1.01.01"],
             cuentas["5.1.01.01"],
-            cuentas["6.1.01"]);
+            cuentas["6.1.01"],
+            cuentas["2.1.04.01"]);
     }
 
     private async Task<InventoryAdjustmentAccounts> EnsureInventoryAdjustmentAccountsAsync(Guid empresaId, CancellationToken cancellationToken)
@@ -831,8 +847,8 @@ public sealed class EfContabilidadRepository(
     private static bool IsCreditPayment(string formaPagoSriCodigo, string? formaPagoNombre)
     {
         var normalizedName = formaPagoNombre?.Trim() ?? string.Empty;
-        return formaPagoSriCodigo.Equals("19", StringComparison.OrdinalIgnoreCase) ||
-               normalizedName.Contains("credito", StringComparison.OrdinalIgnoreCase) ||
+        return (formaPagoSriCodigo.Equals("20", StringComparison.OrdinalIgnoreCase) && normalizedName.Equals("Crédito", StringComparison.OrdinalIgnoreCase)) ||
+               (normalizedName.Contains("credito", StringComparison.OrdinalIgnoreCase) && !normalizedName.Contains("tarjeta", StringComparison.OrdinalIgnoreCase)) ||
                normalizedName.Contains("plazo", StringComparison.OrdinalIgnoreCase) ||
                normalizedName.Contains("cuenta por cobrar", StringComparison.OrdinalIgnoreCase);
     }
@@ -866,7 +882,8 @@ public sealed class EfContabilidadRepository(
         CuentaContableEntity IvaVentasPorPagar,
         CuentaContableEntity IngresoPorVentas,
         CuentaContableEntity GastoComprasServicios,
-        CuentaContableEntity CostoVentasMercaderias);
+        CuentaContableEntity CostoVentasMercaderias,
+        CuentaContableEntity SaldosFavorClientes);
 
     private sealed record InventoryAdjustmentAccounts(
         CuentaContableEntity InventarioMercaderias,

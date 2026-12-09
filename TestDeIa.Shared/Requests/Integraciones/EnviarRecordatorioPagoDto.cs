@@ -23,4 +23,7 @@ public sealed class EnviarRecordatorioPagoDto
     public string? MensajePersonalizado { get; set; }
 
     public Guid? DocumentoId { get; set; }
+
+    [StringLength(140)]
+    public string? IdempotencyKey { get; set; }
 }

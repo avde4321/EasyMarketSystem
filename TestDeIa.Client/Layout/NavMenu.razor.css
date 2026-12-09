@@ -36,6 +36,11 @@
     flex: 0 0 3rem;
 }
 
+.brand-mark-image.tenant-brand-mark {
+    object-fit: contain;
+    border-radius: 0.5rem;
+}
+
 .brand-text {
     display: grid;
     min-width: 0;

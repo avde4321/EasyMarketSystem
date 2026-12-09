@@ -1,0 +1,158 @@
+@page "/cobranza"
+@attribute [Authorize(Policy = SecurityPolicyNames.ComprasCuentasPorPagar)]
+@using TestDeIa.Client.Services.Cobranza
+@using TestDeIa.Shared.Requests.Cobranza
+@using TestDeIa.Shared.Responses.Cobranza
+@inject CobranzaApiClient CobranzaApi
+
+<PageTitle>Cobranza y estado de cuenta</PageTitle>
+<section class="module-page cobranza-page">
+    <header class="module-header">
+        <div><h1>Cobranza y estado de cuenta</h1><p>Gestiona saldos de clientes, recordatorios y enlaces públicos de su empresa activa.</p></div>
+        <button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button>
+    </header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
+    @if (!string.IsNullOrWhiteSpace(success)) { <div class="success-message">@success</div> }
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>Reglas de cobranza automática</h2><p>Los recordatorios se evalúan cada hora; no se repiten para la misma factura y etapa en el mismo día.</p></div></header>
+        @if (config is not null)
+        {
+            <EditForm Model="config" OnValidSubmit="SaveConfigAsync">
+                <div class="form-grid cobranza-config-grid">
+                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.AutomatizacionHabilitada" /> Activar evaluación automática</label>
+                    <label>Días antes del vencimiento<InputNumber class="form-control" @bind-Value="config.DiasAvisoPrevio" min="1" max="30" /></label>
+                    <label>Frecuencia durante mora (días)<InputNumber class="form-control" @bind-Value="config.DiasFrecuenciaMora" min="1" max="90" /></label>
+                    <label>Crédito por defecto (días)<InputNumber class="form-control" @bind-Value="config.DiasCreditoPorDefecto" min="0" max="365" /></label>
+                    <label>Vigencia del enlace (días)<InputNumber class="form-control" @bind-Value="config.DiasVigenciaToken" min="1" max="90" /></label>
+                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.EnviarEmail" /> Enviar por correo SMTP</label>
+                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.EnviarWhatsApp" /> Enviar por WhatsApp</label>
+                </div>
+                <button class="primary-action" type="submit" disabled="@saving">@(saving ? "Guardando…" : "Guardar configuración")</button>
+            </EditForm>
+        }
+    </section>
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>Cartera de clientes</h2><p>Facturas autorizadas con saldo pendiente calculado desde los pagos registrados.</p></div></header>
+        <div class="table-toolbar">
+            <InputText class="form-control search-control" @bind-Value="search" placeholder="Buscar cliente o comprobante" />
+            <button class="secondary-action" @onclick="LoadAsync" disabled="@loading">Buscar</button>
+        </div>
+        @if (loading) { <div class="empty-state">Cargando cartera…</div> }
+        else if (invoices.Count == 0) { <div class="empty-state">No hay facturas autorizadas pendientes de cobro con esos filtros.</div> }
+        else
+        {
+            <div class="table-scroll"><table class="data-table responsive-table">
+                <thead><tr><th>Cliente</th><th>Comprobante</th><th>Emisión</th><th>Vence</th><th>Total</th><th>Saldo</th><th>Acciones</th></tr></thead>
+                <tbody>@foreach (var invoice in invoices)
+                {
+                    <tr>
+                        <td data-label="Cliente"><strong>@invoice.ClienteNombre</strong><small>@invoice.ClienteEmail</small></td>
+                        <td data-label="Comprobante">@invoice.NumeroComprobante</td>
+                        <td data-label="Emisión">@invoice.FechaEmision.ToLocalTime().ToString("d")</td>
+                        <td data-label="Vence">@invoice.FechaVence.ToLocalTime().ToString("d")</td>
+                        <td data-label="Total">@invoice.MontoOriginal.ToString("C2")</td>
+                        <td data-label="Saldo"><strong>@invoice.SaldoActual.ToString("C2")</strong></td>
+                        <td data-label="Acciones" class="row-actions">
+                            <button class="secondary-action" @onclick="() => CreateLinkAsync(invoice.ClienteId)" disabled="@saving">Enlace estado de cuenta</button>
+                            <button class="secondary-action" @onclick="() => SendReminderAsync(invoice.FacturaId)" disabled="@saving">Enviar recordatorio</button>
+                            <button class="secondary-action" @onclick="() => SelectPromise(invoice)" disabled="@saving">Registrar promesa</button>
+                        </td>
+                    </tr>
+                }</tbody>
+            </table></div>
+        }
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(portalUrl))
+    {
+        <section class="status-banner cobranza-link"><strong>Enlace seguro de estado de cuenta</strong><a href="@portalUrl" target="_blank" rel="noopener noreferrer">@portalUrl</a><button class="secondary-action" @onclick="RevokeLinkAsync">Revocar enlace</button></section>
+    }
+    @if (promiseInvoice is not null)
+    {
+        <section class="table-card">
+            <header class="section-header"><div><h2>Promesa de pago · @promiseInvoice.NumeroComprobante</h2><p>El monto no puede superar el saldo pendiente (@promiseInvoice.SaldoActual.ToString("C2")).</p></div><button class="ghost-button" @onclick="() => promiseInvoice = null">Cerrar</button></header>
+            <EditForm Model="promise" OnValidSubmit="SavePromiseAsync">
+                <div class="form-grid"><label>Fecha prometida<InputDate class="form-control" @bind-Value="promise.FechaPrometida" /></label><label>Monto<InputNumber class="form-control" @bind-Value="promise.MontoPrometido" min="0.01" step="0.01" /></label><label>Nota<InputText class="form-control" @bind-Value="promise.Observacion" /></label></div>
+                <button class="primary-action" type="submit" disabled="@saving">Registrar promesa</button>
+            </EditForm>
+        </section>
+    }
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>Últimas gestiones</h2><p>Bitácora de avisos, resultados y promesas para la empresa activa.</p></div></header>
+        @if (gestiones.Count == 0) { <div class="empty-state">Aún no hay gestiones registradas.</div> }
+        else { <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Fecha</th><th>Comprobante</th><th>Tipo / etapa</th><th>Canal</th><th>Estado</th><th>Detalle</th></tr></thead><tbody>@foreach (var g in gestiones.Take(100)) { <tr><td>@g.FechaGestion.ToLocalTime().ToString("g")</td><td>@invoices.FirstOrDefault(x => x.FacturaId == g.FacturaId)?.NumeroComprobante</td><td>@g.TipoGestion / @g.Etapa</td><td>@g.Canal</td><td>@g.Estado</td><td>@g.Resultado @g.Observacion</td></tr> }</tbody></table></div> }
+    </section>
+</section>
+
+@code {
+    private List<CobranzaFacturaResponse> invoices = [];
+    private List<CobranzaGestionResponse> gestiones = [];
+    private CobranzaConfiguracionForm? config;
+    private CobranzaFacturaResponse? promiseInvoice;
+    private RegistrarPromesaPagoRequest promise = new() { FechaPrometida = DateOnly.FromDateTime(DateTime.Today.AddDays(1)) };
+    private string search = string.Empty;
+    private string? portalUrl;
+    private Guid? portalClientId;
+    private string? error;
+    private string? success;
+    private bool loading = true;
+    private bool saving;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        loading = true; error = null;
+        try
+        {
+            var saved = await CobranzaApi.ObtenerConfiguracionAsync();
+            config = new() { AutomatizacionHabilitada = saved.AutomatizacionHabilitada, DiasAvisoPrevio = saved.DiasAvisoPrevio, DiasFrecuenciaMora = saved.DiasFrecuenciaMora, DiasCreditoPorDefecto = saved.DiasCreditoPorDefecto, DiasVigenciaToken = saved.DiasVigenciaToken, EnviarEmail = saved.EnviarEmail, EnviarWhatsApp = saved.EnviarWhatsApp };
+            invoices = (await CobranzaApi.ObtenerCarteraAsync(search)).ToList();
+            gestiones = (await CobranzaApi.ObtenerGestionesAsync(null)).ToList();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { error = "No se pudo cargar la cartera de cobranza. Verifica la empresa activa y tus permisos."; }
+        finally { loading = false; }
+    }
+    private async Task SaveConfigAsync()
+    {
+        if (config is null) return; saving = true; error = null;
+        try { await CobranzaApi.GuardarConfiguracionAsync(new(config.AutomatizacionHabilitada, config.DiasAvisoPrevio, config.DiasFrecuenciaMora, config.DiasCreditoPorDefecto, config.DiasVigenciaToken, config.EnviarEmail, config.EnviarWhatsApp)); success = "Configuración guardada."; }
+        catch (HttpRequestException) { error = "No se pudo guardar la configuración."; }
+        finally { saving = false; }
+    }
+    private async Task CreateLinkAsync(Guid clienteId)
+    {
+        saving = true; error = null;
+        try { portalUrl = await CobranzaApi.CrearEnlaceAsync(clienteId); portalClientId = clienteId; success = "Enlace generado. El anterior enlace activo de este cliente quedó invalidado."; }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException) { error = "No se pudo generar el enlace. Confirma la URL pública HTTPS del portal."; }
+        finally { saving = false; }
+    }
+    private async Task RevokeLinkAsync()
+    {
+        if (portalClientId is null) return;
+        saving = true;
+        try { await CobranzaApi.RevocarEnlacesAsync(portalClientId.Value); portalUrl = null; portalClientId = null; success = "Enlace revocado."; }
+        catch (HttpRequestException) { error = "No se pudo revocar el enlace."; }
+        finally { saving = false; }
+    }
+    private async Task SendReminderAsync(Guid facturaId)
+    {
+        saving = true; error = null;
+        try { success = await CobranzaApi.EnviarRecordatorioAsync(facturaId) ? "Recordatorio enviado; revisa el resultado en la bitácora." : "No se pudo completar ningún canal de envío; revisa la bitácora."; await LoadAsync(); }
+        catch (HttpRequestException) { error = "No se pudo enviar el recordatorio."; }
+        finally { saving = false; }
+    }
+    private void SelectPromise(CobranzaFacturaResponse invoice)
+    { promiseInvoice = invoice; promise = new() { FacturaId = invoice.FacturaId, FechaPrometida = DateOnly.FromDateTime(DateTime.Today.AddDays(1)), MontoPrometido = invoice.SaldoActual }; }
+    private async Task SavePromiseAsync()
+    {
+        if (promiseInvoice is null) return; saving = true; error = null;
+        try { promise.FacturaId = promiseInvoice.FacturaId; await CobranzaApi.RegistrarPromesaAsync(promise); promiseInvoice = null; success = "Promesa registrada."; await LoadAsync(); }
+        catch (HttpRequestException) { error = "No se pudo registrar la promesa de pago."; }
+        finally { saving = false; }
+    }
+    private sealed class CobranzaConfiguracionForm
+    { public bool AutomatizacionHabilitada { get; set; } public int DiasAvisoPrevio { get; set; } public int DiasFrecuenciaMora { get; set; } public int DiasCreditoPorDefecto { get; set; } public int DiasVigenciaToken { get; set; } public bool EnviarEmail { get; set; } public bool EnviarWhatsApp { get; set; } }
+}

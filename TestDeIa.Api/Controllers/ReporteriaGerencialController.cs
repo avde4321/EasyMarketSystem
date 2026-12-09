@@ -72,6 +72,7 @@ public sealed class ReporteriaGerencialController(
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.KardexAvanzado)]
     [HttpGet("kardex-valorizado")]
     [Authorize(Policy = SecurityPolicyNames.ReporteriaVentas)]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetKardexValorizado(
         [FromQuery] DateTime? desde,
         [FromQuery] DateTime? hasta,

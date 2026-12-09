@@ -84,6 +84,8 @@ public sealed class EmpresaEmisora
     public string? CertificadoNombreArchivo { get; }
     public byte[]? CertificadoContenido { get; }
     public string? CertificadoClave { get; }
+    public byte[]? LogoContenido { get; init; }
+    public string? LogoMimeType { get; init; }
     public IReadOnlyCollection<EmpresaPuntoEmision> PuntosEmision { get; }
     public bool IsActive { get; }
     public DateTimeOffset CreatedAt { get; }

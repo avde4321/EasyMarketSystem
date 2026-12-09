@@ -29,4 +29,7 @@ public static class SecurityPermissions
     public const string FinancieroIva = "financiero.iva";
     public const string CajaOperar = "caja.operar";
     public const string ReporteriaVentas = "reporteria.ventas";
+    public const string ContabilidadConsolidada = "contabilidad.consolidada";
+    public const string SeguridadAprobarAcciones = "seguridad.aprobar-acciones";
+    public const string AuditoriaForenseConsultar = "auditoria.forense.consultar";
 }

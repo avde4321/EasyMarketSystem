@@ -101,16 +101,32 @@ public sealed class FacturacionUseCase : IFacturacionUseCase
             throw new InvalidOperationException("Debe seleccionar un punto de emision valido para operar el POS.");
         }
 
-        if (string.IsNullOrWhiteSpace(request.FormaPago))
+        if (string.IsNullOrWhiteSpace(request.FormaPago) && request.Pagos.Count == 0)
         {
             throw new InvalidOperationException("La forma de pago es obligatoria.");
         }
 
-        var formaPago = SriCatalogCodes.NormalizeFormaPagoCode(request.FormaPago);
-        if (formaPago is null ||
-            !await catalogoRepository.ExistsActiveItemAsync("FORMA_PAGO_SRI", formaPago, cancellationToken))
+        var paymentCodes = request.Pagos.Count == 0
+            ? new[] { request.FormaPago }
+            : request.Pagos.Select(payment => payment.FormaPago).ToArray();
+        var formasPago = paymentCodes
+            .Select(SriCatalogCodes.NormalizeFormaPagoCode)
+            .ToArray();
+        if (formasPago.Any(code => code is null))
         {
             throw new InvalidOperationException("La forma de pago seleccionada no esta disponible en el catalogo activo.");
+        }
+
+        foreach (var code in formasPago.Distinct(StringComparer.Ordinal))
+        {
+            if (!await catalogoRepository.ExistsActiveItemAsync("FORMA_PAGO_SRI", code!, cancellationToken))
+                throw new InvalidOperationException("La forma de pago seleccionada no esta disponible en el catalogo activo.");
+        }
+
+        if (request.Pagos.Any(payment => payment.Monto <= 0m) ||
+            request.Pagos.Sum(payment => payment.Monto) > 999999999m)
+        {
+            throw new InvalidOperationException("Los pagos deben tener montos mayores a cero y dentro del limite permitido.");
         }
 
         if (request.Items.Count == 0)
@@ -133,7 +149,7 @@ public sealed class FacturacionUseCase : IFacturacionUseCase
             throw new InvalidOperationException("El vuelto entregado no puede ser negativo.");
         }
 
-        if (!string.Equals(formaPago, SriCatalogCodes.FormaPagoEfectivo, StringComparison.Ordinal) &&
+        if (!formasPago.Contains(SriCatalogCodes.FormaPagoEfectivo, StringComparer.Ordinal) &&
             (request.MontoRecibido.HasValue || request.VueltoEntregado.HasValue))
         {
             throw new InvalidOperationException("El efectivo recibido y el vuelto solo aplican para pagos en efectivo.");

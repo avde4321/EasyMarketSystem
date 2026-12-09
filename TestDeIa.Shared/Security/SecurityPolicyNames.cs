@@ -37,4 +37,8 @@ public static class SecurityPolicyNames
     public const string MenuComprasAccess = "menu.compras.access";
     public const string MenuFinanzasAccess = "menu.finanzas.access";
     public const string MenuConfiguracionAccess = "menu.configuracion.access";
+    public const string ContabilidadConsolidada = "contabilidad.consolidada";
+    public const string SeguridadAprobarAcciones = "seguridad.aprobar-acciones";
+    public const string AuditoriaForenseConsultar = "auditoria.forense.consultar";
+    public const string DatosSensiblesEmpresa = "empresa.datos-sensibles";
 }

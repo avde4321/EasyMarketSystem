@@ -169,6 +169,8 @@ public sealed class EfEmpresaRepository : IEmpresaRepository
         persistedEntity.ContribuyenteEspecial = empresa.ContribuyenteEspecial;
         persistedEntity.RegimenRimpe = empresa.RegimenRimpe;
         persistedEntity.AgenteRetencionResolucion = empresa.AgenteRetencionResolucion;
+        persistedEntity.LogoRideContenido = empresa.LogoContenido;
+        persistedEntity.LogoRideMimeType = empresa.LogoMimeType;
         if (empresa.CertificadoContenido is { Length: > 0 } && !string.IsNullOrWhiteSpace(empresa.CertificadoClave))
         {
             using var certificate = X509CertificateLoader.LoadPkcs12(
@@ -359,7 +361,11 @@ public sealed class EfEmpresaRepository : IEmpresaRepository
                 .ToArray(),
             entity.IsActive,
             entity.CreatedAt,
-            entity.UpdatedAt);
+            entity.UpdatedAt)
+        {
+            LogoContenido = entity.LogoRideContenido,
+            LogoMimeType = entity.LogoRideMimeType
+        };
     }
 
     /// <summary>Resuelve bodega del punto de emisión y rechaza cualquier bodega cuyo EmpresaId no coincida.</summary>

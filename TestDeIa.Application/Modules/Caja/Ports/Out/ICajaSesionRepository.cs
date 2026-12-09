@@ -1,4 +1,5 @@
 using TestDeIa.Domain.Modules.Caja.Entities;
+using TestDeIa.Shared.Requests.Caja;
 
 namespace TestDeIa.Application.Modules.Caja.Ports.Out;
 
@@ -12,6 +13,7 @@ public interface ICajaSesionRepository
         decimal montoFisicoTarjetaReal,
         decimal montoFisicoTransferenciaReal,
         decimal montoFisicoOtrosReal,
+        IReadOnlyCollection<CajaConteoDeclaradoRequest> conteos,
         string? observacionesCierre,
         CancellationToken cancellationToken = default);
     Task<CajaSesion> RegistrarMovimientoCajaAsync(
