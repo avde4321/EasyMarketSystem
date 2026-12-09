@@ -374,6 +374,7 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
             Id = facturaId,
             EmpresaId = empresa.Id,
             EmpresaEmisoraId = empresa.Id,
+            OfflineOperacionId = request.OfflineOperacionId,
             BodegaId = operationalBodegaId,
             UsuarioId = usuarioId,
             CajaSesionId = cajaActiva.Id,

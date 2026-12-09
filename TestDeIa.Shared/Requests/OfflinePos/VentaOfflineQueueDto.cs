@@ -20,6 +20,10 @@ public sealed class VentaOfflineQueueDto
 
     public decimal? VueltoEntregado { get; set; }
 
+    public decimal TotalEstimado { get; set; }
+
+    public string? UltimoError { get; set; }
+
     public string? Observacion { get; set; }
 
     public DateTimeOffset FechaHoraLocal { get; set; } = DateTimeOffset.Now;

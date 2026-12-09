@@ -75,6 +75,26 @@
         <div class="status-banner dynamic-status-banner">@statusMessage</div>
     }
 
+    @if (pendingOfflineSales.Count > 0)
+    {
+        <section class="status-banner dynamic-status-banner" aria-live="polite">
+            <strong>@pendingOfflineSales.Count venta(s) pendiente(s) de sincronizar</strong>
+            <span>Estas ventas todavía no son facturas emitidas. La factura y su estado SRI se confirmarán solo cuando el servidor complete la sincronización.</span>
+            <ul>
+                @foreach (var sale in pendingOfflineSales)
+                {
+                    <li>
+                        @sale.FechaHoraLocal.ToLocalTime().ToString("dd/MM HH:mm") · @sale.Items.Count línea(s) · @sale.EstadoLocal
+                        @if (!string.IsNullOrWhiteSpace(sale.UltimoError))
+                        {
+                            <span> — @sale.UltimoError</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     @if (isFromProforma)
     {
         <div class="status-banner" role="status">Proforma @proformaSecuencial cargada en el POS. Sus líneas y cliente se mantienen para emitirla desde aquí.</div>
@@ -277,7 +297,7 @@
                                         <td>
                                             @if (item.IsService && canEditServicePrice)
                                             {
-                                                <InputNumber class="form-control compact-price-input" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
+                                                <InputNumber class="form-control compact-price-input" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
                                             }
                                             else
                                             {

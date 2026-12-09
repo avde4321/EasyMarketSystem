@@ -3041,6 +3041,9 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<Guid?>("OfflineOperacionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("ProcessingNode")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -3136,6 +3139,10 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmpresaId", "Estado");
 
                     b.HasIndex("EmpresaId", "FechaEmision");
+
+                    b.HasIndex("EmpresaId", "OfflineOperacionId")
+                        .IsUnique()
+                        .HasFilter("[OfflineOperacionId] IS NOT NULL");
 
                     b.HasIndex("EmpresaId", "Secuencial");
 
@@ -4650,6 +4657,13 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         },
                         new
                         {
+                            Id = "inventario.stock.consultar",
+                            Descripcion = "Consulta de existencias por bodega sin modificar inventario.",
+                            Modulo = "Inventario",
+                            NombrePermiso = "inventario.stock.consultar"
+                        },
+                        new
+                        {
                             Id = "inventario.productos",
                             Descripcion = "Creacion y actualizacion de productos.",
                             Modulo = "Inventario",
@@ -4839,6 +4853,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
+                            PermisoId = "inventario.stock.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("19d227e4-c5c9-4b18-9525-d0bdcfe7f917"),
                             PermisoId = "inventario.productos"
                         },
                         new
@@ -4964,6 +4983,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
+                            PermisoId = "inventario.stock.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("22222222-2222-2222-2222-222222222222"),
                             PermisoId = "inventario.productos"
                         },
                         new
@@ -5089,6 +5113,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
+                            PermisoId = "inventario.stock.consultar"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("99999999-9999-4999-8999-999999999999"),
                             PermisoId = "inventario.productos"
                         },
                         new
@@ -5205,6 +5234,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
                             PermisoId = "inventario.ver"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("77777777-7777-7777-7777-777777777777"),
+                            PermisoId = "inventario.stock.consultar"
                         },
                         new
                         {
@@ -5364,7 +5398,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         new
                         {
                             RoleId = new Guid("88888888-8888-8888-8888-888888888888"),
-                            PermisoId = "pos.facturar"
+                            PermisoId = "inventario.stock.consultar"
                         },
                         new
                         {
@@ -5395,6 +5429,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         {
                             RoleId = new Guid("55555555-5555-5555-5555-555555555555"),
                             PermisoId = "dashboard.ver"
+                        },
+                        new
+                        {
+                            RoleId = new Guid("55555555-5555-5555-5555-555555555555"),
+                            PermisoId = "inventario.stock.consultar"
                         },
                         new
                         {

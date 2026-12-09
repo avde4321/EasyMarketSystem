@@ -21,6 +21,9 @@ public sealed class FacturaEntity : ITenantEntity
 
     public Guid? EmpresaEmisoraId { get; set; }
 
+    /// <summary>Clave de idempotencia del POS offline, única dentro de la empresa.</summary>
+    public Guid? OfflineOperacionId { get; set; }
+
     public string RucEmisor { get; set; } = string.Empty;
 
     public string RazonSocialEmisor { get; set; } = string.Empty;

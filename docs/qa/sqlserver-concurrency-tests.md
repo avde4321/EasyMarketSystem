@@ -48,3 +48,18 @@ Ejecutado contra `localhost` y la base nueva `EasyMarket_Integration_Test`, con 
 - Grupo SQL SaaS, concurrencia y proformas: **53 aprobadas, 0 fallidas, 0 omitidas**.
 - La primera pasada encontró dos incidencias: una aserción que esperaba varias filas para un contador que por diseño es único por serie, y agotamiento de tres intentos ante diez escrituras simultáneas de inventario. La aserción se corrigió y el reintento de concurrencia usa hasta ocho intentos con backoff exponencial y jitter.
 - Repetir la ejecución después de cambios o migraciones. El reporte de referencia no reemplaza una nueva ejecución en CI ni una prueba de estrés de producción.
+
+## Ejecución de certificación local (2026-12-09)
+
+Se usó exclusivamente la base local `EasyMarket_Integration_Test` en `localhost`, con autenticación integrada de Windows. La cadena se definió temporalmente en la sesión de PowerShell y no se guardó en el repositorio.
+
+La base estaba migrada hasta `20261202041957_WhatsAppTenantConfiguration`. `dotnet ef database update` aplicó las migraciones faltantes hasta `20261209120406_AddOfflineOperationIdempotency`. Se confirmó en SQL Server que `Facturas.OfflineOperacionId` existe y que `IX_Facturas_EmpresaId_OfflineOperacionId` es único y filtrado para operaciones no nulas.
+
+Resultados observados:
+
+- `dotnet build TestDeIa.sln --no-restore`: 0 errores, 0 advertencias.
+- Grupo de pruebas SQL SaaS, concurrencia, onboarding y proformas: 53 aprobadas, 0 fallidas, 0 omitidas (12 s de duración reportada por VSTest).
+- Suite completa con SQL configurado: 254 aprobadas, 0 fallidas, 1 omitida. La omitida es el diagnóstico que necesita `EASYMARKET_SRI_DIAGNOSTIC_FACTURA_ID` y un certificado `.p12` real disponible en la base.
+- La prueba de medición de inventario con SQLite en memoria generó 180 productos y 540 relaciones de stock: consulta sin límite 274,89 ms frente a proyección paginada 56,46 ms; materializó 180 productos/540 relaciones frente a 12 DTOs/0 relaciones. Es una comparación de fixture local, no un plan SQL Server ni un benchmark representativo de producción.
+
+La ejecución confirma migraciones y consistencia funcional en la base local aislada; no certifica rendimiento de producción, conectividad real con el SRI ni entrega real de correo/WhatsApp.

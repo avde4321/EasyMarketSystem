@@ -9,6 +9,7 @@ using TestDeIa.Client.Services.Catalogos;
 using TestDeIa.Client.Services.Facturacion;
 using TestDeIa.Client.Services.OfflinePos;
 using TestDeIa.Client.Services.Proformas;
+using TestDeIa.Client.Services.Empresa;
 using TestDeIa.Client.Services;
 using TestDeIa.Shared.Requests.Clientes;
 using TestDeIa.Shared.Requests.Facturacion;
@@ -45,6 +46,9 @@ public partial class FacturacionPos : IDisposable
 
     [Inject]
     private PosOfflineApiClient PosOfflineApiClient { get; set; } = default!;
+
+    [Inject]
+    private EmpresaSessionService EmpresaSessionService { get; set; } = default!;
 
     [Inject]
     private ProformasApiClient ProformasApiClient { get; set; } = default!;
@@ -87,6 +91,7 @@ public partial class FacturacionPos : IDisposable
     private bool canEditServicePrice;
     private bool isOnline = true;
     private bool isSyncingOfflineQueue;
+    private readonly List<VentaOfflineQueueDto> pendingOfflineSales = [];
     private bool isLoadingProforma;
     private bool isFromProforma;
     private bool canConvertProformas;
@@ -137,6 +142,7 @@ public partial class FacturacionPos : IDisposable
         await LoadOperadoresAsync();
         await LoadCajaStateAsync();
         await InitializeOfflineModeAsync();
+        await RefreshOfflineQueueStateAsync();
         if (ProformaId.HasValue)
         {
             await LoadProformaIntoPosAsync(ProformaId.Value);
@@ -423,6 +429,28 @@ public partial class FacturacionPos : IDisposable
             return;
         }
 
+        if (!isOnline)
+        {
+            var empresaId = await GetActiveEmpresaIdAsync();
+            if (empresaId is null)
+            {
+                errorMessage = "No se pudo identificar la empresa activa. Conéctate para validar la sesión antes de continuar.";
+                return;
+            }
+
+            var normalizedTerm = clienteSearchTerm.Trim();
+            var cachedClients = await JsRuntime.InvokeAsync<List<PosClienteResponse>>(
+                "easyMarketPosOffline.getClientes", empresaId.Value.ToString());
+            var matches = cachedClients.Where(current =>
+                    current.Identificacion.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase) ||
+                    current.NombreCompleto.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase) ||
+                    (current.NombreComercial?.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase) ?? false))
+                .ToArray();
+            clienteTotalCount = matches.Length;
+            clienteResults.AddRange(matches.Skip(clienteSkip).Take(SearchPageSize));
+            return;
+        }
+
         var page = await FacturacionApiClient.SearchClientesAsync(clienteSearchTerm.Trim(), clienteSkip, SearchPageSize);
         clienteResults.AddRange(page.Items);
         clienteTotalCount = page.TotalCount;
@@ -465,7 +493,13 @@ public partial class FacturacionPos : IDisposable
         {
             if (!isOnline)
             {
-                var cachedProducts = await JsRuntime.InvokeAsync<List<StockLocalCacheDto>>("easyMarketPosOffline.getCatalogo");
+                var empresaId = await GetActiveEmpresaIdAsync();
+                if (empresaId is null)
+                {
+                    errorMessage = "No se pudo identificar la empresa activa. No se usará una caché de otra empresa.";
+                    return;
+                }
+                var cachedProducts = await JsRuntime.InvokeAsync<List<StockLocalCacheDto>>("easyMarketPosOffline.getCatalogo", empresaId.Value.ToString());
                 var normalizedTerm = productoSearchTerm.Trim();
                 var matchingProducts = cachedProducts
                     .Where(current =>
@@ -1027,15 +1061,38 @@ public partial class FacturacionPos : IDisposable
         {
             isOnline = true;
         }
+        catch (HttpRequestException)
+        {
+            // Un fallo al actualizar la caché no debe impedir que el POS cargue.
+            isOnline = true;
+            statusMessage = "No se pudo actualizar la caché offline. Se conservaron las ventas locales pendientes.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            isOnline = true;
+            statusMessage = exception.Message;
+        }
     }
 
     [JSInvokable]
     public async Task OnBrowserOnline()
     {
         isOnline = true;
-        await PopupNotificationService.ShowSuccessAsync("Conexion recuperada. Sincronizando ventas offline...");
-        await RefreshOfflineCatalogAsync();
+        await PopupNotificationService.ShowInfoAsync("Conexión recuperada. Actualizando catálogo y sincronizando ventas pendientes...");
+        try
+        {
+            await RefreshOfflineCatalogAsync();
+        }
+        catch (HttpRequestException)
+        {
+            statusMessage = "Se recuperó la conexión, pero no se pudo actualizar el catálogo. Se intentará sincronizar la cola guardada.";
+        }
+        catch (InvalidOperationException exception)
+        {
+            statusMessage = exception.Message;
+        }
         await SyncOfflineQueueAsync();
+        await RefreshOfflineQueueStateAsync();
         await InvokeAsync(StateHasChanged);
     }
 
@@ -1055,7 +1112,16 @@ public partial class FacturacionPos : IDisposable
         }
 
         var catalog = await PosOfflineApiClient.GetCatalogoCacheAsync(selectedPuntoEmision.BodegaId);
-        await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.saveCatalogo", catalog);
+        var empresaId = await GetActiveEmpresaIdAsync();
+        if (empresaId is null || empresaId == Guid.Empty)
+        {
+            throw new InvalidOperationException("No se pudo guardar el catálogo offline porque falta la empresa activa.");
+        }
+        if (catalog.EmpresaId != empresaId.Value)
+        {
+            throw new InvalidOperationException("La sesión seleccionada no coincide con la empresa autenticada; no se mezclará la caché offline.");
+        }
+        await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.saveCatalogo", catalog, catalog.EmpresaId.ToString());
     }
 
     private async Task SaveOfflineSaleAsync()
@@ -1068,10 +1134,17 @@ public partial class FacturacionPos : IDisposable
         }
 
         var clienteId = selectedCliente.ClienteId.GetValueOrDefault();
+        var empresaId = await GetActiveEmpresaIdAsync();
+        if (empresaId is null || empresaId == Guid.Empty)
+        {
+            errorMessage = "No se guardó la venta: la sesión no tiene una empresa activa válida. Conéctate y vuelve a iniciar sesión.";
+            await PopupNotificationService.ShowErrorAsync(errorMessage);
+            return;
+        }
 
         var offlineSale = new VentaOfflineQueueDto
         {
-            EmpresaId = Guid.Empty,
+            EmpresaId = empresaId.Value,
             ClienteId = clienteId,
             BodegaId = selectedPuntoEmision.BodegaId,
             Establecimiento = selectedPuntoEmision.Establecimiento,
@@ -1079,6 +1152,7 @@ public partial class FacturacionPos : IDisposable
             FormaPago = formaPago,
             MontoRecibido = IsCashPayment ? efectivoRecibido : null,
             VueltoEntregado = IsCashPayment ? VueltoCalculado : null,
+            TotalEstimado = GetCartTotal(),
             Observacion = observacion,
             FechaHoraLocal = DateTimeOffset.Now,
             FirmaPreliminarLocal = $"CONT-{DateTimeOffset.Now:yyyyMMddHHmmss}-{Guid.NewGuid():N}"[..30],
@@ -1089,12 +1163,14 @@ public partial class FacturacionPos : IDisposable
                 Nombre = item.Nombre,
                 Cantidad = item.Cantidad,
                 PrecioUnitario = item.PrecioVenta,
+                Descuento = item.Descuento,
                 TarifaIVA = item.PorcentajeIva,
                 UsuarioIdOperador = item.UsuarioIdOperador
             }).ToArray()
         };
 
         await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.enqueueVenta", offlineSale);
+        await RefreshOfflineQueueStateAsync();
         statusMessage = "Venta guardada localmente. Se sincronizara al recuperar internet.";
         await PopupNotificationService.ShowSuccessAsync(statusMessage);
         cartItems.Clear();
@@ -1120,20 +1196,73 @@ public partial class FacturacionPos : IDisposable
             }
 
             var result = await PosOfflineApiClient.SincronizarAsync(ventas);
-            foreach (var item in result.Resultados.Where(current => current.Succeeded))
+            var resolvedQueueIds = new HashSet<Guid>();
+            foreach (var item in result.Resultados)
             {
-                await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.removeVenta", item.LocalQueueId);
+                resolvedQueueIds.Add(item.LocalQueueId);
+                if (item.Succeeded && item.FacturaId.HasValue && item.FacturaId.Value != Guid.Empty)
+                {
+                    await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.removeVenta", item.LocalQueueId);
+                    statusMessage = $"{item.NumeroComprobante ?? "Factura"} registrada. Estado del documento: {item.Estado}. {item.Mensaje}";
+                }
+                else
+                {
+                    var state = string.IsNullOrWhiteSpace(item.Estado) ? "Requiere revisión" : item.Estado;
+                    var message = item.Mensaje ?? "El servidor no confirmó la factura; se conserva localmente para revisión y reintento.";
+                    await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.updateVentaState", item.LocalQueueId, state, message);
+                }
             }
 
-            await PopupNotificationService.ShowInfoAsync($"Sincronizacion offline: {result.Procesadas} procesadas, {result.ConflictosStock} conflictos.");
+            foreach (var sale in ventas.Where(current => !resolvedQueueIds.Contains(current.LocalQueueId)))
+            {
+                await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.updateVentaState", sale.LocalQueueId,
+                    "Sin confirmación del servidor", "El servidor no devolvió resultado para esta venta. Se conserva localmente para revisión y reintento.");
+            }
+
+            await RefreshOfflineQueueStateAsync();
+            await PopupNotificationService.ShowInfoAsync($"Sincronización: {result.Procesadas} confirmadas; {pendingOfflineSales.Count} venta(s) siguen pendientes o requieren revisión.");
         }
         catch (Exception exception) when (exception is HttpRequestException or JSException)
         {
+            try
+            {
+                var pending = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>("easyMarketPosOffline.getVentasPendientes");
+                foreach (var sale in pending)
+                {
+                    await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.updateVentaState", sale.LocalQueueId,
+                        "Pendiente de reintento", "No se recibió confirmación del servidor. La venta permanece guardada en este dispositivo.");
+                }
+                await RefreshOfflineQueueStateAsync();
+            }
+            catch (JSException)
+            {
+                // Si IndexedDB falla, no se intenta borrar ninguna venta; la cola permanece intacta.
+            }
             await PopupNotificationService.ShowInfoAsync("La cola offline queda pendiente para el proximo intento.");
         }
         finally
         {
             isSyncingOfflineQueue = false;
+        }
+    }
+
+    private async Task<Guid?> GetActiveEmpresaIdAsync()
+    {
+        var rawEmpresaId = await EmpresaSessionService.GetEmpresaIdAsync();
+        return Guid.TryParse(rawEmpresaId, out var empresaId) && empresaId != Guid.Empty ? empresaId : null;
+    }
+
+    private async Task RefreshOfflineQueueStateAsync()
+    {
+        try
+        {
+            pendingOfflineSales.Clear();
+            var queued = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>("easyMarketPosOffline.getVentasPendientes");
+            pendingOfflineSales.AddRange(queued);
+        }
+        catch (JSException)
+        {
+            // IndexedDB todavía puede no estar disponible durante el primer render del navegador.
         }
     }
 

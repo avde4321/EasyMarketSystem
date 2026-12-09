@@ -1,9 +1,10 @@
 window.easyMarketPosOffline = (() => {
     const dbName = "EasyMarketPosOffline";
-    const version = 1;
+    const version = 2;
     const stores = {
         catalogoCache: "catalogoCache",
-        ventasCola: "ventasCola"
+        ventasCola: "ventasCola",
+        clientesCache: "clientesCache"
     };
 
     function openDb() {
@@ -21,6 +22,10 @@ window.easyMarketPosOffline = (() => {
                     const store = db.createObjectStore(stores.ventasCola, { keyPath: "localQueueId" });
                     store.createIndex("fechaHoraLocal", "fechaHoraLocal", { unique: false });
                     store.createIndex("estadoLocal", "estadoLocal", { unique: false });
+                }
+
+                if (!db.objectStoreNames.contains(stores.clientesCache)) {
+                    db.createObjectStore(stores.clientesCache, { keyPath: "clienteId" });
                 }
             };
             request.onsuccess = () => resolve(request.result);
@@ -48,16 +53,34 @@ window.easyMarketPosOffline = (() => {
 
     return {
         isOnline: () => navigator.onLine,
-        saveCatalogo: async (catalogo) => {
-            await withStore(stores.catalogoCache, "readwrite", (store) => {
-                store.clear();
-                (catalogo?.productos || catalogo || []).forEach((item) => store.put(item));
+        saveCatalogo: async (catalogo, empresaId) => {
+            const cacheEmpresaId = catalogo?.empresaId || empresaId;
+            if (!cacheEmpresaId) throw new Error("No se puede guardar caché POS sin empresa activa.");
+            const db = await openDb();
+            await new Promise((resolve, reject) => {
+                const transaction = db.transaction([stores.catalogoCache, stores.clientesCache], "readwrite");
+                const productsStore = transaction.objectStore(stores.catalogoCache);
+                const clientsStore = transaction.objectStore(stores.clientesCache);
+                productsStore.clear();
+                clientsStore.clear();
+                (catalogo?.productos || catalogo || []).forEach((item) => productsStore.put({ ...item, empresaId: cacheEmpresaId }));
+                (catalogo?.clientes || []).filter((item) => item?.clienteId).forEach((item) => clientsStore.put({ ...item, empresaId: cacheEmpresaId }));
+                transaction.oncomplete = () => resolve();
+                transaction.onerror = () => reject(transaction.error);
+                transaction.onabort = () => reject(transaction.error);
             });
         },
-        getCatalogo: async () => {
+        getClientes: async (empresaId) => {
+            const db = await openDb();
+            const transaction = db.transaction(stores.clientesCache, "readonly");
+            const clients = await requestToPromise(transaction.objectStore(stores.clientesCache).getAll());
+            return clients.filter((item) => item.empresaId === empresaId);
+        },
+        getCatalogo: async (empresaId) => {
             const db = await openDb();
             const transaction = db.transaction(stores.catalogoCache, "readonly");
-            return await requestToPromise(transaction.objectStore(stores.catalogoCache).getAll());
+            const products = await requestToPromise(transaction.objectStore(stores.catalogoCache).getAll());
+            return products.filter((item) => !empresaId || item.empresaId === empresaId);
         },
         enqueueVenta: async (venta) => {
             await withStore(stores.ventasCola, "readwrite", (store) => store.put(venta));
@@ -70,6 +93,19 @@ window.easyMarketPosOffline = (() => {
         },
         removeVenta: async (localQueueId) => {
             await withStore(stores.ventasCola, "readwrite", (store) => store.delete(localQueueId));
+        },
+        updateVentaState: async (localQueueId, state, message) => {
+            await withStore(stores.ventasCola, "readwrite", (store) => {
+                const request = store.get(localQueueId);
+                request.onsuccess = () => {
+                    if (!request.result) return;
+                    const sale = request.result;
+                    sale.estadoLocal = state;
+                    sale.ultimoError = message || null;
+                    sale.intentosSincronizacion = (sale.intentosSincronizacion || 0) + 1;
+                    store.put(sale);
+                };
+            });
         },
         clearVentas: async () => {
             await withStore(stores.ventasCola, "readwrite", (store) => store.clear());

@@ -7,6 +7,9 @@ public sealed class EmitirFacturaRequest
     /// <summary>Indica que esta factura se emite desde una proforma pendiente y debe vincularse a ella en la misma transacción.</summary>
     public Guid? ProformaId { get; set; }
 
+    /// <summary>Identificador estable de una operación POS offline; solo se usa para idempotencia del servidor.</summary>
+    public Guid? OfflineOperacionId { get; set; }
+
     [Required]
     public Guid ClienteId { get; set; }
 

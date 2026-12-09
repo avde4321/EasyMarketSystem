@@ -15,6 +15,10 @@ public sealed class FacturaEntityConfiguration : IEntityTypeConfiguration<Factur
         builder.Property(factura => factura.EmpresaId)
             .IsRequired();
 
+        builder.HasIndex(factura => new { factura.EmpresaId, factura.OfflineOperacionId })
+            .IsUnique()
+            .HasFilter("[OfflineOperacionId] IS NOT NULL");
+
         builder.Property(factura => factura.Secuencial)
             .IsRequired();
 
