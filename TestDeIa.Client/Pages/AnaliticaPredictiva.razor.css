@@ -1,0 +1,201 @@
+.predictive-page {
+    display: grid;
+    gap: var(--space-section);
+}
+
+.predictive-filters,
+.predictive-legend {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.predictive-period-note,
+.predictive-disclaimer,
+.activity-explainer {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.55;
+}
+
+.predictive-period-note strong,
+.predictive-chart-card h2,
+.seasonal-card h2 {
+    color: var(--text-strong);
+}
+
+.predictive-kpis .summary-card {
+    min-width: 11rem;
+}
+
+.trend-positive { color: var(--brand-teal); }
+.trend-negative { color: var(--text-error); }
+.trend-neutral { color: var(--text-body); }
+
+.predictive-chart-card,
+.seasonal-card {
+    overflow: hidden;
+}
+
+.predictive-legend {
+    align-items: center;
+    color: var(--text-body);
+    font-size: var(--font-size-label);
+    gap: 1rem;
+}
+
+.predictive-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.predictive-legend i {
+    display: inline-block;
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+}
+
+.physical-dot,
+.month-physical-sales { background: var(--brand-teal); }
+.services-dot,
+.month-service-sales { background: var(--brand-blue); }
+.purchases-dot,
+.month-purchases { background: var(--brand-orange); }
+
+.monthly-chart {
+    display: flex;
+    align-items: stretch;
+    gap: clamp(0.3rem, 1.15vw, 0.9rem);
+    min-height: 16rem;
+    padding: 1.25rem 0.3rem 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.month-column {
+    display: grid;
+    grid-template-rows: 11rem auto auto auto auto;
+    align-items: end;
+    justify-items: center;
+    flex: 1 0 3.6rem;
+    min-width: 3.6rem;
+    max-width: 6rem;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.month-bars {
+    display: flex;
+    align-items: end;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 100%;
+    height: 100%;
+    border-bottom: 1px solid var(--line-soft);
+    background: linear-gradient(to bottom, transparent 32%, var(--line-soft) 32%, transparent 33%, transparent 65%, var(--line-soft) 65%, transparent 66%);
+}
+
+.month-bar {
+    display: block;
+    width: min(25%, 1.15rem);
+    min-height: 0.12rem;
+    border-radius: 0.35rem 0.35rem 0 0;
+    transition: height 180ms ease;
+}
+
+.month-activity {
+    margin-top: 0.5rem;
+    font-size: var(--font-size-label);
+}
+
+.activity-high { color: var(--brand-teal); }
+.activity-normal { color: var(--text-body); }
+.activity-low { color: var(--text-muted); }
+
+.month-column small {
+    font-size: 0.7rem;
+}
+
+.month-values {
+    color: var(--text-body);
+    font-size: 0.65rem;
+    white-space: nowrap;
+}
+
+.month-event {
+    max-width: 5.5rem;
+    overflow: hidden;
+    color: var(--brand-blue);
+    font-size: 0.65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.activity-explainer {
+    margin-top: 0.85rem;
+    font-size: var(--font-size-label);
+}
+
+.seasonal-empty {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-soft);
+    background: var(--surface-2);
+    color: var(--text-body);
+}
+
+.seasonal-empty strong {
+    color: var(--text-strong);
+}
+
+.seasonal-grid,
+.predictive-tables {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.seasonal-insight {
+    display: grid;
+    gap: 0.5rem;
+    padding: 1rem;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-soft);
+    background: var(--surface-2);
+}
+
+.seasonal-insight > span {
+    color: var(--brand-blue);
+    font-size: var(--font-size-label);
+    font-weight: 700;
+}
+
+.seasonal-insight strong { color: var(--text-strong); }
+.seasonal-insight small,
+.product-code { display: block; margin-top: 0.25rem; color: var(--text-muted); }
+
+.predictive-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-muted);
+}
+
+.predictive-empty p { margin: 0; }
+
+@media (max-width: 850px) {
+    .seasonal-grid,
+    .predictive-tables {
+        grid-template-columns: 1fr;
+    }
+
+    .predictive-page .module-header,
+    .predictive-filters {
+        align-items: stretch;
+    }
+}

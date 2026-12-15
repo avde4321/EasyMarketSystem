@@ -124,7 +124,8 @@ public sealed class NotaCreditoProcessingTests
         {
             Id = Guid.NewGuid(), EmpresaId = Guid.NewGuid(), Estado = FacturaEstado.AUTORIZADO,
             ClienteTipoIdentificacion = "04", ClienteIdentificacion = "0992222222001",
-            FechaEmision = DateTimeOffset.UtcNow.AddMonths(-12).AddDays(-1)
+            // Use a full-day margin so the Ecuador-versus-UTC date boundary cannot make the test flaky.
+            FechaEmision = DateTimeOffset.UtcNow.AddMonths(-12).AddDays(-2)
         };
         db.Facturas.Add(invoice);
         await db.SaveChangesAsync();

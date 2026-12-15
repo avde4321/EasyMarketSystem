@@ -745,6 +745,16 @@
                                     </span>
                                     <span class="nav-text">Compras y ventas</span>
                                 </NavLink>
+                                <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                                    <NavLink class="nav-sublink" href="reporteria/analitica-predictiva" title="Analítica predictiva">
+                                        <span class="nav-icon nav-icon-sub" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" class="icon-svg">
+                                                <path d="M4 19h16M6.5 16v-4m5 4V6m5 10V9m3.5-5-4.5 3-4-2-5 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                                            </svg>
+                                        </span>
+                                        <span class="nav-text">Analítica y proyecciones</span>
+                                    </NavLink>
+                                </AuthorizeView>
                             </div>
                         </div>
                     </section>

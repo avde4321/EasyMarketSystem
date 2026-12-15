@@ -25,6 +25,8 @@ using TestDeIa.Application.Modules.Financiero.UseCases;
 using TestDeIa.Application.Modules.Inventario.Ports.In;
 using TestDeIa.Application.Modules.Inventario.Services;
 using TestDeIa.Application.Modules.Inventario.UseCases;
+using TestDeIa.Application.Modules.AnaliticaPredictiva.Ports.In;
+using TestDeIa.Application.Modules.AnaliticaPredictiva.UseCases;
 using TestDeIa.Application.Modules.Personas.Ports.In;
 using TestDeIa.Application.Modules.Personas.UseCases;
 using TestDeIa.Application.Modules.Reporteria.Ports.In;
@@ -66,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IReporteVentasUseCase, ReporteVentasUseCase>();
         services.AddScoped<IInventarioService, InventarioService>();
         services.AddScoped<IInventarioUseCase, InventarioUseCase>();
+        services.AddScoped<IAnaliticaPredictivaUseCase, AnaliticaPredictivaUseCase>();
         services.AddScoped<IFacturacionUseCase, FacturacionUseCase>();
         services.AddScoped<IComisionesUseCase, ComisionesUseCase>();
         services.AddScoped<IFacturacionBackgroundCoordinator, FacturacionBackgroundCoordinator>();

@@ -88,6 +88,7 @@ public static class ClientServiceRegistration
         services.AddScoped<PersonasApiClient>();
         services.AddScoped<ProformasApiClient>();
         services.AddScoped<ReporteriaVentasApiClient>();
+        services.AddScoped<AnaliticaPredictivaApiClient>();
         services.AddScoped<RetencionesApiClient>();
         services.AddScoped<InventarioApiClient>();
         services.AddScoped<WhatsAppApiClient>();

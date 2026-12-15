@@ -26,14 +26,19 @@ public sealed class EfFinancieroReportesRepository : IFinancieroReportesReposito
         string? cajero = null,
         CancellationToken cancellationToken = default)
     {
+        var empresaId = GetActiveEmpresaId();
         var ventasDetallesQuery =
             from factura in dbContext.Facturas.AsNoTracking()
-            where factura.FechaEmision.Year == anio &&
+            where factura.EmpresaId == empresaId &&
+                  factura.FechaEmision.Year == anio &&
                   factura.FechaEmision.Month == mes &&
                   factura.Estado == FacturaEstado.AUTORIZADO
             from detalle in factura.Detalles
-            join producto in dbContext.Productos.AsNoTracking() on detalle.ProductoId equals producto.Id
-            join usuario in dbContext.SecurityUsers.AsNoTracking() on factura.UsuarioId equals usuario.Id into usuarios
+            join producto in dbContext.Productos.AsNoTracking().Where(current => current.EmpresaId == empresaId)
+                on detalle.ProductoId equals producto.Id
+            join usuario in dbContext.SecurityUsers.AsNoTracking()
+                    .Where(current => current.EmpresasAcceso.Any(link => link.EmpresaId == empresaId && link.IsActive))
+                on factura.UsuarioId equals usuario.Id into usuarios
             from usuario in usuarios.DefaultIfEmpty()
             select new VentaDetalleFiscalProjection
             {
@@ -56,6 +61,7 @@ public sealed class EfFinancieroReportesRepository : IFinancieroReportesReposito
         var compras = await dbContext.Compras
             .AsNoTracking()
             .Where(current =>
+                current.EmpresaId == empresaId &&
                 current.FechaEmision.Year == anio &&
                 current.FechaEmision.Month == mes &&
                 current.EstadoCompra == "Registrada")
@@ -119,11 +125,12 @@ public sealed class EfFinancieroReportesRepository : IFinancieroReportesReposito
 
     public async Task<IReadOnlyCollection<MemoriaAnalisisFiscal>> ObtenerMemoriasHistoricasAsync(int mes, int anio, int cantidad, CancellationToken cancellationToken = default)
     {
+        var empresaId = GetActiveEmpresaId();
         var periodoActual = (anio * 12) + mes;
 
         var memorias = await dbContext.MemoriasAnalisisFiscal
             .AsNoTracking()
-            .Where(current => ((current.Anio * 12) + current.Mes) < periodoActual)
+            .Where(current => current.EmpresaId == empresaId && ((current.Anio * 12) + current.Mes) < periodoActual)
             .OrderByDescending(current => current.Anio)
             .ThenByDescending(current => current.Mes)
             .Take(cantidad)
@@ -136,8 +143,7 @@ public sealed class EfFinancieroReportesRepository : IFinancieroReportesReposito
 
     public async Task GuardarMemoriaAnalisisFiscalAsync(MemoriaAnalisisFiscal memoria, CancellationToken cancellationToken = default)
     {
-        var empresaId = tenantContextAccessor.EmpresaId
-            ?? throw new InvalidOperationException("No existe una empresa activa en el contexto actual.");
+        var empresaId = GetActiveEmpresaId();
 
         var existing = await dbContext.MemoriasAnalisisFiscal
             .FirstOrDefaultAsync(current =>
@@ -171,6 +177,17 @@ public sealed class EfFinancieroReportesRepository : IFinancieroReportesReposito
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    private Guid GetActiveEmpresaId()
+    {
+        var empresaId = tenantContextAccessor.EmpresaId;
+        if (!empresaId.HasValue || empresaId.Value == Guid.Empty)
+        {
+            throw new InvalidOperationException("No existe una empresa activa válida en el contexto actual.");
+        }
+
+        return empresaId.Value;
     }
 
     private static async Task<ConsolidadoIvaTarifa> BuildConsolidadoAsync(IQueryable<VentaDetalleFiscalProjection> query, CancellationToken cancellationToken)
