@@ -255,6 +255,7 @@ app.UseMiddleware<SaaSQuotaExceptionMiddleware>();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
+app.MapHealthChecks("/api/ready").AllowAnonymous();
 app.MapControllers();
 
 app.Run();

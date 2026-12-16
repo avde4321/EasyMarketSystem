@@ -24,7 +24,9 @@ function Mirror([string] $Source, [string] $Destination) {
 function Test-Endpoint([string] $Url, [string] $Name) {
     for ($i = 1; $i -le 18; $i++) {
         try {
-            $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 10
+            $headers = @{}
+            if ($Url -eq 'http://127.0.0.1:8080/health') { $headers['X-Forwarded-Proto'] = 'https' }
+            $r = Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 10
             if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300) { return }
         } catch {
             $status = 'error de red'
@@ -37,13 +39,12 @@ function Test-Endpoint([string] $Url, [string] $Name) {
     throw "$Name no respondió correctamente."
 }
 
-Assert-Https $env:EASYMARKET_API_HEALTH_URL
 Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
 $rewrite = Join-Path $env:windir 'System32\inetsrv\rewrite.dll'
 if (-not (Test-Path -LiteralPath $rewrite -PathType Leaf)) {
     throw 'Falta IIS URL Rewrite 2.1 x64. Instale el modulo en el VPS antes de desplegar.'
 }
-foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSource 'index.html'),
+foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSource 'wwwroot\index.html'),
     (Join-Path $clientSource 'web.config'), $api, $client)) {
     if (-not (Test-Path -LiteralPath $file)) { throw "Falta $file" }
 }
@@ -66,8 +67,9 @@ try {
     Mirror $clientSource $client
     Remove-Item -LiteralPath $offline
     $removeOffline = $false
-    Test-Endpoint $env:EASYMARKET_API_HEALTH_URL 'API'
+    Test-Endpoint 'http://127.0.0.1:8080/health' 'API interna'
     Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
+    Test-Endpoint ([Uri]::new([Uri]$env:EASYMARKET_CLIENT_HEALTH_URL, 'api/ready').AbsoluteUri) 'Proxy API'
     Write-Host "Despliegue completado. Respaldo: $backup"
 } catch {
     $failure = $_

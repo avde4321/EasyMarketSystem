@@ -45,7 +45,7 @@ jobs:
       - name: Validate IIS deployment settings
         shell: pwsh
         env:
-          EASYMARKET_API_BASE_URL: ${{ vars.EASYMARKET_API_BASE_URL }}
+          EASYMARKET_API_BASE_URL: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
         run: |
           $apiBaseUrl = $env:EASYMARKET_API_BASE_URL
           $uri = $null
@@ -54,7 +54,7 @@ jobs:
               $uri.Scheme -ne 'https' -or $uri.AbsolutePath -ne '/' -or
               -not [string]::IsNullOrEmpty($uri.Query) -or
               -not [string]::IsNullOrEmpty($uri.Fragment)) {
-            throw 'Configure la variable de repositorio EASYMARKET_API_BASE_URL con el origen HTTPS de la API, por ejemplo https://api.demo.midominio.com/.'
+            throw 'Configure EASYMARKET_CLIENT_HEALTH_URL con el origen HTTPS del cliente terminado en /.'
           }
 
       - name: Publish API
@@ -80,13 +80,16 @@ jobs:
       - name: Publish Blazor client
         run: dotnet publish TestDeIa.Client/TestDeIa.Client.csproj --configuration Release --no-restore --output "${{ runner.temp }}/easymarket-client-publish"
 
+      - name: Publish IIS client gateway
+        run: dotnet publish EasyMarket.Gateway/EasyMarket.Gateway.csproj --configuration Release --output "${{ runner.temp }}/easymarket-release/client"
+
       - name: Configure client API origin
         shell: pwsh
         env:
-          EASYMARKET_API_BASE_URL: ${{ vars.EASYMARKET_API_BASE_URL }}
+          EASYMARKET_API_BASE_URL: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
         run: |
           $releaseRoot = Join-Path $env:RUNNER_TEMP 'easymarket-release'
-          $clientRoot = Join-Path $releaseRoot 'client'
+          $clientRoot = Join-Path $releaseRoot 'client\wwwroot'
           $clientWwwRoot = Join-Path $env:RUNNER_TEMP 'easymarket-client-publish\wwwroot'
           if (-not (Test-Path -LiteralPath $clientWwwRoot)) {
             throw "No se encontró la salida Blazor esperada: $clientWwwRoot"
@@ -120,7 +123,6 @@ jobs:
           $destination = Join-Path $env:RUNNER_TEMP 'easymarket-release\deploy'
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           Copy-Item -LiteralPath 'deploy/iis/Deploy-IisRelease.ps1' -Destination $destination
-          Copy-Item -LiteralPath 'deploy/iis/blazor-web.config' -Destination (Join-Path $env:RUNNER_TEMP 'easymarket-release\client\web.config')
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v4
