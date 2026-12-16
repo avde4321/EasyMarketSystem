@@ -2,7 +2,7 @@ name: Build and deploy EasyMarket to IIS
 
 on:
   push:
-    branches: [main]
+    branches: [main, codex/public-domain-fix]
   workflow_dispatch:
 
 permissions:
@@ -34,6 +34,14 @@ jobs:
       - name: Test
         run: dotnet test TestDeIa.sln --configuration Release --no-build --no-restore
 
+      - name: Check EF model matches migrations without connecting to SQL
+        shell: pwsh
+        run: |
+          dotnet tool install dotnet-ef --version 10.0.16 --tool-path "$env:RUNNER_TEMP\ef-tools"
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar dotnet-ef.' }
+          & "$env:RUNNER_TEMP\ef-tools\dotnet-ef.exe" migrations has-pending-model-changes --project TestDeIa.Infrastructure --startup-project TestDeIa.Api --configuration Release --no-build
+          if ($LASTEXITCODE -ne 0) { throw 'El modelo EF tiene cambios sin migración o no pudo verificarse.' }
+
       - name: Validate IIS deployment settings
         shell: pwsh
         env:
@@ -54,10 +62,20 @@ jobs:
 
       - name: Remove local development API configuration
         shell: pwsh
+        env:
+          EASYMARKET_CLIENT_HEALTH_URL: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
         run: |
           $apiRoot = Join-Path $env:RUNNER_TEMP 'easymarket-release\api'
           Get-ChildItem -LiteralPath $apiRoot -Filter 'appsettings.Development.json*' -File -ErrorAction SilentlyContinue |
             Remove-Item -Force
+          $clientUri = $null
+          if (-not [Uri]::TryCreate($env:EASYMARKET_CLIENT_HEALTH_URL, [UriKind]::Absolute, [ref]$clientUri) -or
+              $clientUri.Scheme -ne 'https' -or $clientUri.IsLoopback) {
+            throw 'Configure EASYMARKET_CLIENT_HEALTH_URL con la URL HTTPS pública del cliente.'
+          }
+          # Keep the existing IIS pool origins; add the public client as a separately validated origin.
+          @{ Cors = @{ PublicOrigin = $clientUri.GetLeftPart([UriPartial]::Authority) } } |
+            ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $apiRoot 'appsettings.Production.json') -Encoding utf8
 
       - name: Publish Blazor client
         run: dotnet publish TestDeIa.Client/TestDeIa.Client.csproj --configuration Release --no-restore --output "${{ runner.temp }}/easymarket-client-publish"
@@ -76,6 +94,9 @@ jobs:
 
           New-Item -ItemType Directory -Path $clientRoot -Force | Out-Null
           Copy-Item -Path (Join-Path $clientWwwRoot '*') -Destination $clientRoot -Recurse -Force
+          if (-not (Get-ChildItem -LiteralPath (Join-Path $clientRoot '_framework') -Filter '*.dat' -File)) {
+            throw 'La publicación Blazor no contiene los datos de globalización .dat.'
+          }
 
           # Never publish local development configuration to the public IIS site.
           Get-ChildItem -LiteralPath $clientRoot -Filter 'appsettings.Development.json*' -File |

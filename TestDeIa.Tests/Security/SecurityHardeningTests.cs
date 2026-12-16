@@ -253,6 +253,14 @@ public sealed class SecurityHardeningTests
 
         Assert.Equal("https://app.easymarket.example", Assert.Single(CorsPolicyConfiguration.GetProductionOrigins(configuration)));
 
+        var publicConfiguration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Cors:AllowedOrigins:0"] = "https://private.example",
+                ["Cors:PublicOrigin"] = "https://easymarketsystem.com"
+            }).Build();
+        Assert.Contains("https://easymarketsystem.com", CorsPolicyConfiguration.GetProductionOrigins(publicConfiguration));
+
         var wildcard = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Cors:AllowedOrigins:0"] = "https://*.example" })
             .Build();

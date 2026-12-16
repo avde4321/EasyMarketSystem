@@ -27,7 +27,9 @@ public static class CorsPolicyConfiguration
 
     public static string[] GetProductionOrigins(IConfiguration configuration)
     {
-        var configuredOrigins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var configuredOrigins = (configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [])
+            .Concat(string.IsNullOrWhiteSpace(configuration["Cors:PublicOrigin"])
+                ? Array.Empty<string>() : new[] { configuration["Cors:PublicOrigin"]! }).ToArray();
         if (configuredOrigins.Length == 0)
         {
             throw new InvalidOperationException("Configure Cors:AllowedOrigins con los dominios HTTPS oficiales para ambientes productivos.");
