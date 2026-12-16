@@ -70,6 +70,19 @@ try {
     Test-Endpoint 'http://127.0.0.1:8080/health' 'API interna'
     Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
     Test-Endpoint ([Uri]::new([Uri]$env:EASYMARKET_CLIENT_HEALTH_URL, 'api/ready').AbsoluteUri) 'Proxy API'
+    # Read-only connectivity check; never submit a fiscal document from a deployment.
+    foreach ($environment in @('celcer', 'cel')) {
+        foreach ($service in @('RecepcionComprobantesOffline', 'AutorizacionComprobantesOffline')) {
+            try {
+                $uri = "https://$environment.sri.gob.ec/comprobantes-electronicos-ws/$service`?wsdl"
+                $response = Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec 20
+                if ($response.Content -notmatch 'definitions|description') { throw 'Respuesta WSDL no reconocida' }
+                Write-Host "SRI $environment/$service : WSDL accesible"
+            } catch {
+                Write-Warning "SRI $environment/$service : no se pudo verificar conectividad WSDL."
+            }
+        }
+    }
     Write-Host "Despliegue completado. Respaldo: $backup"
 } catch {
     $failure = $_
