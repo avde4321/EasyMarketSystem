@@ -8,6 +8,7 @@ $client = Join-Path $root 'cliente'
 $apiSource = Join-Path $ReleaseRoot 'api'
 $clientSource = Join-Path $ReleaseRoot 'client'
 $offline = Join-Path $api 'app_offline.htm'
+$clientOffline = Join-Path $client 'app_offline.htm'
 
 function Assert-Https([string] $Url) {
     $uri = $null
@@ -48,7 +49,7 @@ foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSourc
     (Join-Path $clientSource 'web.config'), $api, $client)) {
     if (-not (Test-Path -LiteralPath $file)) { throw "Falta $file" }
 }
-if (Test-Path -LiteralPath $offline) { throw 'La API ya está en mantenimiento; revise app_offline.htm.' }
+if ((Test-Path -LiteralPath $offline) -or (Test-Path -LiteralPath $clientOffline)) { throw 'Un sitio ya está en mantenimiento; revise app_offline.htm.' }
 
 $backup = Join-Path $root ('.deploy-backup-' + [Guid]::NewGuid().ToString('N'))
 $apiBackup = Join-Path $backup 'api'
@@ -61,11 +62,13 @@ $removeOffline = $false
 try {
     New-Item -ItemType File -Path $offline -ErrorAction Stop | Out-Null
     $removeOffline = $true
+    New-Item -ItemType File -Path $clientOffline -ErrorAction Stop | Out-Null
     Start-Sleep -Seconds 5
     $changed = $true
     Mirror $apiSource $api
     Mirror $clientSource $client
     Remove-Item -LiteralPath $offline
+    Remove-Item -LiteralPath $clientOffline
     $removeOffline = $false
     Test-Endpoint 'http://127.0.0.1:8080/health' 'API interna'
     Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
@@ -91,8 +94,10 @@ try {
             if (-not (Test-Path -LiteralPath $offline)) {
                 New-Item -ItemType File -Path $offline | Out-Null
                 $removeOffline = $true
-                Start-Sleep -Seconds 5
             }
+            if (-not (Test-Path -LiteralPath $clientOffline)) { New-Item -ItemType File -Path $clientOffline | Out-Null }
+            $removeOffline = $true
+            Start-Sleep -Seconds 5
             Mirror $apiBackup $api
             Mirror $clientBackup $client
         } catch {
@@ -105,5 +110,6 @@ try {
     if ($removeOffline -and (Test-Path -LiteralPath $offline)) {
         Remove-Item -LiteralPath $offline
     }
+    if ($removeOffline -and (Test-Path -LiteralPath $clientOffline)) { Remove-Item -LiteralPath $clientOffline }
 }
 $global:LASTEXITCODE = 0
