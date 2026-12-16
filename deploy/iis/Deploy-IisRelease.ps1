@@ -17,7 +17,7 @@ function Assert-Https([string] $Url) {
 }
 
 function Mirror([string] $Source, [string] $Destination) {
-    & robocopy.exe $Source $Destination /MIR /COPY:DAT /DCOPY:DAT /R:5 /W:2 /XJ /XF app_offline.htm /NFL /NDL /NJH /NJS
+    & robocopy.exe $Source $Destination /MIR /COPY:DAT /DCOPY:DAT /R:5 /W:2 /XJ /XF app_offline.htm /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Robocopy falló: $LASTEXITCODE" }
 }
 
@@ -26,7 +26,12 @@ function Test-Endpoint([string] $Url, [string] $Name) {
         try {
             $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 10
             if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300) { return }
-        } catch { Write-Host "Esperando $Name ($i/18)." }
+        } catch {
+            $status = 'error de red'
+            if ($_.Exception.Response) { $status = "HTTP $([int]$_.Exception.Response.StatusCode)" }
+            $detail = [regex]::Match([string]$_.ErrorDetails.Message, 'HTTP Error [0-9.]+').Value
+            Write-Host "Esperando $Name ($i/18): $status $detail"
+        }
         Start-Sleep -Seconds 5
     }
     throw "$Name no respondió correctamente."
@@ -34,6 +39,10 @@ function Test-Endpoint([string] $Url, [string] $Name) {
 
 Assert-Https $env:EASYMARKET_API_HEALTH_URL
 Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
+$rewrite = Join-Path $env:windir 'System32\inetsrv\rewrite.dll'
+if (-not (Test-Path -LiteralPath $rewrite -PathType Leaf)) {
+    throw 'Falta IIS URL Rewrite 2.1 x64. Instale el modulo en el VPS antes de desplegar.'
+}
 foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSource 'index.html'),
     (Join-Path $clientSource 'web.config'), $api, $client)) {
     if (-not (Test-Path -LiteralPath $file)) { throw "Falta $file" }
