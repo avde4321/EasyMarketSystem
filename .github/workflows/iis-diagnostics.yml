@@ -32,3 +32,13 @@ jobs:
             $xml = Get-Content -LiteralPath $config -Raw
             Write-Host "Client config has rewrite: $($xml -match '<rewrite>')"
           } else { Write-Host 'Client web.config not present' }
+          foreach ($dir in @('C:\inetpub\EasyMarket','C:\inetpub\EasyMarket\api','C:\inetpub\EasyMarket\cliente')) {
+            Write-Host "Directory: $dir"
+            Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Select-Object -First 30 -ExpandProperty Name | ForEach-Object { Write-Host "  $_" }
+          }
+          $appcmd = "$env:windir\System32\inetsrv\appcmd.exe"
+          if (Test-Path $appcmd) {
+            & $appcmd list vdir
+            Write-Host "appcmd exit: $LASTEXITCODE"
+          }
+          $global:LASTEXITCODE = 0
