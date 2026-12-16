@@ -37,6 +37,9 @@ jobs:
             Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue | Select-Object -First 30 -ExpandProperty Name | ForEach-Object { Write-Host "  $_" }
           }
           $appcmd = "$env:windir\System32\inetsrv\appcmd.exe"
+          foreach ($module in @('rewrite.dll','static.dll','defdoc.dll','custerr.dll')) {
+            Write-Host "IIS module $module present: $(Test-Path -LiteralPath (Join-Path "$env:windir\System32\inetsrv" $module))"
+          }
           if (Test-Path $appcmd) {
             & $appcmd list vdir
             Write-Host "appcmd exit: $LASTEXITCODE"
