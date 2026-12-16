@@ -1,0 +1,22 @@
+[Unit]
+Description=EasyMarket Systems API
+After=network-online.target mssql-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=easymarket
+Group=easymarket
+WorkingDirectory=/opt/easymarket/api/current
+EnvironmentFile=/etc/easymarket/api.env
+ExecStart=/usr/bin/dotnet /opt/easymarket/api/current/TestDeIa.Api.dll
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/easymarket/dataprotection /var/lib/easymarket/storage
+
+[Install]
+WantedBy=multi-user.target

@@ -17,6 +17,7 @@ public static class DatabaseStartupOrchestrator
         catch (Exception exception)
         {
             logger.LogError(exception, "No se pudo inicializar la base de datos. Verifica la conexion al motor SQL Server y las credenciales configuradas.");
+            throw;
         }
     }
 }

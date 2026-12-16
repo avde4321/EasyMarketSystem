@@ -118,3 +118,15 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Fit cards to the available content width, not the browser width. */
+.dashboard-page { gap: clamp(.8rem, 1.4vw, 1.25rem); min-width: 0; }
+.dashboard-hero { padding: clamp(.9rem, 1.7vw, 1.4rem); gap: .9rem; flex-wrap: wrap; }
+.dashboard-hero h1 { font-size: clamp(1.55rem, 2.7vw, 2.35rem); }
+.kpi-grid, .kpi-grid-extended, .warehouse-kpi-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: clamp(.65rem, 1vw, 1rem);
+}
+.kpi-card, .dashboard-section { padding: clamp(.8rem, 1.4vw, 1.2rem); min-width: 0; }
+.kpi-card strong { font-size: clamp(1.2rem, 1.8vw, 1.7rem); }
+.dashboard-main-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }

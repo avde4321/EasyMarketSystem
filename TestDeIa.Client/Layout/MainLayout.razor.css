@@ -223,3 +223,66 @@
         transform: translateY(0);
     }
 }
+
+/* Let the context controls wrap within the available content width. */
+.top-row { flex-wrap: wrap; gap: .65rem; }
+.top-brand { min-width: 0; gap: .5rem; }
+.top-brand-image { max-height: 3rem; object-fit: contain; }
+.top-actions { flex: 1 1 22rem; gap: .55rem; }
+.compact-user-card { min-width: 7rem; max-width: 11rem; padding: .4rem .65rem; }
+.company-switch { min-width: min(100%, 11rem); max-width: 22rem; flex: 1 1 12rem; }
+.company-select { min-width: 0; height: 2.4rem; font-size: .86rem; }
+@media (max-width: 920px) {
+    .top-row, .top-actions { flex-direction: row; align-items: center; }
+    .top-actions { flex: 1 1 100%; justify-content: flex-start; }
+    .user-context-card { width: auto; }
+    .company-switch { width: auto; }
+}
+@media (max-width: 540px) {
+    .top-row { position: relative; top: auto; padding: .55rem; }
+    .top-brand-image { width: 7.5rem; }
+    .company-switch { flex-basis: 100%; }
+}
+@media (max-width: 960px) {
+    .sidebar { visibility: hidden; }
+    .page.mobile-sidebar-open .sidebar { visibility: visible; }
+}
+
+/* One continuous header surface; context is inline rather than nested cards. */
+.top-row {
+    width: 100%;
+    padding: .55rem .85rem;
+    border-radius: .9rem;
+    gap: .75rem;
+    justify-content: space-between;
+}
+.top-brand { flex: 0 0 auto; }
+.top-brand-image { width: clamp(8rem, 11vw, 11rem); max-height: 2.7rem; }
+.top-actions { flex: 1 1 24rem; justify-content: flex-end; gap: clamp(.55rem, 1.2vw, 1.1rem); }
+.user-context-card, .compact-user-card {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    justify-content: start;
+    gap: .1rem .45rem;
+    min-width: 0;
+    max-width: 13rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+.user-context-card .summary-label { grid-column: 1 / -1; }
+.user-context-card strong, .user-context-card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-context-card small { font-size: .76rem; }
+.top-row .sri-environment-badge { min-height: 2.6rem; padding: .35rem .65rem; border-radius: .7rem; }
+.company-switch { min-width: min(100%, 11rem); max-width: 23rem; flex: 1 1 14rem; }
+.company-select { border-radius: .65rem; }
+@media (max-width: 920px) {
+    .top-actions { justify-content: flex-start; flex-basis: 100%; }
+}
+@media (max-width: 540px) {
+    .top-brand-image { width: 7.5rem; }
+    .company-switch { flex-basis: 100%; }
+}
+

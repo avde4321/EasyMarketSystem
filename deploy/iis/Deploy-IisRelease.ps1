@@ -1,0 +1,85 @@
+[CmdletBinding()]
+param([Parameter(Mandatory = $true)][string] $ReleaseRoot)
+
+$ErrorActionPreference = 'Stop'
+$root = 'C:\inetpub\EasyMarket'
+$api = Join-Path $root 'api'
+$client = Join-Path $root 'cliente'
+$apiSource = Join-Path $ReleaseRoot 'api'
+$clientSource = Join-Path $ReleaseRoot 'client'
+$offline = Join-Path $api 'app_offline.htm'
+
+function Assert-Https([string] $Url) {
+    $uri = $null
+    if (-not [Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -ne 'https') {
+        throw 'Configure las URLs HTTPS de comprobación en GitHub.'
+    }
+}
+
+function Mirror([string] $Source, [string] $Destination) {
+    & robocopy.exe $Source $Destination /MIR /COPY:DAT /DCOPY:DAT /R:5 /W:2 /XJ /XF app_offline.htm /NFL /NDL /NJH /NJS
+    if ($LASTEXITCODE -ge 8) { throw "Robocopy falló: $LASTEXITCODE" }
+}
+
+function Test-Endpoint([string] $Url, [string] $Name) {
+    for ($i = 1; $i -le 18; $i++) {
+        try {
+            $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 10
+            if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300) { return }
+        } catch { Write-Host "Esperando $Name ($i/18)." }
+        Start-Sleep -Seconds 5
+    }
+    throw "$Name no respondió correctamente."
+}
+
+Assert-Https $env:EASYMARKET_API_HEALTH_URL
+Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
+foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSource 'index.html'),
+    (Join-Path $clientSource 'web.config'), $api, $client)) {
+    if (-not (Test-Path -LiteralPath $file)) { throw "Falta $file" }
+}
+if (Test-Path -LiteralPath $offline) { throw 'La API ya está en mantenimiento; revise app_offline.htm.' }
+
+$backup = Join-Path $root ('.deploy-backup-' + [Guid]::NewGuid().ToString('N'))
+$apiBackup = Join-Path $backup 'api'
+$clientBackup = Join-Path $backup 'cliente'
+New-Item -ItemType Directory -Path $apiBackup, $clientBackup -Force | Out-Null
+Mirror $api $apiBackup
+Mirror $client $clientBackup
+$changed = $false
+$removeOffline = $false
+try {
+    New-Item -ItemType File -Path $offline -ErrorAction Stop | Out-Null
+    $removeOffline = $true
+    Start-Sleep -Seconds 5
+    $changed = $true
+    Mirror $apiSource $api
+    Mirror $clientSource $client
+    Remove-Item -LiteralPath $offline
+    $removeOffline = $false
+    Test-Endpoint $env:EASYMARKET_API_HEALTH_URL 'API'
+    Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
+    Write-Host "Despliegue completado. Respaldo: $backup"
+} catch {
+    $failure = $_
+    if ($changed) {
+        try {
+            if (-not (Test-Path -LiteralPath $offline)) {
+                New-Item -ItemType File -Path $offline | Out-Null
+                $removeOffline = $true
+                Start-Sleep -Seconds 5
+            }
+            Mirror $apiBackup $api
+            Mirror $clientBackup $client
+        } catch {
+            $removeOffline = $false
+            throw "Falló la restauración. Revise $backup y la API en mantenimiento. $($_.Exception.Message)"
+        }
+    }
+    throw $failure
+} finally {
+    if ($removeOffline -and (Test-Path -LiteralPath $offline)) {
+        Remove-Item -LiteralPath $offline
+    }
+}
+$global:LASTEXITCODE = 0
