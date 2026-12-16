@@ -34,9 +34,14 @@ namespace TestDeIa.Client.Configuration;
 
 public static class ClientServiceRegistration
 {
-    public static IServiceCollection AddClientComposition(this IServiceCollection services, WebAssemblyHostConfiguration configuration)
+    public static IServiceCollection AddClientComposition(
+        this IServiceCollection services,
+        WebAssemblyHostConfiguration configuration,
+        string hostBaseAddress,
+        bool isDevelopment)
     {
         var apiOptions = configuration.GetSection("Api").Get<ApiOptions>() ?? new ApiOptions();
+        var apiBaseAddress = apiOptions.ResolveBaseAddress(hostBaseAddress, isDevelopment);
 
         services.AddAuthorizationCore(AuthorizationPolicyRegistration.Register);
         services.AddScoped<TokenStorageService>();
@@ -47,11 +52,11 @@ public static class ClientServiceRegistration
             provider.GetRequiredService<TokenAuthenticationStateProvider>());
         services.AddScoped<AuthenticationHeaderHandler>();
         services.AddScoped<SubscriptionResponseHandler>();
-        services.AddHttpClient("PublicApi", client => client.BaseAddress = new Uri(apiOptions.BaseUrl));
+        services.AddHttpClient("PublicApi", client => client.BaseAddress = apiBaseAddress);
         services.AddScoped(provider => new PublicTenantApiClient(provider.GetRequiredService<IHttpClientFactory>().CreateClient("PublicApi")));
         services.AddHttpClient("Api", client =>
         {
-            client.BaseAddress = new Uri(apiOptions.BaseUrl);
+            client.BaseAddress = apiBaseAddress;
         })
         .AddHttpMessageHandler<AuthenticationHeaderHandler>()
         .AddHttpMessageHandler<SubscriptionResponseHandler>();

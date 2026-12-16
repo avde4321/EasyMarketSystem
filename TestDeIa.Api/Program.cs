@@ -1,7 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -46,6 +48,15 @@ builder.Services.AddDataProtection()
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddControllers();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Production VPS topology: Nginx terminates HTTPS locally and forwards to loopback.
+    // Do not trust arbitrary Internet-supplied X-Forwarded-* headers.
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+    options.KnownProxies.Add(IPAddress.Loopback);
+});
 builder.Services.AddSingleton<SimpleRidePdfRenderer>();
 builder.Services.AddScoped<ProformaRidePdfService>();
 builder.Services.AddOpenApi();
@@ -209,6 +220,9 @@ if (!builder.Environment.IsEnvironment("Testing"))
 }
 
 var app = builder.Build();
+
+// Must run before HSTS/HTTPS redirection so the app recognizes TLS terminated by local Nginx.
+app.UseForwardedHeaders();
 
 if (!app.Environment.IsEnvironment("Testing"))
 {

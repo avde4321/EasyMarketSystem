@@ -7,7 +7,10 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddClientComposition(builder.Configuration);
+builder.Services.AddClientComposition(
+    builder.Configuration,
+    builder.HostEnvironment.BaseAddress,
+    builder.HostEnvironment.Environment == "Development");
 
 await builder.Build().RunAsync();
 

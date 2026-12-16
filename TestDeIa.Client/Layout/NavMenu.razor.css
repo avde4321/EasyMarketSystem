@@ -474,3 +474,74 @@
     background: linear-gradient(90deg, rgba(73, 146, 211, 0), rgba(73, 146, 211, 0.18), rgba(73, 146, 211, 0));
     border-radius: 999px;
 }
+
+/* Keep the rail's brand and exit visible; only the navigation list scrolls. */
+.nav-shell {
+    height: 100%;
+    min-height: 0;
+    gap: .65rem;
+    padding: clamp(.55rem, 1vw, .85rem);
+    overflow: hidden;
+}
+.brand-row, .nav-footer { flex: 0 0 auto; }
+.brand-row { padding-bottom: .65rem; }
+.brand-mark-image { width: 2.5rem; height: 2.5rem; flex-basis: 2.5rem; }
+.brand-text { overflow: hidden; }
+.brand-text strong, .brand-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-body { min-height: 0; overflow: hidden; gap: .5rem; }
+.nav-primary {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    align-content: start;
+    gap: .3rem;
+}
+.nav-group { min-width: 0; }
+.nav-link-root, .nav-group-trigger { min-height: 2.5rem; }
+.nav-icon { width: 2.1rem; height: 2.1rem; flex-basis: 2.1rem; }
+.nav-icon-sub { width: 1.8rem; height: 1.8rem; flex-basis: 1.8rem; }
+.nav-sublink { min-height: 2.2rem; }
+.nav-text { font-size: .86rem; overflow-wrap: anywhere; }
+.nav-footer { padding-top: .55rem; }
+.is-collapsed { padding: .5rem .3rem; }
+.is-collapsed .brand-row { flex-direction: column; gap: .35rem; }
+.is-collapsed .collapse-button { position: static; }
+.is-collapsed .nav-body { margin-top: 0; }
+.is-collapsed .nav-group-panel { display: none; }
+.is-collapsed [title]::after { display: none; }
+@media (max-width: 960px) {
+    .nav-shell, .is-collapsed { height: 100%; min-height: 0; }
+    .is-collapsed .brand-row { flex-direction: row; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nav-shell, .nav-shell * { transition: none; }
+}
+
+/* Compact desktop rail without shrinking labels or changing brand colors. */
+.nav-shell { padding: .45rem; border-radius: 1rem; gap: .5rem; }
+.brand-row { gap: .35rem; padding: .15rem .1rem .5rem; }
+.brand { flex: 1 1 auto; gap: .4rem; }
+.brand-mark-image { width: 2.15rem; height: 2.15rem; flex-basis: 2.15rem; }
+.brand-text strong { font-size: .87rem; }
+.brand-text small { font-size: .68rem; }
+.collapse-button { width: 1.7rem; height: 1.7rem; flex-basis: 1.7rem; }
+.nav-primary { gap: .2rem; }
+.nav-link-root, .nav-group-trigger { min-height: 2.3rem; padding: .2rem .25rem; }
+.nav-group-trigger > .nav-link-root { padding: 0; min-width: 0; }
+.nav-link-root { gap: .45rem; }
+.nav-icon { width: 1.85rem; height: 1.85rem; flex-basis: 1.85rem; border-radius: .65rem; }
+.nav-icon-sub { width: 1.55rem; height: 1.55rem; flex-basis: 1.55rem; }
+.nav-text { font-size: .82rem; font-weight: 700; }
+.nav-caret { width: 1.25rem; flex: 0 0 1.25rem; }
+.nav-sublink { min-height: 2rem; gap: .4rem; }
+.nav-submenu { gap: .15rem; padding-left: .35rem; }
+.is-collapsed { padding: .4rem .25rem; }
+@media (max-width: 960px) {
+    .nav-shell { padding: .75rem; }
+    .nav-link-root, .nav-group-trigger, .nav-sublink { min-height: 2.75rem; }
+    .nav-text { font-size: .9rem; }
+}
+

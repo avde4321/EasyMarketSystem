@@ -1,5 +1,8 @@
 # EasyMarketSystem
 
+> **Primera publicación:** la guía para preparar una demo en VPS está en [deploy/vps/README.md](./deploy/vps/README.md). El repositorio todavía apunta a .NET 9; actualiza a .NET 10 LTS y valida antes de exponer el sistema a Internet.
+> **Despliegue automático en Windows/IIS:** consulta [deploy/iis/README.md](./deploy/iis/README.md) para preparar el runner de GitHub Actions en el VPS.
+
 CRM / ERP comercial sobre .NET 9, Blazor WebAssembly y SQL Server. La solucion esta pensada para operar ventas, compras, inventario, facturacion electronica, contabilidad NIIF, activos fijos y reporterias, manteniendo separacion por empresa mediante `EmpresaId`.
 
 ## Vision general

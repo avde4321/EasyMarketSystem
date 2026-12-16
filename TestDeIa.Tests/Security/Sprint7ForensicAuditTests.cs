@@ -14,6 +14,31 @@ namespace TestDeIa.Tests.Security;
 public sealed class Sprint7ForensicAuditTests
 {
     [Fact]
+    public async Task AuditPages_AreTenantScopedAndStableForEqualTimestamps()
+    {
+        var company = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = Guid.NewGuid() };
+        await using var db = CreateDb(tenant);
+        var timestamp = DateTimeOffset.UtcNow;
+        var ids = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
+        foreach (var id in ids.Append(Guid.NewGuid()))
+        {
+            db.AuditoriaForense.Add(new AuditoriaForenseEntity
+            {
+                Id = id, EmpresaId = ids.Contains(id) ? company : Guid.NewGuid(),
+                UsuarioEjecutorId = tenant.UserId!.Value, UsuarioAutorizadorId = tenant.UserId.Value,
+                Accion = "CambioPrecio", Entidad = "Producto", CorrelationId = "test", FechaUtc = timestamp
+            });
+        }
+        await db.SaveChangesAsync();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), new Sha256PasswordHashService());
+        var first = await service.GetAuditAsync(null, null, "CambioPrecio", null, 0, 2, default);
+        var second = await service.GetAuditAsync(null, null, "CambioPrecio", null, 2, 2, default);
+        Assert.Equal(ids.OrderByDescending(id => id), first.Concat(second).Select(x => x.Id));
+        Assert.All(first.Concat(second), row => Assert.Equal(company, row.EmpresaId));
+    }
+
+    [Fact]
     public async Task SupervisorPin_IsHashedAndValidatedForAssignedCompanyOnly()
     {
         var companyId = Guid.NewGuid();

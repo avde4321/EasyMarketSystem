@@ -66,6 +66,10 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
         [FromQuery] string? action, [FromQuery] string? entity, [FromQuery] int skip = 0,
         [FromQuery] int take = 50, CancellationToken ct = default)
     {
+        if (from.HasValue && to.HasValue && from.Value >= to.Value)
+            return BadRequest(new { message = "El intervalo de fechas no es válido." });
+        if (skip < 0 || take is < 1 or > 200)
+            return BadRequest(new { message = "La paginación requiere skip >= 0 y take entre 1 y 200." });
         var records = await service.GetAuditAsync(from, to, action, entity, skip, take, ct);
         return Ok(records);
     }

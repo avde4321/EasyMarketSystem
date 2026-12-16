@@ -171,7 +171,9 @@ public sealed class ForensicAuditService(
         if (to.HasValue) query = query.Where(x => x.FechaUtc < to.Value);
         if (!string.IsNullOrWhiteSpace(action)) query = query.Where(x => x.Accion == action);
         if (!string.IsNullOrWhiteSpace(entity)) query = query.Where(x => x.Entidad == entity);
-        var events = await query.OrderByDescending(x => x.FechaUtc).Skip(skip).Take(take).ToListAsync(ct);
+        var events = await query.OrderByDescending(x => x.FechaUtc).ThenByDescending(x => x.Id)
+            .Skip(skip).Take(take).ToListAsync(ct);
+        if (events.Count == 0) return [];
         var userIds = events.SelectMany(x => new[] { x.UsuarioEjecutorId, x.UsuarioAutorizadorId }).Distinct().ToArray();
         var names = await db.SecurityUsers.IgnoreQueryFilters().AsNoTracking()
             .Where(user => userIds.Contains(user.Id) && (user.EmpresaId == companyId ||

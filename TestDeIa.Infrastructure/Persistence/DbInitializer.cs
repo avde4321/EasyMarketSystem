@@ -507,14 +507,27 @@ public sealed class DbInitializer(
     }
 
     /// <summary>Provisiona bodega/punto de emisión únicamente para DefaultEmpresaId; no reutilizar como operación de alta de tenants.</summary>
-    private async Task EnsureDefaultWarehouseAndPointAsync(CancellationToken cancellationToken)
+    internal async Task EnsureDefaultWarehouseAndPointAsync(CancellationToken cancellationToken)
     {
+        // El índice único usa (EmpresaId, Codigo), no el nombre de la bodega.
+        // Reutilizar primero el código evita duplicar una bodega renombrada.
         var bodega = await dbContext.Bodegas
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(current => current.Id == DefaultBodegaId || (current.EmpresaId == DefaultEmpresaId && current.Nombre == "Principal"), cancellationToken);
+            .FirstOrDefaultAsync(current => current.EmpresaId == DefaultEmpresaId && current.Codigo == "001", cancellationToken);
+
+        bodega ??= await dbContext.Bodegas
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(current => current.EmpresaId == DefaultEmpresaId && current.Id == DefaultBodegaId, cancellationToken);
 
         if (bodega is null)
         {
+            var reservedIdInUse = await dbContext.Bodegas.IgnoreQueryFilters()
+                .AnyAsync(current => current.Id == DefaultBodegaId, cancellationToken);
+            if (reservedIdInUse)
+            {
+                throw new InvalidOperationException("El identificador reservado de bodega demo pertenece a otra empresa; no se reasignará.");
+            }
+
             bodega = new BodegaEntity
             {
                 Id = DefaultBodegaId,
@@ -531,7 +544,6 @@ public sealed class DbInitializer(
         }
         else
         {
-            bodega.Codigo = string.IsNullOrWhiteSpace(bodega.Codigo) ? "001" : bodega.Codigo;
             bodega.EsPrincipal = true;
             bodega.IsActive = true;
         }

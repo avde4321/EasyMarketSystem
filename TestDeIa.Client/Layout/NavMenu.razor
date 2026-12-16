@@ -1015,10 +1015,11 @@
         InvokeAsync(StateHasChanged);
     }
 
-    private void ToggleGroup(string groupKey)
+    private async Task ToggleGroup(string groupKey)
     {
         if (IsCollapsed)
         {
+            await OnToggle.InvokeAsync();
             expandedGroup = groupKey;
             return;
         }

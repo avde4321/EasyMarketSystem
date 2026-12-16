@@ -1,99 +1,184 @@
 @page "/seguridad/auditoria-forense"
 @attribute [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
+@implements IDisposable
 @using TestDeIa.Client.Services.Security
 @using TestDeIa.Shared.Requests.Auditoria
 @using TestDeIa.Shared.Responses.Auditoria
 @inject ForensicAuditApiClient Api
 
 <PageTitle>Auditoría forense</PageTitle>
-<section class="module-page">
-    <header class="module-header"><div><h1>Auditoría forense</h1><p>Bitácora de solo lectura de acciones sensibles autorizadas en la empresa activa.</p></div><button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button></header>
-    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
-    @if (configuration is not null)
-    {
-        <section class="table-card">
-            <header class="section-header"><div><h2>Protección de acciones sensibles</h2><p>El PIN se guarda como hash seguro; no se vuelve a mostrar después de guardarlo.</p></div></header>
-            <EditForm Model="configForm" OnValidSubmit="SaveConfigurationAsync">
-                <div class="form-grid">
-                    <label>Descuento permitido sin autorización (%)<InputNumber class="form-control" @bind-Value="configForm.DescuentoMaximoSinAprobacion" min="0" max="100" /></label>
-                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaCambioPrecio" /> PIN para cambio de precio</label>
-                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAjusteInventario" /> PIN para ajuste de inventario</label>
-                    <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAnulacion" /> PIN para anulaciones</label>
-                </div>
-                <button class="primary-action" disabled="@saving">Guardar parámetros</button>
-            </EditForm>
-            <EditForm Model="this" OnValidSubmit="SavePinAsync" class="pin-setup-form">
-                <label>Definir o reemplazar PIN supervisor (6–12 dígitos)<InputText class="form-control" type="password" inputmode="numeric" autocomplete="new-password" @bind-Value="newPin" /></label>
-                <button class="secondary-action" disabled="@savingPin">@(configuration.TienePinSupervisor ? "Actualizar PIN" : "Guardar PIN")</button>
-            </EditForm>
-        </section>
-    }
+<section class="module-page forensic-page">
+    <header class="module-header">
+        <div><h1>Auditoría forense</h1><p>Bitácora de acciones sensibles de la empresa activa.</p></div>
+        <button type="button" class="secondary-action" disabled="@loading" @onclick="RefreshAsync">Actualizar</button>
+    </header>
+
     <section class="table-card">
-        <header class="section-header"><div><h2>Eventos recientes</h2><p>Filtro por empresa activa, acción y entidad; máximo 200 registros por consulta.</p></div></header>
-        <div class="form-grid audit-filters">
-            <label>Acción<InputText class="form-control" @bind-Value="actionFilter" /></label>
-            <label>Entidad<InputText class="form-control" @bind-Value="entityFilter" /></label>
-            <button class="secondary-action" @onclick="LoadAsync">Filtrar</button>
-        </div>
-        @if (loading) { <div class="empty-state">Cargando bitácora…</div> }
-        else if (records.Count == 0) { <div class="empty-state">No hay eventos que coincidan con el filtro.</div> }
-        else
+        <header class="section-header"><div><h2>Protección de acciones sensibles</h2><p>Parámetros de autorización para esta empresa.</p></div></header>
+        @if (configError is not null) { <p class="alert-message" role="alert">@configError</p> }
+        @if (configNotice is not null) { <p role="status">@configNotice</p> }
+        @if (configuration is not null)
         {
-            <div class="table-responsive"><table class="data-table"><thead><tr><th>Fecha</th><th>Acción</th><th>Registro</th><th>Ejecutor</th><th>Autorizó</th><th>IP</th><th>Antes / después</th></tr></thead>
+            <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar" Context="configAuth">
+                <Authorized>
+                    <EditForm Model="configForm" OnValidSubmit="SaveConfigurationAsync">
+                        <div class="form-grid">
+                            <label>Descuento permitido sin autorización (%)
+                                <InputNumber class="form-control" @bind-Value="configForm.DescuentoMaximoSinAprobacion" min="0" max="100" />
+                            </label>
+                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaCambioPrecio" /> PIN para cambio de precio</label>
+                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAjusteInventario" /> PIN para ajuste de inventario</label>
+                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAnulacion" /> PIN para anulaciones</label>
+                        </div>
+                        <div class="audit-form-actions"><button type="submit" class="primary-action" disabled="@saving">Guardar parámetros</button></div>
+                    </EditForm>
+                </Authorized>
+                <NotAuthorized>
+                    <p>Descuento sin autorización: @configuration.DescuentoMaximoSinAprobacion %</p>
+                    <p>PIN requerido: precio @(configuration.RequerirPinParaCambioPrecio ? "Sí" : "No") · inventario @(configuration.RequerirPinParaAjusteInventario ? "Sí" : "No") · anulación @(configuration.RequerirPinParaAnulacion ? "Sí" : "No")</p>
+                </NotAuthorized>
+            </AuthorizeView>
+            <AuthorizeView Policy="@SecurityPolicyNames.SeguridadAprobarAcciones" Context="pinAuth">
+                <Authorized>
+                    <form @onsubmit="SavePinAsync" @onsubmit:preventDefault class="pin-setup-form">
+                        <label>Tu PIN de supervisor (6–12 dígitos)
+                            <InputText class="form-control" type="password" inputmode="numeric" autocomplete="new-password" @bind-Value="newPin" />
+                        </label>
+                        <button type="submit" class="secondary-action" disabled="@savingPin">@(configuration.TienePinSupervisor ? "Actualizar PIN" : "Guardar PIN")</button>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
+        }
+    </section>
+
+    <section class="table-card">
+        <header class="section-header"><div><h2>Eventos de auditoría</h2><p>Consulta de solo lectura, limitada a la empresa activa.</p></div></header>
+        <form class="audit-filter-form" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+            <div class="audit-filter-fields">
+                <label>Acción exacta <input class="form-control" @bind="actionFilter" /></label>
+                <label>Entidad exacta <input class="form-control" @bind="entityFilter" /></label>
+                <label>Desde <input class="form-control" type="date" @bind="fromDate" /></label>
+                <label>Hasta <input class="form-control" type="date" @bind="toDate" /></label>
+            </div>
+            <div class="audit-form-actions">
+                <button type="submit" class="secondary-action" disabled="@loading">Filtrar</button>
+                <button type="button" class="ghost-button" disabled="@loading" @onclick="ClearFiltersAsync">Limpiar</button>
+            </div>
+        </form>
+        @if (auditError is not null) { <p class="alert-message" role="alert">@auditError</p> }
+        @if (loading) { <div class="empty-state" role="status">Cargando bitácora…</div> }
+        else if (auditError is null && records.Count == 0) { <div class="empty-state">No hay eventos que coincidan con el filtro.</div> }
+        else if (auditError is null)
+        {
+            <div class="table-scroll"><table class="data-table">
+                <thead><tr><th>Fecha</th><th>Acción</th><th>Registro</th><th>Ejecutor</th><th>Autorizó</th><th>IP</th><th>Detalle</th></tr></thead>
                 <tbody>@foreach (var record in records)
                 {
-                    <tr><td>@record.FechaUtc.ToLocalTime().ToString("g")</td><td>@record.Accion</td><td>@record.Entidad @record.EntidadId</td><td>@record.Ejecutor</td><td>@record.Autorizador</td><td>@record.DireccionIp</td><td><details><summary>Ver detalle</summary><pre>@record.ValoresAntesJson → @record.ValoresDespuesJson</pre></details></td></tr>
-                }</tbody></table></div>
+                    <tr @key="record.Id"><td>@record.FechaUtc.ToLocalTime().ToString("g")</td><td>@record.Accion</td>
+                        <td>@record.Entidad <small>@record.EntidadId</small></td><td>@record.Ejecutor</td><td>@record.Autorizador</td><td>@record.DireccionIp</td>
+                        <td><details><summary>Ver detalle</summary><strong>Antes</strong><pre>@(record.ValoresAntesJson ?? "Sin datos")</pre>
+                            <strong>Después</strong><pre>@(record.ValoresDespuesJson ?? "Sin datos")</pre></details></td></tr>
+                }</tbody>
+            </table></div>
+            <div class="audit-pagination">
+                <button type="button" class="secondary-action" disabled="@(page == 0)" @onclick="PreviousAsync">Anterior</button>
+                <span>Página @(page + 1)</span>
+                <button type="button" class="secondary-action" disabled="@(!hasNext)" @onclick="NextAsync">Siguiente</button>
+            </div>
         }
     </section>
 </section>
 
 @code {
+    private const int PageSize = 50;
+    private readonly CancellationTokenSource lifetime = new();
     private AuditoriaConfiguracionResponse? configuration;
     private AuditoriaConfiguracionRequest configForm = new();
     private List<AuditoriaForenseResponse> records = [];
-    private string newPin = string.Empty;
-    private string actionFilter = string.Empty;
-    private string entityFilter = string.Empty;
-    private bool loading = true;
-    private bool saving;
-    private bool savingPin;
-    private string? error;
+    private string newPin = "", actionFilter = "", entityFilter = "";
+    private string appliedAction = "", appliedEntity = "";
+    private string? configError, configNotice, auditError;
+    private DateTime? fromDate, toDate, appliedFrom, appliedTo;
+    private bool loading, saving, savingPin, hasNext;
+    private int page;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync() => RefreshAsync();
 
-    private async Task LoadAsync()
+    private async Task RefreshAsync()
     {
-        loading = true; error = null;
+        await LoadConfigurationAsync();
+        await LoadRecordsAsync();
+    }
+
+    private async Task LoadConfigurationAsync()
+    {
+        configError = null;
         try
         {
-            configuration = await Api.GetConfigurationAsync();
-            configForm = new() { DescuentoMaximoSinAprobacion = configuration.DescuentoMaximoSinAprobacion,
+            configuration = await Api.GetConfigurationAsync(lifetime.Token);
+            configForm = new() {
+                DescuentoMaximoSinAprobacion = configuration.DescuentoMaximoSinAprobacion,
                 RequerirPinParaCambioPrecio = configuration.RequerirPinParaCambioPrecio,
                 RequerirPinParaAjusteInventario = configuration.RequerirPinParaAjusteInventario,
                 RequerirPinParaAnulacion = configuration.RequerirPinParaAnulacion };
-            var query = "?skip=0&take=100";
-            if (!string.IsNullOrWhiteSpace(actionFilter)) query += "&action=" + Uri.EscapeDataString(actionFilter);
-            if (!string.IsNullOrWhiteSpace(entityFilter)) query += "&entity=" + Uri.EscapeDataString(entityFilter);
-            records = (await Api.GetAuditAsync(query)).ToList();
         }
-        catch (Exception) { error = "No se pudo consultar auditoría/configuración para la empresa activa."; }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { configuration = null; configError = "No se pudo cargar la configuración."; }
+    }
+
+    private async Task LoadRecordsAsync()
+    {
+        loading = true; auditError = null; records = []; hasNext = false;
+        try
+        {
+            if (appliedFrom.HasValue && appliedTo.HasValue && appliedFrom.Value.Date > appliedTo.Value.Date)
+            { auditError = "La fecha desde no puede ser posterior a la fecha hasta."; return; }
+            if (appliedTo?.Date == DateTime.MaxValue.Date)
+            { auditError = "La fecha hasta está fuera del rango permitido."; return; }
+            var parts = new List<string> { $"skip={page * PageSize}", $"take={PageSize + 1}" };
+            if (!string.IsNullOrWhiteSpace(appliedAction)) parts.Add("action=" + Uri.EscapeDataString(appliedAction));
+            if (!string.IsNullOrWhiteSpace(appliedEntity)) parts.Add("entity=" + Uri.EscapeDataString(appliedEntity));
+            if (appliedFrom.HasValue) parts.Add("from=" + Uri.EscapeDataString(LocalMidnightUtc(appliedFrom.Value).ToString("O")));
+            if (appliedTo.HasValue) parts.Add("to=" + Uri.EscapeDataString(LocalMidnightUtc(appliedTo.Value.AddDays(1)).ToString("O")));
+            var rows = await Api.GetAuditAsync("?" + string.Join("&", parts), lifetime.Token);
+            hasNext = rows.Count > PageSize;
+            records = rows.Take(PageSize).ToList();
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { auditError = "No se pudo consultar la bitácora de la empresa activa."; }
         finally { loading = false; }
     }
 
+    private static DateTimeOffset LocalMidnightUtc(DateTime date) =>
+        new DateTimeOffset(DateTime.SpecifyKind(date.Date, DateTimeKind.Local)).ToUniversalTime();
+
+    private Task ApplyFiltersAsync()
+    {
+        appliedAction = actionFilter.Trim(); appliedEntity = entityFilter.Trim();
+        appliedFrom = fromDate; appliedTo = toDate; page = 0;
+        return LoadRecordsAsync();
+    }
+    private Task ClearFiltersAsync() { actionFilter = entityFilter = ""; fromDate = toDate = null; return ApplyFiltersAsync(); }
+    private Task PreviousAsync() { page = Math.Max(0, page - 1); return LoadRecordsAsync(); }
+    private Task NextAsync() { page++; return LoadRecordsAsync(); }
+
     private async Task SaveConfigurationAsync()
     {
-        saving = true; error = null;
-        try { await Api.SaveConfigurationAsync(configForm); await LoadAsync(); }
-        catch (Exception) { error = "No se pudo guardar la configuración de auditoría."; }
+        saving = true; configError = configNotice = null;
+        try { await Api.SaveConfigurationAsync(configForm, lifetime.Token); configNotice = "Parámetros guardados."; await LoadConfigurationAsync(); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { configError = "No se pudieron guardar los parámetros. Verifica tus permisos y valores."; }
         finally { saving = false; }
     }
 
     private async Task SavePinAsync()
     {
-        savingPin = true; error = null;
-        try { await Api.SetPinAsync(newPin); newPin = string.Empty; await LoadAsync(); }
-        catch (Exception) { error = "No se pudo guardar el PIN. Verifica que tenga entre 6 y 12 dígitos y que tu rol pueda autorizar."; }
-        finally { savingPin = false; }
+        savingPin = true; configError = configNotice = null;
+        try { await Api.SetPinAsync(newPin, lifetime.Token); configNotice = "PIN guardado."; await LoadConfigurationAsync(); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { configError = "No se pudo guardar el PIN. Verifica el formato y tus permisos."; }
+        finally { newPin = ""; savingPin = false; }
     }
+
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
 }

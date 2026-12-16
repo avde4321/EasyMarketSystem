@@ -111,7 +111,8 @@ public sealed class SriSoapClient
             try
             {
                 logger.LogInformation("Intento {Attempt}/{MaxAttempts} hacia Web Service SRI {Endpoint}.", attempt, maxAttempts, endpoint);
-                using var response = await httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                using var attemptRequest = await CloneRequestAsync(request, cancellationToken);
+                using var response = await httpClient.SendAsync(attemptRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
                 var content = await response.Content.ReadAsStringAsync(cancellationToken);
 
                 if (response.IsSuccessStatusCode)
@@ -122,7 +123,7 @@ public sealed class SriSoapClient
 
                 lastException = new HttpRequestException($"SRI devolvio HTTP {(int)response.StatusCode}: {response.ReasonPhrase}. {content}");
             }
-            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is HttpRequestException or TaskCanceledException)
             {
                 lastException = exception;
                 logger.LogWarning(exception, "Fallo temporal al consumir SRI en intento {Attempt}/{MaxAttempts}.", attempt, maxAttempts);
@@ -132,7 +133,6 @@ public sealed class SriSoapClient
             {
                 var delay = TimeSpan.FromMilliseconds(350 * attempt * attempt);
                 await Task.Delay(delay, cancellationToken);
-                request = CloneRequest(request);
             }
         }
 
@@ -140,7 +140,7 @@ public sealed class SriSoapClient
         throw lastException ?? new HttpRequestException("No fue posible consumir el Web Service del SRI.");
     }
 
-    private static HttpRequestMessage CloneRequest(HttpRequestMessage source)
+    private static async Task<HttpRequestMessage> CloneRequestAsync(HttpRequestMessage source, CancellationToken cancellationToken)
     {
         var clone = new HttpRequestMessage(source.Method, source.RequestUri);
         foreach (var header in source.Headers)
@@ -150,8 +150,10 @@ public sealed class SriSoapClient
 
         if (source.Content is not null)
         {
-            var content = source.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-            clone.Content = new StringContent(content, Encoding.UTF8, "text/xml");
+            var content = await source.Content.ReadAsByteArrayAsync(cancellationToken);
+            clone.Content = new ByteArrayContent(content);
+            foreach (var header in source.Content.Headers)
+                clone.Content.Headers.TryAddWithoutValidation(header.Key, header.Value);
         }
 
         return clone;
