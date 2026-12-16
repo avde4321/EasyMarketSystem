@@ -122,6 +122,9 @@ jobs:
           $destination = Join-Path $env:RUNNER_TEMP 'easymarket-release\deploy'
           New-Item -ItemType Directory -Path $destination -Force | Out-Null
           Copy-Item -LiteralPath 'deploy/iis/Deploy-IisRelease.ps1' -Destination $destination
+          $ops = Join-Path $env:RUNNER_TEMP 'easymarket-release\api\ops'
+          New-Item -ItemType Directory -Path $ops -Force | Out-Null
+          Copy-Item -LiteralPath 'deploy/iis/Reset-SaasSuperAdmin.ps1' -Destination $ops
 
       - name: Upload release artifact
         uses: actions/upload-artifact@v4

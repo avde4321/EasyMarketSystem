@@ -18,6 +18,12 @@ using TestDeIa.Infrastructure.Adapters.Out.Security;
 using TestDeIa.Infrastructure.Persistence;
 using TestDeIa.Shared.Security;
 
+if (args.Contains("--reset-saas-superadmin", StringComparer.OrdinalIgnoreCase))
+{
+    await TestDeIa.Api.Configuration.SaasSuperAdminPasswordReset.RunAsync();
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // SMTP and WhatsApp credentials use ASP.NET Core Data Protection. Keep the key ring outside
