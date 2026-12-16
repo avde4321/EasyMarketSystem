@@ -53,7 +53,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     // Production VPS topology: Nginx terminates HTTPS locally and forwards to loopback.
     // Do not trust arbitrary Internet-supplied X-Forwarded-* headers.
-    options.KnownNetworks.Clear();
+    options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
     options.KnownProxies.Add(IPAddress.Loopback);
 });
