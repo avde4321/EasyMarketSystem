@@ -74,7 +74,7 @@ jobs:
             throw 'Configure EASYMARKET_CLIENT_HEALTH_URL con la URL HTTPS pública del cliente.'
           }
           # Keep the existing IIS pool origins; add the public client as a separately validated origin.
-          @{ Cors = @{ PublicOrigin = $clientUri.GetLeftPart([UriPartial]::Authority) } } |
+          @{ Cors = @{ PublicOrigin = $clientUri.GetLeftPart([UriPartial]::Authority); LocalClientOrigins = @('http://127.0.0.1:8081', 'http://localhost:8081') } } |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $apiRoot 'appsettings.Production.json') -Encoding utf8
 
       - name: Publish Blazor client
@@ -85,8 +85,6 @@ jobs:
 
       - name: Configure client API origin
         shell: pwsh
-        env:
-          EASYMARKET_API_BASE_URL: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
         run: |
           $releaseRoot = Join-Path $env:RUNNER_TEMP 'easymarket-release'
           $clientRoot = Join-Path $releaseRoot 'client\wwwroot'
@@ -114,7 +112,8 @@ jobs:
           if ($null -eq $settings.Api) {
             $settings | Add-Member -MemberType NoteProperty -Name Api -Value ([pscustomobject]@{})
           }
-          $settings.Api.BaseUrl = $env:EASYMARKET_API_BASE_URL
+          # Same-origin /api is proxied by the client gateway to IIS on loopback.
+          $settings.Api.BaseUrl = ''
           $settings | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath $settingsPath -Encoding utf8
 
       - name: Add IIS deployment script

@@ -27,7 +27,9 @@ public sealed class ApiOptions
             }
         }
 
-        if (!isDevelopment && (selectedUri.Scheme != Uri.UriSchemeHttps || selectedUri.IsLoopback))
+        // An implicit loopback origin is used for on-server IIS diagnostics only.
+        var localSameOrigin = string.IsNullOrWhiteSpace(BaseUrl) && hostUri.IsLoopback && hostUri.Scheme == Uri.UriSchemeHttp;
+        if (!isDevelopment && !localSameOrigin && (selectedUri.Scheme != Uri.UriSchemeHttps || selectedUri.IsLoopback))
         {
             throw new InvalidOperationException("Api:BaseUrl debe usar HTTPS y un dominio público fuera de Development.");
         }

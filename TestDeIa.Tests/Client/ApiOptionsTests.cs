@@ -15,6 +15,13 @@ public sealed class ApiOptionsTests
     }
 
     [Fact]
+    public void ResolveBaseAddress_UsesLoopbackClientOriginForIisDiagnostics()
+    {
+        var result = new ApiOptions().ResolveBaseAddress("http://127.0.0.1:8081/", isDevelopment: false);
+        Assert.Equal(new Uri("http://127.0.0.1:8081/"), result);
+    }
+
+    [Fact]
     public void ResolveBaseAddress_UsesExplicitApiOriginWhenConfigured()
     {
         var options = new ApiOptions { BaseUrl = "https://api.example.com/" };

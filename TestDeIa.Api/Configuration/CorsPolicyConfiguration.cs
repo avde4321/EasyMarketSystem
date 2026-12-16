@@ -16,13 +16,24 @@ public static class CorsPolicyConfiguration
             }
             else
             {
-                policy.WithOrigins(GetProductionOrigins(configuration));
+                policy.WithOrigins(GetProductionOrigins(configuration).Concat(GetLocalClientOrigins(configuration)).ToArray());
             }
 
             policy.AllowAnyHeader()
                 .AllowAnyMethod()
                 .SetPreflightMaxAge(TimeSpan.FromHours(1));
         }));
+    }
+
+    public static string[] GetLocalClientOrigins(IConfiguration configuration)
+    {
+        var configured = configuration.GetSection("Cors:LocalClientOrigins").Get<string[]>() ?? [];
+        return configured.Select(origin =>
+        {
+            if (!IsLoopbackOrigin(origin) || !Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                throw new InvalidOperationException("Cors:LocalClientOrigins solo admite orígenes loopback explícitos.");
+            return uri.GetLeftPart(UriPartial.Authority);
+        }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public static string[] GetProductionOrigins(IConfiguration configuration)

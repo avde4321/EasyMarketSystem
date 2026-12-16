@@ -28,7 +28,12 @@ function Test-Endpoint([string] $Url, [string] $Name) {
             $headers = @{}
             if ($Url -eq 'http://127.0.0.1:8080/health') { $headers['X-Forwarded-Proto'] = 'https' }
             $r = Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 10
-            if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300) { return }
+            if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 300) {
+                if ($Name -like '*API*' -and ([string]$r.Content).Trim() -ne 'Healthy') {
+                    throw 'La respuesta no es el health check de la API.'
+                }
+                return
+            }
         } catch {
             $status = 'error de red'
             if ($_.Exception.Response) { $status = "HTTP $([int]$_.Exception.Response.StatusCode)" }
@@ -71,6 +76,7 @@ try {
     Remove-Item -LiteralPath $clientOffline
     $removeOffline = $false
     Test-Endpoint 'http://127.0.0.1:8080/health' 'API interna'
+    Test-Endpoint 'http://127.0.0.1:8081/api/ready' 'Proxy API local'
     Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
     Test-Endpoint ([Uri]::new([Uri]$env:EASYMARKET_CLIENT_HEALTH_URL, 'api/ready').AbsoluteUri) 'Proxy API'
     # Read-only connectivity check; never submit a fiscal document from a deployment.

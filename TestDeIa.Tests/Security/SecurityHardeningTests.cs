@@ -242,6 +242,22 @@ public sealed class SecurityHardeningTests
     }
 
     [Fact]
+    public void LocalClientCorsAcceptsOnlyLoopbackOrigins()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cors:LocalClientOrigins:0"] = "http://127.0.0.1:8081",
+            ["Cors:LocalClientOrigins:1"] = "http://localhost:8081"
+        }).Build();
+        Assert.Contains("http://127.0.0.1:8081", CorsPolicyConfiguration.GetLocalClientOrigins(configuration));
+        var invalid = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cors:LocalClientOrigins:0"] = "http://example.com:8081"
+        }).Build();
+        Assert.Throws<InvalidOperationException>(() => CorsPolicyConfiguration.GetLocalClientOrigins(invalid));
+    }
+
+    [Fact]
     public void ProductionCorsRequiresExplicitHttpsOriginsWithoutWildcards()
     {
         var configuration = new ConfigurationBuilder()
