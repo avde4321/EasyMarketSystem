@@ -1,0 +1,34 @@
+name: Diagnose EasyMarket IIS
+on:
+  push:
+    branches: [codex/iis-diagnostics]
+    paths: [.github/workflows/iis-diagnostics.yml]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: [self-hosted, Windows, X64, easymarket-iis]
+    steps:
+      - name: Check local and HTTPS endpoints (read only)
+        shell: powershell
+        env:
+          API: ${{ vars.EASYMARKET_API_HEALTH_URL }}
+          CLIENT: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($url in @('http://127.0.0.1:8080/health','http://127.0.0.1:8081/','http://127.0.0.1:8081/index.html',$env:API,$env:CLIENT)) {
+            try {
+              $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 15
+              Write-Host "$url HTTP $($r.StatusCode)"
+            } catch {
+              $status = 'network error'
+              if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+              $detail = [regex]::Match([string]$_.ErrorDetails.Message, 'HTTP Error [0-9.]+').Value
+              Write-Host "$url status=$status $detail"
+            }
+          }
+          $config = 'C:\inetpub\EasyMarket\cliente\web.config'
+          if (Test-Path -LiteralPath $config) {
+            $xml = Get-Content -LiteralPath $config -Raw
+            Write-Host "Client config has rewrite: $($xml -match '<rewrite>')"
+          } else { Write-Host 'Client web.config not present' }
