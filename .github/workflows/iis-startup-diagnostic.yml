@@ -1,0 +1,23 @@
+name: Read IIS startup diagnostics
+on:
+  push:
+    branches: [codex/iis-diagnostics]
+    paths: [.github/workflows/iis-startup-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Windows, X64, easymarket-iis]
+    steps:
+      - name: Identify SQL constraint without logging values
+        shell: powershell
+        run: |
+          $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddHours(-2) } -MaxEvents 1500 -ErrorAction SilentlyContinue
+          foreach ($event in $events) {
+            $message = [string]$event.Message
+            if ($message -notmatch 'Microsoft.Data.SqlClient.SqlException') { continue }
+            $objects = [regex]::Matches($message, "(?:object|index|constraint) '([A-Za-z0-9_.]+)'") | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique
+            $codes = [regex]::Matches($message, 'Error Number:\s*\d+') | ForEach-Object { $_.Value } | Select-Object -Unique
+            Write-Host ("Event {0} objects={1} codes={2}" -f $event.TimeCreated, ($objects -join ','), ($codes -join ','))
+            if ($objects.Count) { break }
+          }
