@@ -15,5 +15,6 @@ public enum SecurityAuditEventType
     PagoSaasAprobado = 11,
     PagoSaasRechazado = 12,
     SuperAdminInicializado = 13,
-    CuentaRetiradaParaSudo = 14
+    CuentaRetiradaParaSudo = 14,
+    PinSupervisorConfigurado = 15
 }

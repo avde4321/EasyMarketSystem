@@ -35,7 +35,7 @@
                             </span>
                         </button>
                         <div class="nav-group-panel"><div class="nav-submenu">
-                            <NavLink class="nav-sublink" href="saas/dashboard" title="Dashboard SaaS">
+                            <NavLink class="@SubLinkClass("saas/dashboard")" Match="NavLinkMatch.All" href="saas/dashboard" title="Dashboard SaaS">
                                 <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" class="icon-svg">
                                         <rect x="4.5" y="4.5" width="6" height="6" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -46,7 +46,7 @@
                                 </span>
                                 <span class="nav-text">Dashboard SaaS</span>
                             </NavLink>
-                            <NavLink class="nav-sublink" href="saas/consumo" title="Consumo y crecimiento">
+                            <NavLink class="@SubLinkClass("saas/consumo")" Match="NavLinkMatch.All" href="saas/consumo" title="Consumo y crecimiento">
                                 <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                     <svg viewBox="0 0 24 24" class="icon-svg">
                                         <path d="M4.5 19.5h15M6.5 16v-4m5 4V8m5 8V5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -56,7 +56,7 @@
                                 </span>
                                 <span class="nav-text">Consumo y crecimiento</span>
                             </NavLink>
-                            <NavLink class="nav-sublink" href="saas/solicitudes-pago" title="Solicitudes de pago">
+                            <NavLink class="@SubLinkClass("saas/solicitudes-pago")" Match="NavLinkMatch.All" href="saas/solicitudes-pago" title="Solicitudes de pago">
                                 <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><rect x="4" y="5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M7 15h5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span>
                                 <span class="nav-text">Solicitudes de pago</span>
                             </NavLink>
@@ -119,7 +119,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.PersonasView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="personas" title="Personas">
+                                        <NavLink class="@SubLinkClass("personas")" Match="NavLinkMatch.All" href="personas" title="Personas">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <circle cx="12" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -132,7 +132,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ClientesView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="clientes" title="Clientes">
+                                        <NavLink class="@SubLinkClass("clientes")" Match="NavLinkMatch.All" href="clientes" title="Clientes">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M4.5 7.5h15l-1.2 7.2a2 2 0 0 1-2 1.7H8.3a2 2 0 0 1-2-1.7L4.5 7.5Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -145,7 +145,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ProformasConsultar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="proformas" title="Proformas">
+                                        <NavLink class="@SubLinkClass("proformas")" Match="NavLinkMatch.All" href="proformas" title="Proformas">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -158,7 +158,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.EmpleadosView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="empleados" title="Empleados">
+                                        <NavLink class="@SubLinkClass("empleados")" Match="NavLinkMatch.All" href="empleados" title="Empleados">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 20v-8.5A2.5 2.5 0 0 1 9.5 9H14a3 3 0 0 0 3-3V4.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -172,7 +172,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ProveedoresView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="proveedores" title="Proveedores">
+                                        <NavLink class="@SubLinkClass("proveedores")" Match="NavLinkMatch.All" href="proveedores" title="Proveedores">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M4.5 9.5h15v8.5h-15z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -221,7 +221,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.PosFacturar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="facturacion/pos" title="POS">
+                                        <NavLink class="@SubLinkClass("facturacion/pos")" Match="NavLinkMatch.All" href="facturacion/pos" title="POS">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <rect x="5" y="4.5" width="14" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -234,7 +234,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.CajaOperar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="caja/control" title="Control de caja">
+                                        <NavLink class="@SubLinkClass("caja/control")" Match="NavLinkMatch.All" href="caja/control" title="Control de caja">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <rect x="5" y="6" width="14" height="12.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -272,7 +272,7 @@
                             <div class="nav-group-panel"><div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="inventario/productos" title="Productos">
+                                        <NavLink class="@SubLinkClass("inventario/productos")" Match="NavLinkMatch.All" href="inventario/productos" title="Productos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M4.5 7 12 3l7.5 4-7.5 4-7.5-4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -282,7 +282,7 @@
                                             </span>
                                             <span class="nav-text">Productos</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="inventario/consulta" title="Inventario">
+                                        <NavLink class="@SubLinkClass("inventario/consulta")" Match="NavLinkMatch.All" href="inventario/consulta" title="Inventario">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 17.5h14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -292,7 +292,7 @@
                                             </span>
                                             <span class="nav-text">Inventario</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="inventario/bodegas" title="Bodegas">
+                                        <NavLink class="@SubLinkClass("inventario/bodegas")" Match="NavLinkMatch.All" href="inventario/bodegas" title="Bodegas">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M4.5 8 12 4l7.5 4-7.5 4-7.5-4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -301,7 +301,7 @@
                                             </span>
                                             <span class="nav-text">Bodegas</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="inventario/transferencias" title="Transferencias">
+                                        <NavLink class="@SubLinkClass("inventario/transferencias")" Match="NavLinkMatch.All" href="inventario/transferencias" title="Transferencias">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 7h10m0 0-3-3m3 3-3 3M17 17H7m0 0 3 3m-3-3 3-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -309,7 +309,7 @@
                                             </span>
                                             <span class="nav-text">Transferencias</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="inventario/activos-fijos" title="Activos fijos">
+                                        <NavLink class="@SubLinkClass("inventario/activos-fijos")" Match="NavLinkMatch.All" href="inventario/activos-fijos" title="Activos fijos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 18.5h14M7 15.5V8.5h10v7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -323,7 +323,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioView">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="inventario/reposicion" title="Sugerencias de reposición">
+                                        <NavLink class="@SubLinkClass("inventario/reposicion")" Match="NavLinkMatch.All" href="inventario/reposicion" title="Sugerencias de reposición">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M4 18h16M6 15l4-4 3 2 5-6M15 7h3v3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
                                             <span class="nav-text">Sugerencias de reposición</span>
                                         </NavLink>
@@ -331,7 +331,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioManage">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="inventario/conteo-ciclico" title="Toma física y conteo cíclico">
+                                        <NavLink class="@SubLinkClass("inventario/conteo-ciclico")" Match="NavLinkMatch.All" href="inventario/conteo-ciclico" title="Toma física y conteo cíclico">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M5 5h14v14H5zM8 9h8M8 12h5M8 15h3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
                                             <span class="nav-text">Toma física y conteo</span>
                                         </NavLink>
@@ -339,7 +339,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.InventarioStockConsultar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="inventario/stock" title="Existencias por bodega">
+                                        <NavLink class="@SubLinkClass("inventario/stock")" Match="NavLinkMatch.All" href="inventario/stock" title="Existencias por bodega">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M4.5 7.5 12 3.5l7.5 4-7.5 4-7.5-4Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -390,7 +390,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasRegistrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/registrar" title="Compras">
+                                        <NavLink class="@SubLinkClass("compras/registrar")" Match="NavLinkMatch.All" href="compras/registrar" title="Compras">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 6.5h14v11H5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -404,7 +404,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasRegistrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/sri-recibidos" title="Conciliación SRI recibidos">
+                                        <NavLink class="@SubLinkClass("compras/sri-recibidos")" Match="NavLinkMatch.All" href="compras/sri-recibidos" title="Conciliación SRI recibidos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -418,7 +418,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasLiquidaciones">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/liquidaciones" title="Liquidaciones">
+                                        <NavLink class="@SubLinkClass("compras/liquidaciones")" Match="NavLinkMatch.All" href="compras/liquidaciones" title="Liquidaciones">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 4.5h9l3 3V19.5H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -432,7 +432,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasRegistrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="retenciones" title="Retenciones SRI">
+                                        <NavLink class="@SubLinkClass("retenciones")" Match="NavLinkMatch.All" href="retenciones" title="Retenciones SRI">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -446,7 +446,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasRegistrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="retenciones/aplicar" title="Aplicar retención">
+                                        <NavLink class="@SubLinkClass("retenciones/aplicar")" Match="NavLinkMatch.All" href="retenciones/aplicar" title="Aplicar retención">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 5.5h14v13H5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -459,7 +459,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasCuentasPorPagar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/cuentas-por-pagar" title="Cuentas por pagar">
+                                        <NavLink class="@SubLinkClass("compras/cuentas-por-pagar")" Match="NavLinkMatch.All" href="compras/cuentas-por-pagar" title="Cuentas por pagar">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <rect x="4.5" y="5" width="15" height="14" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -473,7 +473,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasCuentasPorPagar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="cobranza" title="Cobranza clientes">
+                                        <NavLink class="@SubLinkClass("cobranza")" Match="NavLinkMatch.All" href="cobranza" title="Cobranza clientes">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -486,7 +486,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasEstudioMercado">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/estudio-mercado" title="Estudio de mercado">
+                                        <NavLink class="@SubLinkClass("compras/estudio-mercado")" Match="NavLinkMatch.All" href="compras/estudio-mercado" title="Estudio de mercado">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 18.5h14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -500,7 +500,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.ComprasCuentasPorPagar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="compras/reporte-fisico-financiero" title="Reporte compras">
+                                        <NavLink class="@SubLinkClass("compras/reporte-fisico-financiero")" Match="NavLinkMatch.All" href="compras/reporte-fisico-financiero" title="Reporte compras">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 18.5h14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -550,7 +550,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.EmpresaConfigurar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="contabilidad/plan-cuentas" title="Plan de cuentas">
+                                        <NavLink class="@SubLinkClass("contabilidad/plan-cuentas")" Match="NavLinkMatch.All" href="contabilidad/plan-cuentas" title="Plan de cuentas">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 6.5h12M6 12h12M6 17.5h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -561,7 +561,7 @@
                                             </span>
                                             <span class="nav-text">Plan de cuentas</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/registro-asiento" title="Registro de asiento">
+                                        <NavLink class="@SubLinkClass("contabilidad/registro-asiento")" Match="NavLinkMatch.All" href="contabilidad/registro-asiento" title="Registro de asiento">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 5.5h12v13H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -570,7 +570,7 @@
                                             </span>
                                             <span class="nav-text">Registro asiento</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/libro-diario" title="Libro diario">
+                                        <NavLink class="@SubLinkClass("contabilidad/libro-diario")" Match="NavLinkMatch.All" href="contabilidad/libro-diario" title="Libro diario">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 4.5h10v15H7z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -579,7 +579,7 @@
                                             </span>
                                             <span class="nav-text">Libro diario</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/libro-mayor" title="Libro mayor">
+                                        <NavLink class="@SubLinkClass("contabilidad/libro-mayor")" Match="NavLinkMatch.All" href="contabilidad/libro-mayor" title="Libro mayor">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5.5 6.5h13M5.5 11.5h13M5.5 16.5h13" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -588,7 +588,7 @@
                                             </span>
                                             <span class="nav-text">Libro mayor</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/balance-general" title="Balance general">
+                                        <NavLink class="@SubLinkClass("contabilidad/balance-general")" Match="NavLinkMatch.All" href="contabilidad/balance-general" title="Balance general">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 19V5m10 14V5M5 9h14M5 15h14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -596,7 +596,7 @@
                                             </span>
                                             <span class="nav-text">Balance general</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/estado-resultados" title="Estado de resultados">
+                                        <NavLink class="@SubLinkClass("contabilidad/estado-resultados")" Match="NavLinkMatch.All" href="contabilidad/estado-resultados" title="Estado de resultados">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 18.5h12M8 15l3-4 3 2 3-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -604,7 +604,7 @@
                                             </span>
                                             <span class="nav-text">Estado resultados</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="contabilidad/cierre-periodo" title="Cierre periodo fiscal">
+                                        <NavLink class="@SubLinkClass("contabilidad/cierre-periodo")" Match="NavLinkMatch.All" href="contabilidad/cierre-periodo" title="Cierre periodo fiscal">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 4.5h10v15H7z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -617,7 +617,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.FinancieroIva">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="tesoreria/cuentas-bancarias" title="Tesorería bancaria">
+                                        <NavLink class="@SubLinkClass("tesoreria/cuentas-bancarias")" Match="NavLinkMatch.All" href="tesoreria/cuentas-bancarias" title="Tesorería bancaria">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 8.5h14v10H5z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -627,7 +627,7 @@
                                             </span>
                                             <span class="nav-text">Tesorería</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="financiero/reportes/iva" title="IVA mensual">
+                                        <NavLink class="@SubLinkClass("financiero/reportes/iva")" Match="NavLinkMatch.All" href="financiero/reportes/iva" title="IVA mensual">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 5.5h12v13H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -637,7 +637,7 @@
                                             </span>
                                             <span class="nav-text">IVA mensual</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="financiero/preliquidacion-sri" title="Pre-liquidación 103 / 104">
+                                        <NavLink class="@SubLinkClass("financiero/preliquidacion-sri")" Match="NavLinkMatch.All" href="financiero/preliquidacion-sri" title="Pre-liquidación 103 / 104">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 4.5h12v15H6z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -650,7 +650,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Roles="@SecurityRoleNames.AdministradoresEmpresa">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="facturacion/comisiones" title="Liquidacion de comisiones">
+                                        <NavLink class="@SubLinkClass("facturacion/comisiones")" Match="NavLinkMatch.All" href="facturacion/comisiones" title="Liquidacion de comisiones">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 18.5h12M8 15V9.5M12 15V6.5M16 15v-3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -685,7 +685,7 @@
                             <div class="nav-group-panel"><div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.FacturacionMonitor">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="facturacion/monitor" title="Comprobantes">
+                                        <NavLink class="@SubLinkClass("facturacion/monitor")" Match="NavLinkMatch.All" href="facturacion/monitor" title="Comprobantes">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 3.8h8l4 4V20H7z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -729,7 +729,7 @@
 
                         <div class="nav-group-panel">
                             <div class="nav-submenu">
-                                <NavLink class="nav-sublink" href="reporteria/ventas" title="Reporte de ventas">
+                                <NavLink class="@SubLinkClass("reporteria/ventas")" Match="NavLinkMatch.All" href="reporteria/ventas" title="Reporte de ventas">
                                     <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                         <svg viewBox="0 0 24 24" class="icon-svg">
                                             <path d="M6 18.5h12M8 15l2.8-3.8 3 2.2L17 8" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -737,7 +737,7 @@
                                     </span>
                                     <span class="nav-text">Ventas y proyecciones</span>
                                 </NavLink>
-                                <NavLink class="nav-sublink" href="reporteria/compras-ventas" title="Consolidado de compras y ventas">
+                                <NavLink class="@SubLinkClass("reporteria/compras-ventas")" Match="NavLinkMatch.All" href="reporteria/compras-ventas" title="Consolidado de compras y ventas">
                                     <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                         <svg viewBox="0 0 24 24" class="icon-svg">
                                             <path d="M4 18h16M6 15V9m4 6V5m4 10v-4m4 4V7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -746,7 +746,7 @@
                                     <span class="nav-text">Compras y ventas</span>
                                 </NavLink>
                                 <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
-                                    <NavLink class="nav-sublink" href="reporteria/analitica-predictiva" title="Analítica predictiva">
+                                    <NavLink class="@SubLinkClass("reporteria/analitica-predictiva")" Match="NavLinkMatch.All" href="reporteria/analitica-predictiva" title="Analítica predictiva">
                                         <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                             <svg viewBox="0 0 24 24" class="icon-svg">
                                                 <path d="M4 19h16M6.5 16v-4m5 4V6m5 10V9m3.5-5-4.5 3-4-2-5 4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
@@ -788,7 +788,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="usuarios" title="Usuarios">
+                                        <NavLink class="@SubLinkClass("usuarios")" Match="NavLinkMatch.All" href="usuarios" title="Usuarios">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <circle cx="9" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8" />
@@ -802,7 +802,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="seguridad/roles" title="Roles y permisos">
+                                        <NavLink class="@SubLinkClass("seguridad/roles")" Match="NavLinkMatch.All" href="seguridad/roles" title="Roles y permisos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -815,7 +815,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="seguridad/auditoria" title="Auditoria seguridad">
+                                        <NavLink class="@SubLinkClass("seguridad/auditoria")" Match="NavLinkMatch.All" href="seguridad/auditoria" title="Auditoria seguridad">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M12 3.8 18.5 6v5.3c0 4.2-2.4 7.7-6.5 9-4.1-1.3-6.5-4.8-6.5-9V6L12 3.8Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -861,7 +861,7 @@
                             <div class="nav-submenu">
                                 <AuthorizeView Policy="@SecurityPolicyNames.EmpresaConfigurar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="empresa" title="Empresa">
+                                        <NavLink class="@SubLinkClass("empresa")" Match="NavLinkMatch.All" href="empresa" title="Empresa">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M5 20V6.5A1.5 1.5 0 0 1 6.5 5H14v15H5Zm9 0h5V10.5A1.5 1.5 0 0 0 17.5 9H14" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -870,15 +870,15 @@
                                             </span>
                                             <span class="nav-text">Empresa</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="configuracion/planes-suscripcion" title="Planes y suscripción">
+                                        <NavLink class="@SubLinkClass("configuracion/planes-suscripcion")" Match="NavLinkMatch.All" href="configuracion/planes-suscripcion" title="Planes y suscripción">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">$</span>
                                             <span class="nav-text">Planes y suscripción</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="empresa/numeracion" title="Secuenciales de facturación">
+                                        <NavLink class="@SubLinkClass("empresa/numeracion")" Match="NavLinkMatch.All" href="empresa/numeracion" title="Secuenciales de facturación">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">#</span>
                                             <span class="nav-text">Secuenciales de facturación</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="empresa/certificados" title="Certificados digitales">
+                                        <NavLink class="@SubLinkClass("empresa/certificados")" Match="NavLinkMatch.All" href="empresa/certificados" title="Certificados digitales">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 11.5V8a5 5 0 0 1 10 0v3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -888,15 +888,15 @@
                                             </span>
                                             <span class="nav-text">Certificados</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="empresa/correo-smtp" title="Configuración de correo SMTP">
+                                        <NavLink class="@SubLinkClass("empresa/correo-smtp")" Match="NavLinkMatch.All" href="empresa/correo-smtp" title="Configuración de correo SMTP">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">@@</span>
                                             <span class="nav-text">Correo SMTP</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="empresa/whatsapp" title="Configuración de WhatsApp Business">
+                                        <NavLink class="@SubLinkClass("empresa/whatsapp")" Match="NavLinkMatch.All" href="empresa/whatsapp" title="Configuración de WhatsApp Business">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">WA</span>
                                             <span class="nav-text">WhatsApp Business</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="configuracion/integraciones-api" title="Integraciones API y Webhooks">
+                                        <NavLink class="@SubLinkClass("configuracion/integraciones-api")" Match="NavLinkMatch.All" href="configuracion/integraciones-api" title="Integraciones API y Webhooks">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">API</span>
                                             <span class="nav-text">Integraciones API y Webhooks</span>
                                         </NavLink>
@@ -904,7 +904,7 @@
                                 </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.CatalogosAdministrar">
                                     <Authorized>
-                                        <NavLink class="nav-sublink" href="catalogos" title="Catalogos">
+                                        <NavLink class="@SubLinkClass("catalogos")" Match="NavLinkMatch.All" href="catalogos" title="Catalogos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M6 6.5h12M6 12h12M6 17.5h12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" />
@@ -915,11 +915,11 @@
                                             </span>
                                             <span class="nav-text">Catalogos</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="configuracion/precios" title="Listas de precios y promociones">
+                                        <NavLink class="@SubLinkClass("configuracion/precios")" Match="NavLinkMatch.All" href="configuracion/precios" title="Listas de precios y promociones">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">%</span>
                                             <span class="nav-text">Precios y promociones</span>
                                         </NavLink>
-                                        <NavLink class="nav-sublink" href="sri/catalogo-errores" title="Errores SRI">
+                                        <NavLink class="@SubLinkClass("sri/catalogo-errores")" Match="NavLinkMatch.All" href="sri/catalogo-errores" title="Errores SRI">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">
                                                     <path d="M7 4.5h10v15H7z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" />
@@ -987,6 +987,7 @@
 
     private string? expandedGroup;
     private bool isPlatformOwner;
+    private bool wasCollapsed;
     private string HomeHref => isPlatformOwner ? "mi-empresa/dashboard" : string.Empty;
 
     protected override async Task OnInitializedAsync()
@@ -1003,10 +1004,11 @@
         {
             expandedGroup = null;
         }
-        else if (string.IsNullOrWhiteSpace(expandedGroup))
+        else if (wasCollapsed)
         {
             SyncExpandedGroupWithRoute();
         }
+        wasCollapsed = IsCollapsed;
     }
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -1030,25 +1032,13 @@
     private bool IsExpanded(string groupKey) =>
         string.Equals(expandedGroup, groupKey, StringComparison.OrdinalIgnoreCase);
 
+    private string SubLinkClass(string path) =>
+        string.Equals(NavMenuRoutes.MatchPath(NavigationManager.ToBaseRelativePath(NavigationManager.Uri)), path, StringComparison.OrdinalIgnoreCase)
+            ? "nav-sublink active" : "nav-sublink";
+
     private void SyncExpandedGroupWithRoute()
     {
-        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Trim('/').ToLowerInvariant();
-
-        expandedGroup = relativePath switch
-        {
-            "" => null,
-            "saas/solicitudes-pago" or "saas/dashboard" or "saas/consumo" => "saas",
-            "personas" or "clientes" or "empleados" or "proveedores" => "comercial",
-            "facturacion/pos" or "caja/control" => "operaciones",
-            "inventario" or "inventario/productos" or "inventario/consulta" or "inventario/bodegas" or "inventario/transferencias" or "inventario/activos-fijos" or "inventario/reposicion" or "inventario/conteo-ciclico" => "inventario",
-            "compras/registrar" or "compras/liquidaciones" or "compras/cuentas-por-pagar" or "compras/estudio-mercado" or "compras/reporte-fisico-financiero" => "compras",
-            "contabilidad/plan-cuentas" or "contabilidad/registro-asiento" or "contabilidad/libro-diario" or "contabilidad/libro-mayor" or "contabilidad/balance-general" or "contabilidad/estado-resultados" or "contabilidad/cierre-periodo" or "financiero/reportes/iva" or "facturacion/comisiones" => "contabilidad",
-            "facturacion/monitor" => "sri",
-            "reporteria/ventas" or "reporteria/compras-ventas" => "reporteria",
-            "empresa" or "empresa/certificados" or "empresa/numeracion" or "empresa/correo-smtp" or "configuracion/planes-suscripcion" or "configuracion/integraciones-api" or "catalogos" or "sri/catalogo-errores" => "configuracion",
-            "usuarios" or "seguridad/auditoria" or "seguridad/auditoria-forense" => "seguridad",
-            _ => expandedGroup
-        };
+        expandedGroup = NavMenuRoutes.GroupFor(NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
     }
 
     public void Dispose()

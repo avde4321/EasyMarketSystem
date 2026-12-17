@@ -10,6 +10,7 @@ public static class SecurityRoleNames
     public const string Cajero = "Cajero";
     public const string AsesorComercial = "AsesorComercial";
     public const string Bodeguero = "Bodeguero";
+    public const string Supervisor = "Supervisor";
     public const string Contador = "Contador";
 
     public static readonly IReadOnlyCollection<string> All =
@@ -20,6 +21,7 @@ public static class SecurityRoleNames
         Cajero,
         AsesorComercial,
         Bodeguero,
+        Supervisor,
         Contador
     ];
 }

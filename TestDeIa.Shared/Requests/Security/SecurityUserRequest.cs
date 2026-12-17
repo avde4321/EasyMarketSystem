@@ -37,6 +37,9 @@ public sealed class SecurityUserRequest
     [StringLength(80, ErrorMessage = "La clave no puede superar 80 caracteres.")]
     public string? Password { get; set; }
 
+    // Solo se envía al configurar o rotar el PIN; nunca se devuelve al cliente.
+    public string? SupervisorPin { get; set; }
+
     [Required(ErrorMessage = "Debe seleccionar al menos un rol.")]
     public IReadOnlyCollection<string> Roles { get; set; } = [];
 

@@ -63,6 +63,10 @@
                         </label>
                     }
                 </div>
+                @if (SelectedRoles.Contains(SecurityRoleNames.Supervisor))
+                {
+                    <SupervisorPinField Value="SupervisorPin" ValueChanged="SupervisorPinChanged" />
+                }
             </section>
 
             <section class="permission-preview">
@@ -116,6 +120,9 @@
 
     [Parameter]
     public IReadOnlyCollection<string> SelectedRoles { get; set; } = Array.Empty<string>();
+
+    [Parameter] public string? SupervisorPin { get; set; }
+    [Parameter] public EventCallback<string?> SupervisorPinChanged { get; set; }
 
     [Parameter]
     public IReadOnlyCollection<string> SelectedPermissions { get; set; } = Array.Empty<string>();

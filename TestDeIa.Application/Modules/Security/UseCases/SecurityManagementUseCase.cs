@@ -242,6 +242,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
             null);
 
         var created = await securityUserRepository.CreateAsync(user, cancellationToken);
+        await ConfigureSupervisorAsync(created.Id, request.Roles, request.SupervisorPin, cancellationToken);
         return MapUser(created, [persona]);
     }
 
@@ -309,10 +310,14 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
             current.TokensInvalidosDesde);
 
         var updated = await securityUserRepository.UpdateAsync(user, cancellationToken);
+        if (updated is not null) await ConfigureSupervisorAsync(updated.Id, request.Roles, request.SupervisorPin, cancellationToken);
         return updated is null ? null : MapUser(updated, [updatedPersona]);
     }
 
-    public async Task<SecurityUserResponse?> UpdatePerfilAsync(Guid id, UpdateUserPerfilRequest request, string? ipAddress, CancellationToken cancellationToken = default)
+    public Task<SecurityUserResponse?> UpdatePerfilAsync(Guid id, UpdateUserPerfilRequest request, string? ipAddress, CancellationToken cancellationToken = default)
+        => transactionRunner.ExecuteAsync(() => UpdatePerfilCoreAsync(id, request, ipAddress, cancellationToken), cancellationToken);
+
+    private async Task<SecurityUserResponse?> UpdatePerfilCoreAsync(Guid id, UpdateUserPerfilRequest request, string? ipAddress, CancellationToken cancellationToken)
     {
         await ValidateRolesAsync(request.Roles, cancellationToken);
 
@@ -327,8 +332,23 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
             return null;
         }
 
+        await ConfigureSupervisorAsync(updated.Id, request.Roles, request.SupervisorPin, cancellationToken);
+
         var persona = await personaRepository.GetByIdAsync(updated.PersonaId, cancellationToken);
         return MapUser(updated, persona is null ? [] : [persona]);
+    }
+
+    private async Task ConfigureSupervisorAsync(Guid userId, IReadOnlyCollection<string> roles, string? pin, CancellationToken ct)
+    {
+        var isSupervisor = roles.Any(role => string.Equals(role.Trim(), SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase));
+        if (!isSupervisor)
+        {
+            if (!string.IsNullOrEmpty(pin)) throw new InvalidOperationException("El PIN requiere el rol Supervisor.");
+            return;
+        }
+        if (pin is not null && (pin.Length is < 6 or > 12 || pin.Any(c => c is < '0' or > '9')))
+            throw new InvalidOperationException("El PIN debe contener de 6 a 12 dígitos.");
+        await securityUserRepository.ConfigureSupervisorPinAsync(userId, pin is null ? null : passwordHashService.Hash(pin), ct);
     }
 
     public async Task<SecurityUserResponse?> UpdateEstadoAsync(Guid id, UpdateUserEstadoRequest request, string? ipAddress, CancellationToken cancellationToken = default)

@@ -187,6 +187,7 @@ public sealed class DbInitializer(
             new { Id = SecuritySeedIds.CajeroRoleId, Name = SecurityRoleNames.Cajero },
             new { Id = SecuritySeedIds.AsesorComercialRoleId, Name = SecurityRoleNames.AsesorComercial },
             new { Id = SecuritySeedIds.BodegueroRoleId, Name = SecurityRoleNames.Bodeguero },
+            new { Id = SecuritySeedIds.SupervisorRoleId, Name = SecurityRoleNames.Supervisor },
             new { Id = SecuritySeedIds.ContadorRoleId, Name = SecurityRoleNames.Contador }
         };
 
@@ -257,6 +258,7 @@ public sealed class DbInitializer(
             [SecurityRoleNames.Cajero] = SecuritySeedIds.CajeroRoleId,
             [SecurityRoleNames.AsesorComercial] = SecuritySeedIds.AsesorComercialRoleId,
             [SecurityRoleNames.Bodeguero] = SecuritySeedIds.BodegueroRoleId,
+            [SecurityRoleNames.Supervisor] = SecuritySeedIds.SupervisorRoleId,
             [SecurityRoleNames.Contador] = SecuritySeedIds.ContadorRoleId
         };
 

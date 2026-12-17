@@ -42,6 +42,7 @@ public partial class Usuarios
     private readonly List<PersonaResponse> personaSearchResults = [];
     private readonly HashSet<string> selectedRoles = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> profileSelectedRoles = new(StringComparer.OrdinalIgnoreCase);
+    private string? profileSupervisorPin;
     private readonly HashSet<Guid> selectedPuntoEmisionIds = [];
     private SecurityUserAdminRequest userRequest = new();
     private ResetPasswordRequest resetPasswordRequest = new();
@@ -242,6 +243,7 @@ public partial class Usuarios
 
     private void OpenProfileModal(SecurityUserResponse user)
     {
+        profileSupervisorPin = null;
         profileUser = user;
         profileSelectedRoles.Clear();
         foreach (var role in user.Roles)
@@ -264,6 +266,7 @@ public partial class Usuarios
         else
         {
             selectedRoles.Remove(roleName);
+            if (string.Equals(roleName, SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase)) userRequest.SupervisorPin = null;
             if (string.Equals(roleName, SecurityRoleNames.Cajero, StringComparison.OrdinalIgnoreCase))
             {
                 selectedPuntoEmisionIds.Clear();
@@ -494,6 +497,7 @@ public partial class Usuarios
         isSaving = true;
         errorMessage = null;
         userRequest.Roles = selectedRoles.ToArray();
+        if (string.IsNullOrEmpty(userRequest.SupervisorPin)) userRequest.SupervisorPin = null;
         userRequest.PuntoEmisionIds = selectedPuntoEmisionIds.ToArray();
 
         if (RequiresPuntosEmision && userRequest.PuntoEmisionIds.Count == 0)
@@ -537,6 +541,7 @@ public partial class Usuarios
         if (profileSelectedRoles.Contains(roleName))
         {
             profileSelectedRoles.Remove(roleName);
+            if (string.Equals(roleName, SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase)) profileSupervisorPin = null;
         }
         else
         {
@@ -588,7 +593,8 @@ public partial class Usuarios
         {
             var result = await SecurityApiClient.UpdatePerfilAsync(profileUser.Id, new UpdateUserPerfilRequest
             {
-                Roles = profileSelectedRoles.ToArray()
+                Roles = profileSelectedRoles.ToArray(),
+                SupervisorPin = string.IsNullOrEmpty(profileSupervisorPin) ? null : profileSupervisorPin
             });
 
             if (!result.Succeeded)
@@ -599,6 +605,7 @@ public partial class Usuarios
             }
 
             await LoadUsersAsync();
+            profileSupervisorPin = null;
             profileUser = users.FirstOrDefault(current => current.Id == profileUser.Id);
             statusMessage = "Perfil actualizado correctamente.";
             await PopupNotificationService.ShowSuccessAsync(statusMessage);

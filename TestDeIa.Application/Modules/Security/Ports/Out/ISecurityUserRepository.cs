@@ -33,6 +33,8 @@ public interface ISecurityUserRepository
 
     Task<SecurityUser?> UpdateAsync(SecurityUser user, CancellationToken cancellationToken = default);
 
+    Task ConfigureSupervisorPinAsync(Guid userId, string? pinHash, CancellationToken cancellationToken = default);
+
     Task<SecurityUser?> UpdatePerfilAsync(Guid userId, IReadOnlyCollection<string> roles, string? ipAddress, CancellationToken cancellationToken = default);
 
     Task<SecurityUser?> UpdateEstadoAsync(Guid userId, string estado, string? ipAddress, CancellationToken cancellationToken = default);

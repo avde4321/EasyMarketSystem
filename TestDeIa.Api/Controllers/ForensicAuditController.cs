@@ -43,12 +43,9 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
     }
 
     [HttpGet("supervisors")]
-    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
-    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> Supervisors(CancellationToken ct) => Ok(await service.GetSupervisorsAsync(ct));
 
     [HttpPost("validate-pin")]
-    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
     public async Task<IActionResult> ValidatePin(AutorizarAccionRequest request, CancellationToken ct)
     {
         try

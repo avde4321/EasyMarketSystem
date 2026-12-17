@@ -1,0 +1,26 @@
+@using System.Security.Cryptography
+
+<div class="form-field full">
+    <label for="supervisor-setup-pin">PIN del supervisor</label>
+    <input id="supervisor-setup-pin" class="form-control" type="@(visible ? "text" : "password")"
+           inputmode="numeric" autocomplete="new-password" maxlength="12" value="@Value"
+           @oninput="ChangeAsync" />
+    <div class="modal-actions">
+        <button type="button" class="secondary-action" @onclick="GenerateAsync">Generar PIN</button>
+        <button type="button" class="secondary-action" @onclick="() => visible = !visible">@(visible ? "Ocultar" : "Mostrar")</button>
+    </div>
+    <small>De 6 a 12 dígitos. Si ya tiene PIN, deja vacío para conservarlo. Comparte el nuevo PIN de forma segura.</small>
+</div>
+
+@code {
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    private bool visible;
+    private Task ChangeAsync(ChangeEventArgs e) => ValueChanged.InvokeAsync(e.Value?.ToString());
+    private Task GenerateAsync()
+    {
+        var pin = string.Concat(Enumerable.Range(0, 8).Select(_ => RandomNumberGenerator.GetInt32(10).ToString()));
+        visible = true;
+        return ValueChanged.InvokeAsync(pin);
+    }
+}

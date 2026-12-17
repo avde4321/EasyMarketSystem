@@ -23,6 +23,32 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         this.quota = quota ?? new TestDeIa.Infrastructure.Adapters.Out.Saas.SaaSQuotaValidationService(dbContext);
     }
 
+    public async Task ConfigureSupervisorPinAsync(Guid userId, string? pinHash, CancellationToken cancellationToken = default)
+    {
+        var company = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("Seleccione una empresa activa.");
+        var eligible = await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(user => user.Id == userId
+            && user.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive)
+            && user.UserRoles.Any(link => link.Role.IsActive && (link.Role.EmpresaId == null || link.Role.EmpresaId == company)
+                && link.Role.Name == SecurityRoleNames.Supervisor
+                && link.Role.RolePermissions.Any(p => p.PermisoId == SecurityPermissions.SeguridadAprobarAcciones)), cancellationToken);
+        if (!eligible) throw new InvalidOperationException("El usuario no tiene el rol Supervisor en esta empresa.");
+        var record = await dbContext.EmpresaSupervisorPins.SingleOrDefaultAsync(x => x.EmpresaId == company && x.UsuarioSupervisorId == userId, cancellationToken);
+        if (pinHash is null)
+        {
+            if (record is null) throw new InvalidOperationException("Configura un PIN para el supervisor.");
+            return;
+        }
+        var now = DateTimeOffset.UtcNow;
+        if (record is null)
+            dbContext.EmpresaSupervisorPins.Add(new EmpresaSupervisorPinEntity { EmpresaId = company, UsuarioSupervisorId = userId,
+                PinHash = pinHash, CreadoAt = now, ActualizadoAt = now });
+        else { record.PinHash = pinHash; record.ActualizadoAt = now; }
+        if (tenantContextAccessor.UserId is Guid actor)
+            dbContext.SecurityAuditLogs.Add(BuildAudit(company, actor, SecurityAuditEventType.PinSupervisorConfigurado, null,
+                $"PIN del supervisor {userId} configurado. El PIN no se registra en auditoría."));
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
     /// <summary>
     /// Resuelve identidad para el inicio de sesión, antes de establecer el tenant del JWT.
     /// El bypass es solo para búsqueda exacta por nombre normalizado globalmente único; no habilita

@@ -25,6 +25,8 @@
     <Compile Include="..\TestDeIa.Client\Services\Clientes\ClientesApiClient.cs" Link="Client\ClientesApiClient.cs" />
     <Compile Include="..\TestDeIa.Client\Services\Contabilidad\ContabilidadTxtExport.cs" Link="Client\ContabilidadTxtExport.cs" />
     <Compile Include="..\TestDeIa.Client\Options\ApiOptions.cs" Link="Client\ApiOptions.cs" />
+    <Compile Include="..\TestDeIa.Client\Layout\NavMenuRoutes.cs" Link="Client\NavMenuRoutes.cs" />
+    <EmbeddedResource Include="..\TestDeIa.Client\Layout\NavMenu.razor" LogicalName="NavMenuMarkup" />
   </ItemGroup>
 
   <ItemGroup>

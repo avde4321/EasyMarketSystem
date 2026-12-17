@@ -103,6 +103,7 @@
 <DetalleUsuarioModal User="profileUser"
                      Roles="roles"
                      SelectedRoles="profileSelectedRoles"
+                     @bind-SupervisorPin="profileSupervisorPin"
                      SelectedPermissions="SelectedPermissions"
                      IsSaving="isSavingProfile"
                      ErrorMessage="profileErrorMessage"
@@ -302,6 +303,11 @@
                                 }
                             </div>
                         </div>
+
+                        @if (selectedRoles.Contains(SecurityRoleNames.Supervisor))
+                        {
+                            <SupervisorPinField @bind-Value="userRequest.SupervisorPin" />
+                        }
 
                         @if (RequiresPuntosEmision)
                         {

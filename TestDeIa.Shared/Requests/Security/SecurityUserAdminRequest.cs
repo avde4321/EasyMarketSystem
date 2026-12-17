@@ -37,6 +37,8 @@ public sealed class SecurityUserAdminRequest
     [StringLength(80, ErrorMessage = "La clave no puede superar 80 caracteres.")]
     public string? Password { get; set; }
 
+    public string? SupervisorPin { get; set; }
+
     [Required(ErrorMessage = "Debe seleccionar al menos un rol.")]
     public IReadOnlyCollection<string> Roles { get; set; } = [];
 

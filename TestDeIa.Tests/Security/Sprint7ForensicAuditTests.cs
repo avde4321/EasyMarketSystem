@@ -66,6 +66,36 @@ public sealed class Sprint7ForensicAuditTests
     }
 
     [Fact]
+    public async Task ManagedSupervisorPin_RequiresCompanyRoleAndNeverStoresPlaintext()
+    {
+        var company = Guid.NewGuid();
+        var supervisor = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = Guid.NewGuid() };
+        await using var db = CreateDb(tenant);
+        SeedSupervisor(db, company, supervisor);
+        await db.SaveChangesAsync();
+        tenant.IsSystemContext = false;
+        var hasher = new Sha256PasswordHashService();
+        var repository = new EfSecurityUserRepository(db, tenant);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ConfigureSupervisorPinAsync(supervisor, null));
+        await repository.ConfigureSupervisorPinAsync(supervisor, hasher.Hash("483921"));
+        var pin = await db.EmpresaSupervisorPins.SingleAsync();
+        Assert.NotEqual("483921", pin.PinHash);
+        Assert.True(hasher.Verify("483921", pin.PinHash).Succeeded);
+        Assert.DoesNotContain("483921", (await db.SecurityAuditLogs.SingleAsync()).Detalles!);
+        await repository.ConfigureSupervisorPinAsync(supervisor, null);
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
+        Assert.Single(await service.GetSupervisorsAsync(default));
+        Assert.Equal(supervisor, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest
+            { SupervisorUsuarioId = supervisor, Pin = "483921" }, default)).SupervisorId);
+        tenant.EmpresaId = Guid.NewGuid();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ConfigureSupervisorPinAsync(supervisor, hasher.Hash("123456")));
+        Assert.Empty(await service.GetSupervisorsAsync(default));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ValidateSupervisorAsync(new AutorizarAccionRequest
+            { SupervisorUsuarioId = supervisor, Pin = "483921" }, default));
+    }
+
+    [Fact]
     public async Task ForensicAudit_RejectsUpdateAndDelete()
     {
         var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = Guid.NewGuid() };

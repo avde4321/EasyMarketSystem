@@ -67,6 +67,14 @@ public static class SecurityPermissionCatalog
                 SecurityPermissions.ProformasAnular,
                 SecurityPermissions.FacturacionMonitor
             ],
+            [SecurityRoleNames.Supervisor] =
+            [
+                SecurityPermissions.DashboardView,
+                SecurityPermissions.InventarioView,
+                SecurityPermissions.InventarioStockConsultar,
+                SecurityPermissions.InventarioBodegas,
+                SecurityPermissions.SeguridadAprobarAcciones
+            ],
             [SecurityRoleNames.Bodeguero] =
             [
                 SecurityPermissions.DashboardView,

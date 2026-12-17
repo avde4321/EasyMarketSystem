@@ -125,6 +125,7 @@ public sealed class SecurityUsuariosAdminController : ControllerBase
             Direccion = request.Direccion,
             UserName = request.UserName,
             Password = request.Password,
+            SupervisorPin = request.SupervisorPin,
             Roles = request.Roles.ToArray(),
             IsActive = request.IsActive
         };

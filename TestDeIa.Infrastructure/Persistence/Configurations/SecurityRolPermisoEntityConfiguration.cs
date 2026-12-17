@@ -42,7 +42,9 @@ public sealed class SecurityRolPermisoEntityConfiguration : IEntityTypeConfigura
             [SecurityRoleNames.Contador] = SecuritySeedIds.ContadorRoleId
         };
 
+        // Supervisor is provisioned by DbInitializer for existing databases as well.
         return SecurityPermissionCatalog.RoleMappings
+            .Where(role => roleIds.ContainsKey(role.Key))
             .SelectMany(role => role.Value.Select(permission => new SecurityRolPermisoEntity
             {
                 RoleId = roleIds[role.Key],
