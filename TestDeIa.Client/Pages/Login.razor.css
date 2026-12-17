@@ -10,19 +10,6 @@
         linear-gradient(180deg, #f6fbfd, #edf6fa);
 }
 
-.login-register-top {
-    position: absolute;
-    top: 1.5rem;
-    right: 2rem;
-    background: #fff;
-    box-shadow: 0 4px 14px rgba(20, 50, 76, 0.08);
-}
-
-@media (max-width: 540px) {
-    .login-shell { padding-top: 5rem; }
-    .login-register-top { top: 1rem; right: 1rem; }
-}
-
 .login-panel {
     width: min(100%, 470px);
     padding: 2rem;
@@ -31,18 +18,13 @@
 
 .login-header {
     margin-bottom: 1.6rem;
+    text-align: center;
 }
 
 .login-brand-image {
     width: min(100%, 18rem);
     display: block;
-    margin-bottom: 1rem;
-}
-
-.login-header p {
-    margin: 0 0 0.35rem;
-    color: #72869b;
-    font-size: 0.94rem;
+    margin: 0 auto 1rem;
 }
 
 .login-header h1 {
@@ -58,7 +40,7 @@
 }
 
 .login-registration {
-    margin-top: 1rem;
+    margin-top: 1.1rem;
 }
 
 .login-divider {
@@ -83,6 +65,8 @@
     align-items: center;
     justify-content: center;
     min-height: 44px;
+    width: 100%;
+    background: transparent;
     padding: 0.55rem 1rem;
     border: 1.5px solid #168681;
     border-radius: 0.65rem;

@@ -104,7 +104,8 @@ jobs:
           if (-not (Get-ChildItem -LiteralPath (Join-Path $clientRoot '_framework') -Filter 'TestDeIa.Client*.wasm' -File)) {
             throw 'La publicación Blazor no contiene el ensamblado del cliente.'
           }
-          if ((Get-Content -LiteralPath (Join-Path $clientRoot 'TestDeIa.Client.styles.css') -Raw) -notmatch 'login-register-top') {
+          $loginStyles = Get-Content -LiteralPath (Join-Path $clientRoot 'TestDeIa.Client.styles.css') -Raw
+          if ($loginStyles -notmatch 'login-registration' -or $loginStyles -notmatch 'login-divider' -or $loginStyles -match 'login-register-top') {
             throw 'La publicación no contiene el estilo actualizado del login.'
           }
 
