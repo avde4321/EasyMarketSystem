@@ -11,9 +11,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/app.css?v=__RELEASE_VERSION__" />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <link href="TestDeIa.Client.styles.css" rel="stylesheet" />
+    <link href="TestDeIa.Client.styles.css?v=__RELEASE_VERSION__" rel="stylesheet" />
 </head>
 
 <body>
@@ -30,7 +30,15 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">ðŸ—™</span>
     </div>
-    <script src="_framework/blazor.webassembly.js"></script>
+    <script src="_framework/blazor.webassembly.js?v=__RELEASE_VERSION__" autostart="false"></script>
+    <script>
+        Blazor.start({ loadBootResource: (type, name, defaultUri) => {
+            if (type !== 'dotnetjs') return null;
+            const url = new URL(defaultUri, document.baseURI);
+            url.searchParams.set('v', '__RELEASE_VERSION__');
+            return url.href;
+        }});
+    </script>
     <script src="easyMarketDownload.js"></script>
     <script src="easyMarketPopups.js"></script>
     <script src="posOfflineStorage.js"></script>

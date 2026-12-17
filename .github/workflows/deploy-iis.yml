@@ -95,8 +95,17 @@ jobs:
 
           New-Item -ItemType Directory -Path $clientRoot -Force | Out-Null
           Copy-Item -Path (Join-Path $clientWwwRoot '*') -Destination $clientRoot -Recurse -Force
+          $indexPath = Join-Path $clientRoot 'index.html'
+          $index = (Get-Content -LiteralPath $indexPath -Raw).Replace('__RELEASE_VERSION__', $env:GITHUB_SHA)
+          Set-Content -LiteralPath $indexPath -Value $index -Encoding utf8
           if (-not (Get-ChildItem -LiteralPath (Join-Path $clientRoot '_framework') -Filter '*.dat' -File)) {
             throw 'La publicación Blazor no contiene los datos de globalización .dat.'
+          }
+          if (-not (Get-ChildItem -LiteralPath (Join-Path $clientRoot '_framework') -Filter 'TestDeIa.Client*.wasm' -File)) {
+            throw 'La publicación Blazor no contiene el ensamblado del cliente.'
+          }
+          if ((Get-Content -LiteralPath (Join-Path $clientRoot 'TestDeIa.Client.styles.css') -Raw) -notmatch 'login-register-top') {
+            throw 'La publicación no contiene el estilo actualizado del login.'
           }
 
           # Never publish local development configuration to the public IIS site.

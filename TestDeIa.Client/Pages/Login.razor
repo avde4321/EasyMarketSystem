@@ -7,6 +7,7 @@
 <PageTitle>Login</PageTitle>
 
 <section class="login-shell">
+    <a class="login-register-button login-register-top" href="/register-tenant">Crear nueva empresa</a>
     <div class="login-panel">
         <div class="login-header">
             <img class="login-brand-image" src="brand/easymarket-wordmark.svg" alt="EasyMarket Systems" />
@@ -38,11 +39,6 @@
                 @(isBusy ? "Validando..." : "Entrar")
             </button>
         </EditForm>
-
-        <div class="login-registration">
-            <div class="login-divider"><span>o</span></div>
-            <a class="login-register-button" href="/register-tenant">Crear nueva empresa</a>
-        </div>
 
     </div>
 </section>
