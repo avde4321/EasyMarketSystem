@@ -159,3 +159,19 @@ jobs:
             throw "No se encontró el script de despliegue: $scriptPath"
           }
           & $scriptPath -ReleaseRoot (Join-Path $env:RUNNER_TEMP 'easymarket-release')
+
+      - name: Diagnose IIS startup failure without exposing secrets
+        if: failure()
+        shell: powershell
+        run: |
+          $events = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -MaxEvents 500 -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -match 'AspNetCore|\.NET Runtime|Application Error' -and $_.Message -match 'EasyMarket|TestDeIa|w3wp' })
+          foreach ($event in @($events | Select-Object -First 12)) {
+            $message = [string]$event.Message
+            $types = [regex]::Matches($message, '(?:System|Microsoft)(?:\.[A-Za-z0-9_]+)+Exception') | ForEach-Object { $_.Value } | Select-Object -Unique
+            $codes = [regex]::Matches($message, '(?:Error Number|Number|SqlError|HResult)\s*[:=]\s*-?\d+') | ForEach-Object { $_.Value } | Select-Object -Unique
+            $checks = @('DataProtection:KeysPath','AdminSettings','already exists','duplicate','FOREIGN KEY','permission denied','Login failed','certificate','timeout','access is denied','No se pudo inicializar','Cannot insert','Invalid object name') |
+              Where-Object { $message.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+            Write-Host ("Event {0} {1} types={2} codes={3} indicators={4}" -f $event.TimeCreated, $event.Id, ($types -join ','), ($codes -join ','), ($checks -join ','))
+          }
+          if (-not $events.Count) { Write-Host 'No matching startup events available to runner.' }
