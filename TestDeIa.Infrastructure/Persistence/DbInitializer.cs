@@ -371,24 +371,20 @@ public sealed class DbInitializer(
     private async Task EnsureDefaultAdminUserAsync(AdminSeedCredentials credentials, CancellationToken cancellationToken)
     {
         var normalizedEmail = credentials.Email.ToUpperInvariant();
-        var emailOwnedByAnotherTenant = await dbContext.SecurityUsers
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .AnyAsync(current => current.NormalizedEmail == normalizedEmail && current.EmpresaId != DefaultEmpresaId && current.Id != DefaultAdminUserId, cancellationToken);
-        if (emailOwnedByAnotherTenant)
-        {
-            throw new InvalidOperationException("El correo configurado para el administrador inicial ya pertenece a otra empresa.");
-        }
-
         var user = await dbContext.SecurityUsers
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(current =>
-                current.Id == DefaultAdminUserId ||
-                (current.EmpresaId == DefaultEmpresaId && current.NormalizedUserName == "ADMIN"),
-                cancellationToken);
+                current.EmpresaId == DefaultEmpresaId && current.NormalizedUserName == "ADMIN", cancellationToken);
 
         if (user is null)
         {
+            if (await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(current => current.Id == DefaultAdminUserId, cancellationToken))
+                throw new InvalidOperationException("El identificador reservado del administrador ya está en uso; no se reasignará a otra cuenta.");
+            var emailInUse = await dbContext.SecurityUsers.IgnoreQueryFilters().AsNoTracking()
+                .AnyAsync(current => current.NormalizedEmail == normalizedEmail, cancellationToken);
+            if (emailInUse)
+                throw new InvalidOperationException("El correo del administrador inicial ya pertenece a otro usuario. Configure un correo exclusivo para la instalación.");
+
             var initialPassword = credentials.InitialPassword;
             if (string.IsNullOrWhiteSpace(initialPassword))
             {
@@ -428,13 +424,13 @@ public sealed class DbInitializer(
             user.UserName = "admin";
             user.NormalizedUserName = "ADMIN";
             user.DisplayName = "Administrador del Sistema";
-            user.Email = credentials.Email;
-            user.NormalizedEmail = normalizedEmail;
+            // An existing account owns its email. Startup must not overwrite it with
+            // installation settings: that address may now belong to another user.
             user.IsActive = true;
             user.BloqueadoManualmente = false;
         }
 
-        await EnsureAdminPersonaAsync(user.PersonaId, credentials.Email, cancellationToken);
+        await EnsureAdminPersonaAsync(user.PersonaId, user.Email, cancellationToken);
         await EnsureAdminRoleAssignmentAsync(user.Id, cancellationToken);
         await EnsureAdminCompanyAssignmentAsync(user.Id, cancellationToken);
     }

@@ -2,7 +2,7 @@ name: Build and deploy EasyMarket to IIS
 
 on:
   push:
-    branches: [main, codex/public-domain-fix]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
