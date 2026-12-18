@@ -105,7 +105,7 @@ jobs:
             throw 'La publicación Blazor no contiene el ensamblado del cliente.'
           }
           $loginStyles = Get-Content -LiteralPath (Join-Path $clientRoot 'TestDeIa.Client.styles.css') -Raw
-          if ($loginStyles -notmatch 'login-registration' -or $loginStyles -notmatch 'login-divider' -or $loginStyles -match 'login-register-top') {
+          if ($loginStyles -notmatch 'login-register-button' -or $loginStyles -notmatch 'login-divider' -or $loginStyles -match 'login-register-top') {
             throw 'La publicación no contiene el estilo actualizado del login.'
           }
 
