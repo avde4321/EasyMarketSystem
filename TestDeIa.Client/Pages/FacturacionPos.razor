@@ -304,14 +304,14 @@
                                         <td>
                                             <div class="cart-quantity-block invoice-quantity">
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => DecrementQuantity(item)" disabled="@isFromProforma">-</button>
-                                                <InputNumber class="quantity-input soft-quantity-input" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
+                                                <InputNumber class="quantity-input soft-quantity-input" aria-label="Cantidad" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => IncrementQuantity(item)" disabled="@isFromProforma">+</button>
                                             </div>
                                         </td>
                                         <td>
                                             @if (item.IsService && canEditServicePrice)
                                             {
-                                                <InputNumber class="form-control compact-price-input" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
+                                                <InputNumber class="form-control compact-price-input" aria-label="Precio unitario" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
                                             }
                                             else
                                             {

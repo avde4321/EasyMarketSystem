@@ -804,6 +804,32 @@
 
 .invoice-quantity {
     justify-content: flex-start;
+    gap: 0.45rem;
+    width: max-content;
+}
+
+.invoice-lines-table .invoice-quantity .soft-quantity-input {
+    box-sizing: border-box;
+    flex: 0 0 9rem;
+    width: 9rem;
+    min-width: 9rem;
+    max-width: none;
+    text-align: right;
+    padding: 0.5rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.invoice-quantity .qty-action {
+    flex: 0 0 2.3rem;
+}
+
+.invoice-lines-table .compact-price-input {
+    box-sizing: border-box;
+    width: 11rem;
+    min-width: 11rem;
+    max-width: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .compact-remove {

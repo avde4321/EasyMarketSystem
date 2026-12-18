@@ -15,7 +15,7 @@
         @if (openCounts.Count > 0) { <h2>Sesiones abiertas</h2><div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Bodega</th><th>Apertura</th><th>Artículos</th><th></th></tr></thead><tbody>@foreach (var session in openCounts) { <tr><td>@session.Bodega</td><td>@session.FechaApertura.ToLocalTime().ToString("g")</td><td>@session.Detalles.Count</td><td><button class="secondary-action" @onclick="() => ResumeAsync(session.Id)">Continuar</button></td></tr> }</tbody></table></div> }
         @if (count is not null) { <h2>Sesión @count.Id · @count.Bodega · @count.Estado</h2><input class="form-control" placeholder="Buscar por código o producto" @bind="search" />
             <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Código</th><th>Producto</th><th>Teórico</th><th>Contado</th><th>Diferencia</th></tr></thead><tbody>
-            @foreach (var item in FilteredDetails) { <tr><td>@item.Codigo</td><td>@item.Producto</td><td>@item.StockTeorico.ToString("0.####")</td><td><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="counted[item.ProductoId]" /></td><td>@((counted.GetValueOrDefault(item.ProductoId) ?? 0m) - item.StockTeorico).ToString("0.####")</td></tr> }
+            @foreach (var item in FilteredDetails) { <tr><td>@item.Codigo</td><td>@item.Producto</td><td>@item.StockTeorico.ToString("0.####")</td><td><input class="form-control compact-input" type="number" min="0" step="0.0001" @bind="counted[item.ProductoId]" /></td><td>@(((counted.GetValueOrDefault(item.ProductoId) ?? 0m) - item.StockTeorico).ToString("0.####"))</td></tr> }
             </tbody></table></div>
             <footer class="modal-actions"><button class="secondary-action" @onclick="SaveAsync" disabled="@(loading || count.Estado != "Abierto")">Guardar captura</button><button class="primary-action" @onclick="ApproveAsync" disabled="@(loading || count.Estado != "Abierto" || counted.Count != count.Detalles.Count)">Aprobar y ajustar Kardex</button></footer>
         }
@@ -47,15 +47,27 @@
     private async Task CompleteApprovalAsync(AutorizarAccionRequest authorization)
     {
         showSupervisorPinModal = false;
-        if (count is null) return;
+        if (count is null || loading) return;
         loading = true;
         try
         {
             var result = await InventarioApiClient.AprobarConteoAsync(count.Id, authorization);
-            count = result.Data ?? count;
-            message = result.ErrorMessage ?? (result.Succeeded ? "Conteo aprobado y Kardex actualizado." : string.Empty);
-            openCounts = (await InventarioApiClient.GetConteosAbiertosAsync()).ToList();
+            if (!result.Succeeded)
+            {
+                message = result.ErrorMessage ?? "No se pudo aprobar el conteo.";
+                return;
+            }
+
+            // La aprobación ya se confirmó: retirar la captura antes de recargar la lista.
+            openCounts.RemoveAll(session => session.Id == count.Id);
+            count = null;
+            counted.Clear();
+            search = string.Empty;
+            message = "Conteo aprobado correctamente y Kardex actualizado.";
+            try { openCounts = (await InventarioApiClient.GetConteosAbiertosAsync()).ToList(); }
+            catch (HttpRequestException) { message += " No se pudo refrescar la lista de sesiones abiertas; vuelve a cargar la página."; }
         }
+        catch (HttpRequestException) { message = "No se pudo confirmar la aprobación. Recarga la consulta antes de volver a intentarlo."; }
         finally { loading = false; }
     }
     private void CloseSupervisorPinModal() => showSupervisorPinModal = false;
