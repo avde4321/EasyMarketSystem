@@ -51,7 +51,7 @@
             <div class="summary-card">
                 <span>Margen estimado</span>
                 <strong>@Money(reporte.Resumen.MargenEstimado)</strong>
-                <small>Costo estimado: @Money(reporte.Resumen.CostoEstimado)</small>
+                <small>Subtotal sin IVA menos costo histórico de líneas: @Money(reporte.Resumen.CostoEstimado)</small>
             </div>
             <div class="summary-card">
                 <span>Promedio diario</span>
@@ -65,7 +65,7 @@
                 <header class="section-header compact-section-header">
                     <div>
                         <h2>Proyecciones</h2>
-                        <p>Estimación calculada con el promedio diario del rango consultado.</p>
+                        <p>Extrapolación lineal del promedio diario del rango. No considera estacionalidad ni garantiza resultados.</p>
                     </div>
                 </header>
                 <div class="projection-grid">

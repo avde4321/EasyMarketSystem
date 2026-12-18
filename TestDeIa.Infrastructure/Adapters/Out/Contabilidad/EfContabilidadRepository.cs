@@ -111,6 +111,10 @@ public sealed class EfContabilidadRepository(
 
     public async Task<string> CrearAsientoAsync(CrearAsientoRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.Detalles.Count == 0 || request.Detalles.Any(d => d.Debe < 0 || d.Haber < 0 || (d.Debe > 0) == (d.Haber > 0)) ||
+            request.Detalles.Sum(d => decimal.Round(d.Debe, 2, MidpointRounding.AwayFromZero)) !=
+            request.Detalles.Sum(d => decimal.Round(d.Haber, 2, MidpointRounding.AwayFromZero)))
+            throw new InvalidOperationException("El asiento debe cuadrar a dos decimales por línea.");
         if (!tenantContextAccessor.EmpresaId.HasValue)
         {
             throw new InvalidOperationException("No existe una empresa activa para registrar el asiento.");
@@ -118,8 +122,12 @@ public sealed class EfContabilidadRepository(
 
         var empresaId = tenantContextAccessor.EmpresaId.Value;
         var fechaContable = request.FechaContable.Date;
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        await LockAccountingAsync(empresaId, cancellationToken);
         var periodo = await dbContext.PeriodosContables
-            .FirstOrDefaultAsync(current => current.Anio == fechaContable.Year && current.Mes == fechaContable.Month, cancellationToken);
+            .FirstOrDefaultAsync(current => current.EmpresaId == empresaId && current.Anio == fechaContable.Year && current.Mes == fechaContable.Month, cancellationToken);
 
         if (periodo?.EstaCerrado == true)
         {
@@ -143,11 +151,6 @@ public sealed class EfContabilidadRepository(
         // La conversión de proforma ya puede estar dentro de una transacción que
         // incluye factura, asiento y actualización de la proforma. En ese caso,
         // este método debe participar en ella y no abrir una transacción anidada.
-        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
-        await using var transaction = ownsTransaction
-            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
-            : null;
-
         var nextNumber = await dbContext.AsientosContables.CountAsync(cancellationToken) + 1;
         var numeroAsiento = nextNumber.ToString("D8");
 
@@ -413,6 +416,9 @@ public sealed class EfContabilidadRepository(
         }
 
         var empresaId = tenantContextAccessor.EmpresaId.Value;
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction ? await dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        await LockAccountingAsync(empresaId, cancellationToken);
         var hasDrafts = await dbContext.AsientosContables
             .AsNoTracking()
             .AnyAsync(current =>
@@ -427,6 +433,12 @@ public sealed class EfContabilidadRepository(
             throw new InvalidOperationException("No se puede cerrar el periodo fiscal porque existen asientos en borrador.");
         }
 
+        var unbalanced = await dbContext.AsientosContables.AsNoTracking().AnyAsync(a =>
+            a.EmpresaId == empresaId && a.Estado == EstadoAsientoContable.Posteado &&
+            a.FechaContable.Year == request.Anio && a.FechaContable.Month == request.Mes &&
+            (a.Detalles.Sum(d => d.Debe) != a.Detalles.Sum(d => d.Haber) || !a.Detalles.Any()), cancellationToken);
+        if (unbalanced) throw new InvalidOperationException("El período contiene asientos posteados sin cuadrar.");
+
         var periodo = await dbContext.PeriodosContables
             .FirstOrDefaultAsync(current =>
                 current.EmpresaId == empresaId &&
@@ -436,6 +448,7 @@ public sealed class EfContabilidadRepository(
 
         if (periodo?.EstaCerrado == true)
         {
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
             return MapPeriodo(periodo);
         }
 
@@ -457,7 +470,45 @@ public sealed class EfContabilidadRepository(
         periodo.UsuarioCierreId = currentUserAccessor.GetRequiredUserId();
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         return MapPeriodo(periodo);
+    }
+
+    public async Task<PeriodoContableResponse> ReabrirPeriodoAsync(ReabrirPeriodoRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("Selecciona una empresa activa.");
+        if (string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length is < 10 or > 500 ||
+            request.Anio is < 2000 or > 2100 || request.Mes is < 1 or > 12)
+            throw new InvalidOperationException("Período o motivo no válido.");
+        var ownsTransaction = dbContext.Database.CurrentTransaction is null;
+        await using var transaction = ownsTransaction ? await dbContext.Database.BeginTransactionAsync(cancellationToken) : null;
+        await LockAccountingAsync(empresaId, cancellationToken);
+        var periodo = await dbContext.PeriodosContables.SingleOrDefaultAsync(p => p.EmpresaId == empresaId && p.Anio == request.Anio && p.Mes == request.Mes, cancellationToken);
+        if (periodo is null || !periodo.EstaCerrado) throw new InvalidOperationException("El período no está cerrado.");
+        var userId = currentUserAccessor.GetRequiredUserId();
+        periodo.EstaCerrado = false;
+        dbContext.AuditoriaForense.Add(new AuditoriaForenseEntity
+        {
+            Id = Guid.NewGuid(), EmpresaId = empresaId, UsuarioEjecutorId = userId, UsuarioAutorizadorId = userId,
+            Accion = "ReaperturaPeriodo", Entidad = "PeriodoContable", EntidadId = periodo.Id,
+            ValoresAntesJson = "{\"EstaCerrado\":true}",
+            ValoresDespuesJson = System.Text.Json.JsonSerializer.Serialize(new { EstaCerrado = false, Motivo = request.Motivo.Trim() }),
+            CorrelationId = Guid.NewGuid().ToString("N"), FechaUtc = DateTimeOffset.UtcNow
+        });
+        await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return MapPeriodo(periodo);
+    }
+
+    private async Task LockAccountingAsync(Guid empresaId, CancellationToken ct)
+    {
+        if (!dbContext.Database.IsSqlServer()) return;
+        var resource = $"EasyMarket:Contabilidad:{empresaId:N}";
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=15000;
+            IF @result < 0 THROW 51000, 'No se pudo bloquear la contabilidad de la empresa.', 1;
+            """, ct);
     }
 
     public async Task<AjusteInventarioContableResponse> AjustarInventarioContableAsync(

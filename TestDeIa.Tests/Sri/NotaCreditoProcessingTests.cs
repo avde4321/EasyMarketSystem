@@ -32,11 +32,11 @@ public sealed class NotaCreditoProcessingTests
         await db.Database.EnsureCreatedAsync();
         var company = new EmpresaEmisoraEntity { Id = Guid.NewGuid(), Ruc = "0991111111001", IsActive = true, ModoDesarrollo = false };
         using var rsa = RSA.Create(2048);
-        using var cert = new CertificateRequest("CN=Prueba local", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        using var cert = new CertificateRequest("CN=Prueba local, SERIALNUMBER=0991111111001", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         company.CertificadosDigitales.Add(new CertificadoDigitalEmpresaEntity { Id = Guid.NewGuid(), EmpresaId = company.Id, Empresa = company, IsActive = true, FechaInicioVigencia = DateTimeOffset.UtcNow.AddDays(-1), FechaFinVigencia = DateTimeOffset.UtcNow.AddDays(1), Contenido = cert.Export(X509ContentType.Pkcs12, "test"), Clave = "test" });
         var note = Note(company.Id);
         var originalXml = note.XmlGenerado;
-        db.EmpresasEmisoras.Add(company); db.ComprobanteCabecera.Add(note);
+        db.EmpresasEmisoras.Add(company); db.ComprobanteCabecera.Add(note); SeedSource(db, company.Id, note);
         var item = new ColaProcesamientoSriEntity { Id = Guid.NewGuid(), EmpresaId = company.Id, ComprobanteId = note.Id, TipoDocumentoId = "04", Estado = SriOutboxEstados.EnProceso, ProcessingNode = "test", RowVersion = [1] };
         db.ColaProcesamientoSRI.Add(item); await db.SaveChangesAsync();
         var handler = new OtherDocumentTests.FakeSri(note.ClaveAcceso) { AuthorizationState = response };
@@ -59,7 +59,7 @@ public sealed class NotaCreditoProcessingTests
         await db.Database.EnsureCreatedAsync();
         var company = new EmpresaEmisoraEntity { Id = Guid.NewGuid(), Ruc = "0991111111001", IsActive = true, ModoDesarrollo = development };
         var note = Note(company.Id);
-        db.EmpresasEmisoras.Add(company); db.ComprobanteCabecera.Add(note);
+        db.EmpresasEmisoras.Add(company); db.ComprobanteCabecera.Add(note); SeedSource(db, company.Id, note);
         var item = new ColaProcesamientoSriEntity { Id = Guid.NewGuid(), EmpresaId = company.Id, ComprobanteId = note.Id, TipoDocumentoId = "04", Estado = SriOutboxEstados.EnProceso, ProcessingNode = "test", RowVersion = [1] };
         db.ColaProcesamientoSRI.Add(item);
         await db.SaveChangesAsync();
@@ -78,6 +78,28 @@ public sealed class NotaCreditoProcessingTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => processor.ProcessAsync(item.Id, "test"));
             Assert.NotEqual(FacturaEstado.AUTORIZADO, note.Estado); Assert.Null(note.NumeroAutorizacion);
         }
+    }
+
+    [Fact]
+    public async Task StockDeNotaSoloSeDevuelveTrasAutorizacionYUnaVez()
+    {
+        var empresa = Guid.NewGuid();
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, new TenantContextAccessor { IsSystemContext = true });
+        var note = Note(empresa);
+        SeedSource(db, empresa, note);
+        db.ComprobanteCabecera.Add(note);
+        var product = db.Productos.Local.Single(); product.ControlaStock = true;
+        var invoice = db.Facturas.Local.Single();
+        db.ProductosBodega.Add(new ProductoBodegaEntity { EmpresaId = empresa, ProductoId = product.Id, BodegaId = invoice.BodegaId, StockActual = 2, RowVersion = [1] });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => NotaCreditoStockAutorizado.ApplyAsync(db, empresa, note.Id, default));
+        Assert.Empty(await db.KardexMovimientos.ToListAsync());
+        note.Estado = FacturaEstado.AUTORIZADO;
+        await NotaCreditoStockAutorizado.ApplyAsync(db, empresa, note.Id, default);
+        await NotaCreditoStockAutorizado.ApplyAsync(db, empresa, note.Id, default);
+        Assert.Single(await db.KardexMovimientos.ToListAsync());
+        Assert.Equal(3m, (await db.ProductosBodega.SingleAsync()).StockActual);
     }
 
     [Fact]
@@ -145,6 +167,17 @@ public sealed class NotaCreditoProcessingTests
         note.ClaveAcceso = generator.GenerarClaveAcceso(note);
         note.XmlGenerado = generator.BuildUnsignedXml(note);
         return note;
+    }
+
+    private static void SeedSource(TestDeIaDbContext db, Guid empresa, ComprobanteCabeceraEntity note)
+    {
+        var product = new ProductoEntity { Id = Guid.NewGuid(), EmpresaId = empresa, Codigo = "P001", Nombre = "Producto", ControlaStock = false };
+        var invoice = new FacturaEntity { Id = Guid.NewGuid(), EmpresaId = empresa, BodegaId = Guid.NewGuid() };
+        var detail = new FacturaDetalleEntity { Id = Guid.NewGuid(), ProductoId = product.Id, Cantidad = 1 };
+        invoice.Detalles.Add(detail);
+        var line = note.Detalles.Single(); line.ProductoId = product.Id; line.FacturaDetalleOrigenId = detail.Id;
+        note.ComprobanteModificadoId = invoice.Id;
+        db.Productos.Add(product); db.Facturas.Add(invoice);
     }
     private sealed class NoNetwork : HttpMessageHandler
     {

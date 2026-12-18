@@ -51,8 +51,10 @@ public sealed class ContabilidadUseCase(
             throw new InvalidOperationException("El asiento debe incluir al menos una linea.");
         }
 
-        var totalDebe = decimal.Round(request.Detalles.Sum(current => current.Debe), 2, MidpointRounding.AwayFromZero);
-        var totalHaber = decimal.Round(request.Detalles.Sum(current => current.Haber), 2, MidpointRounding.AwayFromZero);
+        if (request.Detalles.Any(d => d.Debe < 0 || d.Haber < 0 || (d.Debe > 0) == (d.Haber > 0)))
+            throw new InvalidOperationException("Cada línea debe tener un importe positivo solo en el debe o en el haber.");
+        var totalDebe = request.Detalles.Sum(current => decimal.Round(current.Debe, 2, MidpointRounding.AwayFromZero));
+        var totalHaber = request.Detalles.Sum(current => decimal.Round(current.Haber, 2, MidpointRounding.AwayFromZero));
         var diferencia = decimal.Round(totalDebe - totalHaber, 2, MidpointRounding.AwayFromZero);
 
         if (diferencia != 0m)
@@ -106,6 +108,15 @@ public sealed class ContabilidadUseCase(
         }
 
         return contabilidadRepository.CerrarPeriodoFiscalAsync(request, cancellationToken);
+    }
+
+    public Task<PeriodoContableResponse> ReabrirPeriodoAsync(ReabrirPeriodoRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (request.Anio is < 2000 or > 2100 || request.Mes is < 1 or > 12 ||
+            string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length is < 10 or > 500)
+            throw new InvalidOperationException("Indica un período válido y un motivo de 10 a 500 caracteres.");
+        return contabilidadRepository.ReabrirPeriodoAsync(request, cancellationToken);
     }
 
     public Task<AjusteInventarioContableResponse> AjustarInventarioContableAsync(

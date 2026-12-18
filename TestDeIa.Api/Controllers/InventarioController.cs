@@ -384,6 +384,18 @@ public sealed class InventarioController : ControllerBase
         }
     }
 
+    [HttpPost("transferencias/{id:guid}/revertir")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> RevertirTransferencia(Guid id, [FromBody] RevertirTransferenciaRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await inventarioUseCase.RevertirTransferenciaAsync(id, request, cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
     [HttpPost("tomas-fisicas")]
     [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
     public async Task<IActionResult> ProcesarTomaFisica([FromBody] TomaFisicaInventarioRequest request, CancellationToken cancellationToken)
@@ -474,6 +486,18 @@ public sealed class InventarioController : ControllerBase
             return conteo is null ? NotFound() : Ok(conteo);
         }
         catch (UnauthorizedAccessException exception) { return StatusCode(StatusCodes.Status403Forbidden, new { message = exception.Message }); }
+        catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
+    }
+
+    [HttpPost("conteos/{id:guid}/cancelar")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> CancelarConteo(Guid id, [FromBody] CancelarConteoRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await inventarioUseCase.CancelarConteoInventarioAsync(id, request, cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
         catch (InvalidOperationException exception) { return Conflict(new { message = exception.Message }); }
     }
 

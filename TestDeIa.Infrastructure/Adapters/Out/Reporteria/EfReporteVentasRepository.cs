@@ -33,15 +33,13 @@ public sealed class EfReporteVentasRepository(TestDeIaDbContext dbContext) : IRe
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        var costoEstimado = await (
-            from factura in facturasQuery
-            from detalle in factura.Detalles
-            join producto in dbContext.Productos.AsNoTracking() on detalle.ProductoId equals producto.Id
-            select detalle.Cantidad * producto.CostoPromedio)
+        // El costo del catálogo cambia: para comparar con el documento se usa el costo guardado en la línea.
+        var costoEstimado = await (from factura in facturasQuery from detalle in factura.Detalles
+            select detalle.CostoHistoricoTotal)
             .SumAsync(costo => (decimal?)costo, cancellationToken) ?? 0m;
 
         var totalVentas = resumenBase?.TotalVentas ?? 0m;
-        var margenEstimado = totalVentas - costoEstimado;
+        var margenEstimado = (resumenBase?.Subtotal ?? 0m) - costoEstimado;
         var promedioDiario = totalVentas / diasPeriodo;
         var margenPromedioDiario = margenEstimado / diasPeriodo;
 
@@ -66,24 +64,22 @@ public sealed class EfReporteVentasRepository(TestDeIaDbContext dbContext) : IRe
         var topProductos = await (
             from factura in facturasQuery
             from detalle in factura.Detalles
-            join producto in dbContext.Productos.AsNoTracking() on detalle.ProductoId equals producto.Id
-            group new { detalle, producto } by new
+            group detalle by new
             {
                 detalle.ProductoId,
                 detalle.CodigoProducto,
                 detalle.NombreProducto
             } into grouped
-            orderby grouped.Sum(current => current.detalle.Total) descending
+            orderby grouped.Sum(current => current.Total) descending
             select new ReporteVentasProductoResponse
             {
                 ProductoId = grouped.Key.ProductoId,
                 Codigo = grouped.Key.CodigoProducto,
                 Producto = grouped.Key.NombreProducto,
-                Cantidad = Math.Round(grouped.Sum(current => current.detalle.Cantidad), 2, MidpointRounding.AwayFromZero),
-                Total = Math.Round(grouped.Sum(current => current.detalle.Total), 2, MidpointRounding.AwayFromZero),
+                Cantidad = Math.Round(grouped.Sum(current => current.Cantidad), 2, MidpointRounding.AwayFromZero),
+                Total = Math.Round(grouped.Sum(current => current.Total), 2, MidpointRounding.AwayFromZero),
                 MargenEstimado = Math.Round(
-                    grouped.Sum(current => current.detalle.Total) -
-                    grouped.Sum(current => current.detalle.Cantidad * current.producto.CostoPromedio),
+                    grouped.Sum(current => current.Subtotal) - grouped.Sum(current => current.CostoHistoricoTotal),
                     2,
                     MidpointRounding.AwayFromZero)
             })

@@ -14,7 +14,8 @@ namespace TestDeIa.Application.Modules.Empresa.UseCases;
 public sealed class CertificadoDigitalEmpresaUseCase(
     ICertificadoDigitalEmpresaRepository certificadoRepository,
     IEmpresaRepository empresaRepository,
-    ICurrentUserAccessor currentUserAccessor) : ICertificadoDigitalEmpresaUseCase
+    ICurrentUserAccessor currentUserAccessor,
+    ITenantContextAccessor tenantContext) : ICertificadoDigitalEmpresaUseCase
 {
     private const int MaxCertificateBytes = 5 * 1024 * 1024;
 
@@ -51,15 +52,13 @@ public sealed class CertificadoDigitalEmpresaUseCase(
     public async Task<CertificadoDigitalEmpresaResponse> CreateAsync(CertificadoDigitalEmpresaRequest request, CancellationToken cancellationToken = default)
     {
         ValidateRequest(request);
+        EnsureActiveCompany(request.EmpresaId);
 
         var empresa = await empresaRepository.GetByIdAsync(request.EmpresaId, cancellationToken)
             ?? throw new InvalidOperationException("No se encontró la empresa asociada al certificado.");
 
-        var certificate = LoadCertificate(request);
-        if (!certificate.HasPrivateKey)
-        {
-            throw new InvalidOperationException("El certificado no contiene una clave privada válida para firmar comprobantes electrónicos.");
-        }
+        using var certificate = LoadCertificate(request);
+        CertificateValidation.EnsureValid(certificate, empresa.Ruc, DateTimeOffset.UtcNow);
 
         var fechaFin = new DateTimeOffset(certificate.NotAfter.ToUniversalTime());
         if (request.ActivarComoPrincipal && fechaFin.Date < DateTimeOffset.UtcNow.Date)
@@ -98,11 +97,12 @@ public sealed class CertificadoDigitalEmpresaUseCase(
     {
         var certificado = await certificadoRepository.GetByIdAsync(id, cancellationToken)
             ?? throw new InvalidOperationException("No se encontró el certificado digital.");
+        EnsureActiveCompany(certificado.EmpresaId);
 
-        if (certificado.FechaFinVigencia.Date < DateTimeOffset.UtcNow.Date)
-        {
-            throw new InvalidOperationException("No se puede activar un certificado caducado.");
-        }
+        var empresa = await empresaRepository.GetByIdAsync(certificado.EmpresaId, cancellationToken)
+            ?? throw new InvalidOperationException("No se encontró la empresa asociada.");
+        using var certificate = X509CertificateLoader.LoadPkcs12(certificado.Contenido, certificado.Clave, X509KeyStorageFlags.EphemeralKeySet);
+        CertificateValidation.EnsureValid(certificate, empresa.Ruc, DateTimeOffset.UtcNow);
 
         return Map(await certificadoRepository.ActivarAsync(id, cancellationToken));
     }
@@ -110,6 +110,12 @@ public sealed class CertificadoDigitalEmpresaUseCase(
     public Task DesactivarAsync(Guid id, CancellationToken cancellationToken = default)
     {
         return certificadoRepository.DesactivarAsync(id, cancellationToken);
+    }
+
+    private void EnsureActiveCompany(Guid empresaId)
+    {
+        if (empresaId == Guid.Empty || tenantContext.EmpresaId != empresaId)
+            throw new InvalidOperationException("El certificado debe corresponder a la empresa activa.");
     }
 
     private static void ValidateRequest(CertificadoDigitalEmpresaRequest request)
@@ -159,7 +165,10 @@ public sealed class CertificadoDigitalEmpresaUseCase(
 
     private static CertificadoDigitalEmpresaResponse Map(CertificadoDigitalEmpresa certificado)
     {
-        var dias = (certificado.FechaFinVigencia.Date - DateTimeOffset.UtcNow.Date).Days;
+        var now = DateTimeOffset.UtcNow;
+        var dias = (certificado.FechaFinVigencia.UtcDateTime.Date - now.UtcDateTime.Date).Days;
+        var vigente = now >= certificado.FechaInicioVigencia && now <= certificado.FechaFinVigencia;
+        var caducado = now > certificado.FechaFinVigencia;
         return new CertificadoDigitalEmpresaResponse
         {
             Id = certificado.Id,
@@ -175,11 +184,11 @@ public sealed class CertificadoDigitalEmpresaUseCase(
             FechaInicioVigencia = certificado.FechaInicioVigencia,
             FechaFinVigencia = certificado.FechaFinVigencia,
             DiasParaCaducar = dias,
-            EstaVigente = dias >= 0,
-            EstaCaducado = dias < 0,
-            RequiereAlerta = dias <= 30,
-            EstadoVigencia = dias < 0 ? "Caducado" : dias == 0 ? "Vence hoy" : dias <= 30 ? "Por vencer" : "Vigente",
-            NivelAlerta = dias < 0 ? "caducado" : dias <= 15 ? "critico" : dias <= 20 ? "alto" : dias <= 30 ? "medio" : "normal",
+            EstaVigente = vigente,
+            EstaCaducado = caducado,
+            RequiereAlerta = !vigente || dias <= 30,
+            EstadoVigencia = caducado ? "Caducado" : !vigente ? "Aún no vigente" : dias == 0 ? "Vence hoy" : dias <= 30 ? "Por vencer" : "Vigente",
+            NivelAlerta = caducado ? "caducado" : !vigente ? "alto" : dias <= 15 ? "critico" : dias <= 20 ? "alto" : dias <= 30 ? "medio" : "normal",
             IsActive = certificado.IsActive,
             EsPrincipal = certificado.EsPrincipal,
             CreatedAt = certificado.CreatedAt,

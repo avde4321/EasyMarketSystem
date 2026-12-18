@@ -100,6 +100,8 @@ public sealed class TesoreriaService(
 
         var fechaDesde = detalles.Min(current => current.FechaTransaccion);
         var fechaHasta = detalles.Max(current => current.FechaTransaccion);
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken) : null;
         var existingKeys = await dbContext.ExtractoBancarioDetalles
             .AsNoTracking()
             .Where(current =>
@@ -122,6 +124,8 @@ public sealed class TesoreriaService(
                 existing.NumeroDocumentoRef == Truncate(detail.NumeroDocumentoRef, 50) &&
                 existing.TipoMovimiento == detail.TipoMovimiento &&
                 decimal.Round(existing.Monto, 4, MidpointRounding.AwayFromZero) == decimal.Round(detail.Monto, 4, MidpointRounding.AwayFromZero)))
+            .DistinctBy(detail => (detail.FechaTransaccion.Date, Referencia: Truncate(detail.NumeroDocumentoRef, 50),
+                detail.TipoMovimiento, Monto: decimal.Round(detail.Monto, 4, MidpointRounding.AwayFromZero)))
             .ToArray();
 
         var header = new ExtractoBancarioHeaderEntity
@@ -157,6 +161,7 @@ public sealed class TesoreriaService(
 
         dbContext.ExtractoBancarioHeaders.Add(header);
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation(
             "Extracto bancario importado. EmpresaId={EmpresaId}; CuentaBancariaId={CuentaBancariaId}; Archivo={Archivo}; Registros={Registros}; DuplicadosOmitidos={DuplicadosOmitidos}.",

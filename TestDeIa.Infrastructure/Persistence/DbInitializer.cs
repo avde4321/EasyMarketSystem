@@ -34,6 +34,7 @@ public sealed class DbInitializer(
         var adminCredentials = ResolveAdminCredentials();
         logger.LogInformation("Inicializando base de datos EasyMarket...");
         await dbContext.Database.MigrateAsync(cancellationToken);
+        await dbContext.ProtectLegacyCertificatesAsync(cancellationToken);
         await EnsureXmlSriInfrastructureAsync(cancellationToken);
 
         await EnsureDefaultCompanyAsync(cancellationToken);

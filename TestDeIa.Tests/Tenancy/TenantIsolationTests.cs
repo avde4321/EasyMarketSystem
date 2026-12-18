@@ -179,7 +179,7 @@ public sealed class TenantIsolationTests
         var offenders = dbContext.Model
             .GetEntityTypes()
             .Where(entityType => typeof(ITenantEntity).IsAssignableFrom(entityType.ClrType))
-            .Where(entityType => entityType.GetQueryFilter() is null)
+            .Where(entityType => !entityType.GetDeclaredQueryFilters().Any())
             .Select(entityType => entityType.ClrType.Name)
             .OrderBy(name => name)
             .ToArray();

@@ -175,6 +175,7 @@ public sealed class EfEmpresaRepository : IEmpresaRepository
         {
             using var certificate = X509CertificateLoader.LoadPkcs12(
                 empresa.CertificadoContenido, empresa.CertificadoClave, X509KeyStorageFlags.EphemeralKeySet);
+            TestDeIa.Application.Modules.Empresa.CertificateValidation.EnsureValid(certificate, empresa.Ruc, DateTimeOffset.UtcNow);
             var certificados = await dbContext.CertificadosDigitalesEmpresa
                 .Where(current => current.EmpresaId == empresa.Id).ToListAsync(cancellationToken);
             var existente = certificados.FirstOrDefault(current => current.HuellaDigital == certificate.Thumbprint);

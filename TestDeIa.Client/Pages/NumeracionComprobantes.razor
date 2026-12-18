@@ -50,9 +50,10 @@
             <label>Último secuencial utilizado<InputNumber class="input-control" @bind-Value="editing.UltimoSecuencial" min="0" max="999999998" disabled="@busy" /></label>
             <p>El próximo documento será: <strong>@selectedSerie-@((editing.UltimoSecuencial + 1).ToString("D9"))</strong></p>
             <label>Motivo del cambio<InputTextArea class="input-control" @bind-Value="editing.Motivo" maxlength="500" disabled="@busy" /></label>
+            <label class="check-field"><input type="checkbox" @bind="migrationConfirmed" disabled="@busy" /> Confirmo que verifiqué el último número en el facturador anterior y que no emitirá simultáneamente en esta serie.</label>
             <p>No se permite retroceder números. Los documentos existentes y sus claves no se modifican.</p>
             @if (!string.IsNullOrEmpty(saveError)) { <div class="alert-message" role="alert">@saveError</div> }
-            <div class="modal-actions"><button type="button" class="ghost-button" @onclick="Close" disabled="@busy">Cancelar</button><button type="submit" class="primary-action" disabled="@busy">Confirmar secuencial</button></div>
+            <div class="modal-actions"><button type="button" class="ghost-button" @onclick="Close" disabled="@busy">Cancelar</button><button type="submit" class="primary-action" disabled="@(busy || !migrationConfirmed)">Confirmar secuencial</button></div>
         </EditForm>
     </div></div>
 }
@@ -60,7 +61,7 @@
 @code {
     private string ambiente = "1", selectedSerie = "";
     private string? error, saveError;
-    private bool busy, loading;
+    private bool busy, loading, migrationConfirmed;
     private NumeracionRequest? editing;
     private IReadOnlyCollection<NumeracionResponse> rows = [];
     private IReadOnlyCollection<NumeracionHistorialResponse> history = [];
@@ -79,13 +80,13 @@
     }
     private void Edit(NumeracionResponse row)
     {
-        saveError = null; selectedSerie = $"{row.Establecimiento}-{row.PuntoEmision}";
+        migrationConfirmed = false; saveError = null; selectedSerie = $"{row.Establecimiento}-{row.PuntoEmision}";
         editing = new NumeracionRequest { PuntoEmisionId = row.PuntoEmisionId, AmbienteSri = row.AmbienteSri, CodigoDocumento = row.CodigoDocumento, UltimoSecuencial = row.UltimoSecuencial, ValorEsperado = row.UltimoSecuencial };
     }
     private void Close() { if (!busy) editing = null; }
     private async Task SaveAsync()
     {
-        if (busy || editing is null) return;
+        if (busy || editing is null || !migrationConfirmed) return;
         busy = true;
         try
         {

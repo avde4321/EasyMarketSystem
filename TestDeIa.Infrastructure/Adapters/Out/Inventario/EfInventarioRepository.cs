@@ -842,23 +842,28 @@ public sealed class EfInventarioRepository : IInventarioRepository
                     return;
                 }
 
+                if (string.Equals(transferencia.Estado, "Completado", StringComparison.OrdinalIgnoreCase)) return;
                 if (!string.Equals(transferencia.Estado, "EnTransito", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new InvalidOperationException("Solo se pueden recibir transferencias en estado EnTransito.");
                 }
 
+                if (request.Detalles.Count == 0 || request.Detalles.Select(x => x.DetalleId).Distinct().Count() != request.Detalles.Count ||
+                    request.Detalles.Any(x => !transferencia.Detalles.Any(d => d.Id == x.DetalleId)))
+                    throw new InvalidOperationException("La recepción contiene detalles vacíos, duplicados o ajenos a la transferencia.");
                 var cantidades = request.Detalles.ToDictionary(detalle => detalle.DetalleId, detalle => detalle.CantidadRecibida);
 
                 foreach (var detalle in transferencia.Detalles)
                 {
-                    var cantidadRecibida = cantidades.TryGetValue(detalle.Id, out var cantidad) ? cantidad : detalle.CantidadEnviada;
-                    if (cantidadRecibida < 0 || cantidadRecibida > detalle.CantidadEnviada)
+                    var cantidadRecibida = cantidades.TryGetValue(detalle.Id, out var cantidad) ? cantidad : detalle.CantidadRecibida;
+                    if (cantidadRecibida < detalle.CantidadRecibida || cantidadRecibida > detalle.CantidadEnviada)
                     {
                         throw new InvalidOperationException($"La cantidad recibida de {detalle.Producto.Nombre} no puede superar la cantidad enviada.");
                     }
 
+                    var incremento = cantidadRecibida - detalle.CantidadRecibida;
                     detalle.CantidadRecibida = cantidadRecibida;
-                    if (cantidadRecibida == 0)
+                    if (incremento == 0)
                     {
                         continue;
                     }
@@ -871,18 +876,45 @@ public sealed class EfInventarioRepository : IInventarioRepository
                         TipoMovimientoInventario.TransferenciaEntrada,
                         TipoMovimientoInventario.TransferenciaEntrada,
                         BuildTransferenciaReferencia(transferencia),
-                        cantidadRecibida,
+                        incremento,
                         detalle.CostoUnitario,
                         recalcularCostoPromedioEnEntrada: false,
                         transferenciaInventarioId: transferencia.Id);
                 }
 
-                transferencia.Estado = "Completado";
+                transferencia.Estado = transferencia.Detalles.All(d => d.CantidadRecibida == d.CantidadEnviada) ? "Completado" : "EnTransito";
                 transferencia.UpdatedAt = DateTimeOffset.UtcNow;
             },
             $"recepcion de transferencia {id}",
             cancellationToken);
 
+        return transferencia is null ? null : await GetTransferenciaByIdAsync(id, cancellationToken);
+    }
+
+    public async Task<TransferenciaInventarioResponse?> RevertirTransferenciaAsync(Guid id, RevertirTransferenciaRequest request, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length > 200)
+            throw new InvalidOperationException("Ingresa un motivo de hasta 200 caracteres.");
+        TransferenciaInventarioEntity? transferencia = null;
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            transferencia = await BuildTransferenciasQuery().FirstOrDefaultAsync(x => x.Id == id, token);
+            if (transferencia is null || transferencia.Estado is "Revertido" or "CerradoParcial") return;
+            if (transferencia.Estado != "EnTransito")
+                throw new InvalidOperationException("Solo se puede revertir una transferencia en tránsito.");
+            foreach (var detalle in transferencia.Detalles)
+            {
+                var pendiente = detalle.CantidadEnviada - detalle.CantidadRecibida;
+                if (pendiente <= 0) continue;
+                var stock = await GetOrCreateProductoBodegaAsync(detalle.Producto, transferencia.BodegaOrigen, token);
+                RegistrarMovimientoInternal(detalle.Producto, stock, transferencia.BodegaOrigen,
+                    TipoMovimientoInventario.TransferenciaEntrada, $"Reversión: {request.Motivo.Trim()}",
+                    BuildTransferenciaReferencia(transferencia), pendiente, detalle.CostoUnitario, false,
+                    transferenciaInventarioId: transferencia.Id);
+            }
+            transferencia.Estado = transferencia.Detalles.Any(x => x.CantidadRecibida > 0) ? "CerradoParcial" : "Revertido";
+            transferencia.UpdatedAt = DateTimeOffset.UtcNow;
+        }, $"reversión de transferencia {id}", cancellationToken);
         return transferencia is null ? null : await GetTransferenciaByIdAsync(id, cancellationToken);
     }
 
@@ -1134,6 +1166,8 @@ public sealed class EfInventarioRepository : IInventarioRepository
                 .FirstOrDefaultAsync(x => x.EmpresaId == empresaId && x.Id == request.ConteoId, token);
             if (count is null) throw new InvalidOperationException("No existe el conteo solicitado.");
             if (count.Estado != "Abierto") throw new InvalidOperationException("Solo se puede editar un conteo abierto.");
+            // Detail edits must also advance the header rowversion against approval/cancellation.
+            dbContext.Entry(count).Property(x => x.Estado).IsModified = true;
             foreach (var item in request.Items)
             {
                 var detail = count.Detalles.FirstOrDefault(x => x.ProductoId == item.ProductoId) ?? throw new InvalidOperationException("Producto no incluido en el conteo.");
@@ -1161,6 +1195,8 @@ public sealed class EfInventarioRepository : IInventarioRepository
             foreach (var detail in count.Detalles)
             {
                 var stock = await GetOrCreateProductoBodegaAsync(detail.Producto, warehouse, token);
+                if (stock.StockActual != detail.StockTeorico)
+                    throw new InvalidOperationException("El stock cambió desde la apertura del conteo. Revisa y realiza un nuevo conteo antes de ajustar.");
                 var delta = Math.Round(detail.CantidadContada!.Value - stock.StockActual, 4);
                 detail.Diferencia = Math.Round(detail.CantidadContada.Value - detail.StockTeorico, 4);
                 if (delta == 0) continue;
@@ -1175,6 +1211,22 @@ public sealed class EfInventarioRepository : IInventarioRepository
             count.FechaAprobacion = DateTimeOffset.UtcNow;
             count.UsuarioAprobacionId = autorizadoPor;
         }, $"aprobar conteo inventario {id}", cancellationToken);
+        return await GetConteoInventarioAsync(id, cancellationToken);
+    }
+
+    public async Task<ConteoInventarioResponse?> CancelarConteoInventarioAsync(Guid id, CancelarConteoRequest request, CancellationToken cancellationToken = default)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+        if (string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length > 250)
+            throw new InvalidOperationException("Ingresa un motivo de hasta 250 caracteres.");
+        await ExecuteWithConcurrencyRetryAsync(async token =>
+        {
+            var count = await dbContext.ConteosInventario.SingleOrDefaultAsync(x => x.EmpresaId == empresaId && x.Id == id, token);
+            if (count is null || count.Estado == "Cancelado") return;
+            if (count.Estado != "Abierto") throw new InvalidOperationException("Solo se puede cancelar un conteo abierto.");
+            count.Estado = "Cancelado";
+            count.Observacion = request.Motivo.Trim();
+        }, $"cancelar conteo {id}", cancellationToken);
         return await GetConteoInventarioAsync(id, cancellationToken);
     }
 

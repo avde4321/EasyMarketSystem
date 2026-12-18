@@ -111,7 +111,10 @@ public sealed class EfCajaSesionRepository(
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
 
-        var entity = await dbContext.Set<CajaSesionEntity>()
+        var sesiones = dbContext.Database.IsSqlServer()
+            ? dbContext.Set<CajaSesionEntity>().FromSqlInterpolated($"SELECT * FROM [CajaSesiones] WITH (UPDLOCK, HOLDLOCK) WHERE [EmpresaId] = {empresaId} AND [UsuarioId] = {usuarioId}")
+            : dbContext.Set<CajaSesionEntity>().AsQueryable();
+        var entity = await sesiones
             .FirstOrDefaultAsync(current =>
                 current.EmpresaId == empresaId &&
                 current.UsuarioId == usuarioId &&

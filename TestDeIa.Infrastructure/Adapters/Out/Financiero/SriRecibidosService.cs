@@ -91,6 +91,12 @@ public sealed class SriRecibidosService(
                     var row = ParseXml(archivo.Contenido, empresaId, lote.Id, empresa.Ruc);
                     if (!seenKeys.Add(row.ClaveAcceso))
                     {
+                        var previous = rows.FirstOrDefault(x => x.ClaveAcceso == row.ClaveAcceso);
+                        if (previous is not null && string.IsNullOrWhiteSpace(previous.XmlContenido))
+                        {
+                            rows[rows.IndexOf(previous)] = row;
+                            continue;
+                        }
                         response.Duplicados++;
                         continue;
                     }
@@ -110,32 +116,51 @@ public sealed class SriRecibidosService(
         }
 
         var importedKeys = rows.Select(current => current.ClaveAcceso).ToArray();
-        var storedKeys = new HashSet<string>(StringComparer.Ordinal);
+        var stored = new Dictionary<string, SriComprobanteRecibidoEntity>(StringComparer.Ordinal);
         foreach (var keyBatch in importedKeys.Chunk(800))
         {
-            var matchingKeys = await dbContext.SriComprobantesRecibidos.AsNoTracking()
+            var matchingKeys = await dbContext.SriComprobantesRecibidos
                 .Where(current => current.EmpresaId == empresaId && keyBatch.Contains(current.ClaveAcceso))
-                .Select(current => current.ClaveAcceso)
                 .ToArrayAsync(cancellationToken);
-            storedKeys.UnionWith(matchingKeys);
+            foreach (var match in matchingKeys) stored[match.ClaveAcceso] = match;
         }
 
-        if (storedKeys.Count > 0)
+        var updated = new List<SriComprobanteRecibidoEntity>();
+        foreach (var row in rows.ToArray())
         {
-            rows.RemoveAll(current => storedKeys.Contains(current.ClaveAcceso));
-            response.Duplicados += storedKeys.Count;
+            if (!stored.TryGetValue(row.ClaveAcceso, out var existing)) continue;
+            rows.Remove(row);
+            if (string.IsNullOrWhiteSpace(existing.XmlContenido) && !string.IsNullOrWhiteSpace(row.XmlContenido))
+            {
+                CopyXmlData(row, existing);
+                updated.Add(existing);
+            }
+            else response.Duplicados++;
         }
 
-        lote.ComprobantesProcesados = rows.Count;
+        lote.ComprobantesProcesados = rows.Count + updated.Count;
         lote.Errores = response.Errores;
-        foreach (var row in rows)
+        foreach (var row in rows.Concat(updated))
             await ReconcileAsync(row, empresaId, cancellationToken);
 
         dbContext.SriRecibidoLotes.Add(lote);
         dbContext.SriComprobantesRecibidos.AddRange(rows);
         await dbContext.SaveChangesAsync(cancellationToken);
         response.ComprobantesInsertados = rows.Count;
+        response.ComprobantesActualizados = updated.Count;
         return response;
+    }
+
+    private static void CopyXmlData(SriComprobanteRecibidoEntity source, SriComprobanteRecibidoEntity target)
+    {
+        target.XmlContenido = source.XmlContenido; target.NumeroAutorizacion = source.NumeroAutorizacion;
+        target.RazonSocialEmisor = source.RazonSocialEmisor; target.RucReceptor = source.RucReceptor;
+        target.NumeroDocumento = source.NumeroDocumento; target.NumeroDocumentoSustento = source.NumeroDocumentoSustento;
+        target.FechaEmision = source.FechaEmision; target.BaseIva0 = source.BaseIva0; target.BaseIva5 = source.BaseIva5;
+        target.BaseIva8 = source.BaseIva8; target.BaseIva15 = source.BaseIva15; target.IvaTotal = source.IvaTotal;
+        target.Total = source.Total; target.RetencionRentaRecibida = source.RetencionRentaRecibida;
+        target.RetencionIvaRecibida = source.RetencionIvaRecibida; target.EsAnulado = source.EsAnulado;
+        target.UpdatedAt = DateTimeOffset.UtcNow;
     }
 
     public async Task<PagedResultResponse<SriComprobanteRecibidoResponse>> ConsultarAsync(

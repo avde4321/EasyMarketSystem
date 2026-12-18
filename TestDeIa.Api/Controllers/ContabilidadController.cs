@@ -89,6 +89,15 @@ public sealed class ContabilidadController(IContabilidadUseCase contabilidadUseC
         }
     }
 
+    [HttpPost("periodos/reabrir")]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
+    public async Task<IActionResult> ReabrirPeriodo(ReabrirPeriodoRequest request, CancellationToken cancellationToken)
+    {
+        try { return Ok(await contabilidadUseCase.ReabrirPeriodoAsync(request, cancellationToken)); }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
     [HttpPost("inventario/ajuste-contable")]
     [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> AjustarInventario([FromQuery] bool generarAsiento = false, CancellationToken cancellationToken = default)

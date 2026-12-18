@@ -143,12 +143,6 @@ public sealed class NotaCreditoService : INotaCreditoService
             })
             .ToDictionaryAsync(current => current.FacturaDetalleId, current => current.Cantidad, cancellationToken);
 
-        var productoIds = detallesOrigen.Select(current => current.ProductoId).Distinct().ToArray();
-        var productos = await dbContext.Productos
-            .Include(current => current.ProductosBodega)
-            .Where(current => productoIds.Contains(current.Id))
-            .ToDictionaryAsync(current => current.Id, cancellationToken);
-
         var now = DateTimeOffset.UtcNow;
         var secuencial = await ReserveNextSecuencialAsync(
             factura.EmpresaId,
@@ -198,16 +192,6 @@ public sealed class NotaCreditoService : INotaCreditoService
             notaCredito.IvaTotal += iva;
             notaCredito.Total += total;
 
-            if (productos.TryGetValue(detalleOrigen.ProductoId, out var producto) && producto.ControlaStock)
-            {
-                IncrementarExistenciaYRegistrarKardex(
-                    factura,
-                    producto,
-                    detalleOrigen,
-                    cantidadDevuelta,
-                    $"Nota credito {factura.Establecimiento}-{factura.PuntoEmision}-{secuencial:000000000}",
-                    now);
-            }
         }
 
         notaCredito.ClaveAcceso = xmlGenerator.GenerarClaveAcceso(notaCredito);
@@ -319,7 +303,8 @@ public sealed class NotaCreditoService : INotaCreditoService
         };
     }
 
-    private void IncrementarExistenciaYRegistrarKardex(
+    internal static void IncrementarExistenciaYRegistrarKardex(
+        TestDeIaDbContext dbContext,
         FacturaEntity factura,
         ProductoEntity producto,
         FacturaDetalleEntity detalleOrigen,

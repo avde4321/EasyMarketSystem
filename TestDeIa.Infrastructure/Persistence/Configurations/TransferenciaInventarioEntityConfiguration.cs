@@ -14,6 +14,7 @@ public sealed class TransferenciaInventarioEntityConfiguration : IEntityTypeConf
         builder.Property(entity => entity.EmpresaId).IsRequired();
         builder.Property(entity => entity.Estado).HasMaxLength(20).IsRequired();
         builder.Property(entity => entity.MotivoTraslado).HasMaxLength(250).IsRequired();
+        builder.Property(entity => entity.UpdatedAt).IsConcurrencyToken();
 
         builder.HasOne(entity => entity.BodegaOrigen)
             .WithMany(bodega => bodega.TransferenciasOrigen)

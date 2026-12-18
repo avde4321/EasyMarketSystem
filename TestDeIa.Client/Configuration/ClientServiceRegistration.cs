@@ -46,6 +46,7 @@ public static class ClientServiceRegistration
         services.AddAuthorizationCore(AuthorizationPolicyRegistration.Register);
         services.AddScoped<TokenStorageService>();
         services.AddScoped<PopupNotificationService>();
+        services.AddScoped<LandingMetricsClient>();
         services.AddScoped<EmpresaSessionService>();
         services.AddScoped<TokenAuthenticationStateProvider>();
         services.AddScoped<AuthenticationStateProvider>(provider =>

@@ -1,4 +1,5 @@
 using TestDeIa.Application.Common;
+using TestDeIa.Application.Modules.Security.Ports.Out;
 using TestDeIa.Application.Modules.ActivosFijos.Ports.In;
 using TestDeIa.Application.Modules.ActivosFijos.Ports.Out;
 using TestDeIa.Domain.Modules.ActivosFijos.Entities;
@@ -14,8 +15,18 @@ namespace TestDeIa.Application.Modules.ActivosFijos.UseCases;
 public sealed class ActivoFijoUseCase(
     IActivoFijoRepository activoFijoRepository,
     ITenantContextAccessor tenantContextAccessor,
-    ActivoFijoService activoFijoService) : IActivoFijoUseCase
+    ActivoFijoService activoFijoService,
+    IActivoFijoMovimientos movimientos,
+    ICurrentUserAccessor currentUser) : IActivoFijoUseCase
 {
+    private Guid Empresa => tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
+    private Guid Usuario => currentUser.GetUserId() ?? throw new InvalidOperationException("No existe un usuario autenticado.");
+
+    public Task<MovimientoActivoFijoResponse?> DepreciarAsync(Guid id, DepreciarActivoFijoRequest request, CancellationToken ct = default) =>
+        movimientos.DepreciarAsync(Empresa, id, Usuario, request, ct);
+
+    public Task<MovimientoActivoFijoResponse?> DarBajaAsync(Guid id, DarBajaActivoFijoRequest request, CancellationToken ct = default) =>
+        movimientos.DarBajaAsync(Empresa, id, Usuario, request, ct);
     public async Task<IReadOnlyCollection<ActivoFijoResponse>> GetAsync(SharedCategoria? categoria, string? custodio, SharedEstado? estado, CancellationToken cancellationToken = default)
     {
         var activos = await activoFijoRepository.GetAsync(
@@ -35,6 +46,8 @@ public sealed class ActivoFijoUseCase(
 
     public async Task<ActivoFijoResponse> CreateAsync(ActivoFijoRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.EstadoActivo is SharedEstado.DadoDeBaja or SharedEstado.DepreciadoTotal || request.ValorResidual > request.CostoInicial)
+            throw new InvalidOperationException("Estado o valor residual no válido para un activo nuevo.");
         var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa para registrar activos fijos.");
         var categoria = ToDomainCategoria(request.CategoriaSRI);
         var parametros = activoFijoService.GetParametrosSri(categoria);
@@ -69,6 +82,10 @@ public sealed class ActivoFijoUseCase(
         {
             return null;
         }
+
+        if (current.EstadoActivo is DomainEstado.DadoDeBaja or DomainEstado.DepreciadoTotal ||
+            request.EstadoActivo is SharedEstado.DadoDeBaja or SharedEstado.DepreciadoTotal || request.ValorResidual > request.CostoInicial)
+            throw new InvalidOperationException("Los estados finales requieren el flujo de movimientos.");
 
         var categoria = ToDomainCategoria(request.CategoriaSRI);
         var parametros = activoFijoService.GetParametrosSri(categoria);

@@ -3,6 +3,8 @@
 @layout EmptyLayout
 @implements IAsyncDisposable
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject TestDeIa.Client.Services.LandingMetricsClient LandingMetrics
+@inject NavigationManager Navigation
 @using Microsoft.JSInterop
 
 <PageTitle>EasyMarket Systems · Tu negocio en movimiento</PageTitle>
@@ -31,6 +33,7 @@
                 <div class="hero-actions">
                     <a class="explore" href="#indicadores">Explorar indicadores</a>
                     <a class="panel-link" href="#plataforma">Ver el panel <span aria-hidden="true">↗</span></a>
+                    <a class="panel-link" href="/registro" @onclick="StartRegistrationAsync" @onclick:preventDefault>Crear empresa</a>
                 </div>
             </div>
             <div class="hero-stage">
@@ -184,13 +187,29 @@
             <p class="prototype-note">Prototipo de EasyMarket Systems con datos ficticios.</p>
         </section>
     </div>
-    <footer class="landing-footer"><span>EasyMarket Systems</span><div><a href="#inicio">Volver al inicio ↑</a><a href="/login">Iniciar sesión →</a></div></footer>
+    <footer class="landing-footer"><span>EasyMarket Systems</span><div><label><input type="checkbox" checked="@metricsEnabled" @onchange="ChangeMetricsAsync" /> Permitir medición anónima de esta visita</label><a href="#inicio">Volver al inicio ↑</a><a href="/login">Iniciar sesión →</a></div></footer>
 </div>
 
 @code {
     private ElementReference panelFrame;
     private IJSObjectReference? motion;
     private readonly string motionId = Guid.NewGuid().ToString("N");
+    private bool metricsEnabled, registrationStarting;
+    private async Task ChangeMetricsAsync(ChangeEventArgs args)
+    {
+        var enabled = args.Value is true;
+        if (metricsEnabled == enabled) return;
+        metricsEnabled = enabled;
+        if (enabled) await LandingMetrics.RecordAsync("vista");
+    }
+    private async Task StartRegistrationAsync()
+    {
+        if (registrationStarting) return;
+        registrationStarting = true;
+        await LandingMetrics.SetAttributionAsync(metricsEnabled);
+        if (metricsEnabled) await LandingMetrics.RecordAsync("registro_iniciado");
+        Navigation.NavigateTo("/registro");
+    }
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;

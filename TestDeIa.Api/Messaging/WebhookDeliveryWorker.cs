@@ -56,15 +56,16 @@ public sealed class WebhookDeliveryWorker(IServiceScopeFactory scopes, IHttpClie
                     message.Headers.TryAddWithoutValidation("X-EasyMarket-Event", delivery.Evento);
                     message.Headers.TryAddWithoutValidation("X-EasyMarket-Delivery", delivery.Id.ToString("D"));
                     using var response = await clients.CreateClient("WebhookDispatcher").SendAsync(message, HttpCompletionOption.ResponseHeadersRead, ct);
-                    var body = await response.Content.ReadAsStringAsync(ct);
                     delivery.RespuestaHttp = (int)response.StatusCode;
-                    delivery.RespuestaResumen = body.Length > 1000 ? body[..1000] : body;
+                    // El receptor controla el cuerpo y podría devolver credenciales o datos personales.
+                    delivery.RespuestaResumen = $"HTTP {(int)response.StatusCode}";
                     if (response.IsSuccessStatusCode) { delivery.Estado = "Entregado"; delivery.EntregadoAt = DateTimeOffset.UtcNow; }
+                    else if ((int)response.StatusCode is >= 400 and < 500 and not (408 or 429)) delivery.Estado = "Fallido";
                     else RetryOrFail(delivery);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                 {
-                    delivery.RespuestaResumen = ex.Message.Length > 1000 ? ex.Message[..1000] : ex.Message;
+                    delivery.RespuestaResumen = "No se pudo completar la entrega al destino.";
                     RetryOrFail(delivery);
                     logger.LogWarning("Webhook {DeliveryId} de empresa {EmpresaId} falló (intento {Attempts}).", delivery.Id, delivery.EmpresaId, delivery.Intentos);
                 }

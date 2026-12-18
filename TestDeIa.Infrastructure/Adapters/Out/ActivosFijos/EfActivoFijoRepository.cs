@@ -61,6 +61,11 @@ public sealed class EfActivoFijoRepository(
             return null;
         }
 
+        if (await dbContext.Set<ActivoFijoMovimientoEntity>().AnyAsync(x => x.EmpresaId == entity.EmpresaId && x.ActivoFijoId == entity.Id, cancellationToken) &&
+            (entity.CostoInicial != activoFijo.CostoInicial || entity.ValorResidual != activoFijo.ValorResidual ||
+             entity.FechaAdquisicion != activoFijo.FechaAdquisicion || entity.CategoriaSRI != activoFijo.CategoriaSRI))
+            throw new InvalidOperationException("No se pueden modificar las bases de un activo con movimientos.");
+
         entity.Nombre = activoFijo.Nombre;
         entity.SerieMarca = activoFijo.SerieMarca;
         entity.CategoriaSRI = activoFijo.CategoriaSRI;

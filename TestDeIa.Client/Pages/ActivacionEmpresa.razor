@@ -1,0 +1,51 @@
+@page "/empresa/activacion"
+@attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
+@using TestDeIa.Client.Services.Empresa
+@using TestDeIa.Shared.Responses.Empresa
+@inject EmpresaApiClient Api
+
+<PageTitle>Activación de empresa</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><h1>Activación de empresa</h1><p>Completa la configuración antes de emitir comprobantes.</p></div>
+        <a class="ghost-button" href="empresa">Mis empresas</a></header>
+    @if (loading) { <p role="status">Consultando configuración…</p> }
+    else if (error is not null) { <p class="alert-message" role="alert">@error</p> }
+    else if (state is not null)
+    {
+        <section class="table-card">
+            <h2>@(state.ConfiguracionCompleta ? "Configuración local completa" : "Configuración pendiente")</h2>
+            <p>Empresa: @companyName. Este estado no acredita autorización del SRI.</p>
+            <ol>
+                <li>@Status(state.Datos) · Datos fiscales <a href="empresa">Revisar empresa</a></li>
+                <li>@Status(state.CertificadoConfigurado) · Certificado configurado <a href="empresa">Revisar certificado</a></li>
+                <li>@Status(state.Punto) · Punto predeterminado <a href="empresa">Revisar puntos</a></li>
+                <li>@Status(state.NumeracionCompleta) · Secuenciales del ambiente <a href="empresa/numeracion">Revisar numeración</a></li>
+            </ol>
+            <p>Si migras de otro facturador, verifica el último número utilizado por serie, documento y ambiente. Detén la emisión anterior antes de confirmar la continuidad.</p>
+            <button class="secondary-action" @onclick="LoadAsync" disabled="@loading">Actualizar estado</button>
+            <a class="primary-action" href="dashboard">Ir al panel</a>
+        </section>
+    }
+</section>
+
+@code {
+    private PreparacionEmpresa? state;
+    private string? error, companyName;
+    private bool loading;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private static string Status(bool complete) => complete ? "Configurado" : "Pendiente";
+    private async Task LoadAsync()
+    {
+        loading = true; error = null; state = null;
+        try
+        {
+            var company = await Api.GetCurrentAsync();
+            if (company is null) { error = "Selecciona una empresa activa."; return; }
+            var numbers = await Api.GetNumeracionAsync(company.AmbienteSri);
+            companyName = company.RazonSocial;
+            state = PreparacionEmpresa.Evaluar(company, numbers);
+        }
+        catch (HttpRequestException) { error = "No se pudo consultar la configuración de la empresa."; }
+        finally { loading = false; }
+    }
+}

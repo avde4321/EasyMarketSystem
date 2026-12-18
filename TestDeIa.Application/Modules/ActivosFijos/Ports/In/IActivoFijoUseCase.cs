@@ -6,6 +6,8 @@ namespace TestDeIa.Application.Modules.ActivosFijos.Ports.In;
 
 public interface IActivoFijoUseCase
 {
+    Task<MovimientoActivoFijoResponse?> DepreciarAsync(Guid id, DepreciarActivoFijoRequest request, CancellationToken ct = default);
+    Task<MovimientoActivoFijoResponse?> DarBajaAsync(Guid id, DarBajaActivoFijoRequest request, CancellationToken ct = default);
     Task<IReadOnlyCollection<ActivoFijoResponse>> GetAsync(
         CategoriaSriActivoFijo? categoria,
         string? custodio,

@@ -70,6 +70,7 @@ public sealed class SriComprobanteProcessor(
 
         if (document.Estado == FacturaEstado.AUTORIZADO && !string.IsNullOrWhiteSpace(document.NumeroAutorizacion))
         {
+            await NotaCreditoStockAutorizado.ApplyAsync(dbContext, item.EmpresaId, document.Id, cancellationToken);
             await saldoFavorService.CreditAuthorizedCreditNoteAsync(item.EmpresaId, document.Id, cancellationToken);
             item.Estado = SriOutboxEstados.Autorizado;
             item.ProcessingNode = null;
@@ -129,7 +130,10 @@ public sealed class SriComprobanteProcessor(
         document.UpdatedAt = DateTimeOffset.UtcNow;
         if (finalState == SriEstadosComprobante.EnProceso) document.Estado = FacturaEstado.PENDIENTE;
         if (finalState == SriEstadosComprobante.Autorizado)
+        {
+            await NotaCreditoStockAutorizado.ApplyAsync(dbContext, item.EmpresaId, document.Id, cancellationToken);
             await saldoFavorService.CreditAuthorizedCreditNoteAsync(item.EmpresaId, document.Id, cancellationToken);
+        }
         logger.LogInformation("Nota de crédito procesada. EmpresaId: {EmpresaId}, UsuarioId: {UsuarioId}, DocumentoId: {DocumentoId}, Estado: {Estado}",
             item.EmpresaId, null, document.Id, finalState);
         return new SriOutboxProcessingResult { Succeeded = finalState == SriEstadosComprobante.Autorizado,

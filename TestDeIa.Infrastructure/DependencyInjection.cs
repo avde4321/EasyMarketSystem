@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<ISecurityTokenGenerator, JwtSecurityTokenGenerator>();
         services.AddScoped<IClienteRepository, EfClienteRepository>();
         services.AddScoped<IActivoFijoRepository, EfActivoFijoRepository>();
+        services.AddScoped<IActivoFijoMovimientos, EfActivoFijoMovimientos>();
         services.AddScoped<IContabilidadRepository, EfContabilidadRepository>();
         services.AddScoped<ICompraRepository, EfCompraRepository>();
         services.AddScoped<IFacturaProveedorAnalyzer, FacturaProveedorAnalyzer>();

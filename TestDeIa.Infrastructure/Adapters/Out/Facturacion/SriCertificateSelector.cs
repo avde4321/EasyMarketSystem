@@ -14,6 +14,7 @@ public static class SriCertificateSelector
         {
             using var certificate = X509CertificateLoader.LoadPkcs12(candidate.Contenido, candidate.Clave, X509KeyStorageFlags.EphemeralKeySet);
             Validate(certificate);
+            TestDeIa.Application.Modules.Empresa.CertificateValidation.EnsureValid(certificate, empresa.Ruc, now);
             return (candidate.Contenido, candidate.Clave);
         }
 

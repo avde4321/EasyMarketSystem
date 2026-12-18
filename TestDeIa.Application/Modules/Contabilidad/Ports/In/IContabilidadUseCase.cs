@@ -15,5 +15,6 @@ public interface IContabilidadUseCase
     Task<EstadoResultadosResponse> GetEstadoResultadosAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<PeriodoContableResponse>> GetPeriodosAsync(int anio, CancellationToken cancellationToken = default);
     Task<PeriodoContableResponse> CerrarPeriodoFiscalAsync(CerrarPeriodoFiscalRequest request, CancellationToken cancellationToken = default);
+    Task<PeriodoContableResponse> ReabrirPeriodoAsync(ReabrirPeriodoRequest request, CancellationToken cancellationToken = default);
     Task<AjusteInventarioContableResponse> AjustarInventarioContableAsync(bool generarAsiento, CancellationToken cancellationToken = default);
 }

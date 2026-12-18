@@ -25,6 +25,8 @@ public sealed class ConciliacionService(
     public async Task<ConciliacionResultadoDto> EjecutarConciliacionAutomaticaAsync(Guid cuentaId, CancellationToken cancellationToken = default)
     {
         var empresaId = ResolveEmpresaId();
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken) : null;
         var cuenta = await dbContext.CuentasBancarias
             .FirstOrDefaultAsync(current => current.EmpresaId == empresaId && current.Id == cuentaId, cancellationToken)
             ?? throw new InvalidOperationException("La cuenta bancaria no existe para la empresa activa.");
@@ -84,9 +86,10 @@ public sealed class ConciliacionService(
 
         foreach (var extracto in extractos)
         {
-            var match = FindExactMatch(extracto, movimientos)
-                ?? FindDateRangeMatch(extracto, movimientos)
-                ?? FindSuggestedTreasuryMatch(extracto, movimientos)
+            var compatibles = movimientos.Where(m => DirectionMatches(extracto, m)).ToArray();
+            var match = FindExactMatch(extracto, compatibles)
+                ?? FindDateRangeMatch(extracto, compatibles)
+                ?? FindSuggestedTreasuryMatch(extracto, compatibles)
                 ?? FindSuggestedFacturaPaymentMatch(extracto, pagosFactura)
                 ?? FindSuggestedDigitalPaymentMatch(extracto, pagosDigitales);
 
@@ -111,6 +114,7 @@ public sealed class ConciliacionService(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         var diferencia = cuenta.SaldoContable - cuenta.SaldoConciliado;
         logger.LogInformation(
             "Conciliacion bancaria automatica ejecutada. UsuarioId={UsuarioId}; EmpresaId={EmpresaId}; CuentaBancariaId={CuentaBancariaId}; Evaluados={Evaluados}; ConciliadosAuto={ConciliadosAuto}; Sugerencias={Sugerencias}; SaldoFinal={SaldoFinal}; Diferencia={Diferencia}.",
@@ -148,6 +152,8 @@ public sealed class ConciliacionService(
     public async Task<ConciliacionMatchDto> ConciliarManualAsync(ConciliacionManualDto request, CancellationToken cancellationToken = default)
     {
         var empresaId = ResolveEmpresaId();
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken) : null;
         var extracto = await dbContext.ExtractoBancarioDetalles
             .Include(current => current.ExtractoHeader)
             .ThenInclude(current => current.CuentaBancaria)
@@ -172,7 +178,9 @@ public sealed class ConciliacionService(
             throw new InvalidOperationException("El movimiento del extracto ya se encuentra conciliado.");
         }
 
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        if (movimiento.EstadoConciliacion != EstadoConciliacionTesoreria.Pendiente ||
+            !DirectionMatches(extracto, movimiento) || !AmountEquals(extracto.Monto, movimiento.Monto))
+            throw new InvalidOperationException("El movimiento ya fue conciliado o no coincide en sentido e importe. La conciliación parcial requiere un ajuste separado.");
 
         extracto.Conciliado = true;
         extracto.MovimientoTesoreriaId = movimiento.Id;
@@ -182,7 +190,7 @@ public sealed class ConciliacionService(
         extracto.ExtractoHeader.CuentaBancaria.SaldoConciliado += ResolveSignedAmount(extracto);
 
         await dbContext.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation(
             "Conciliacion bancaria manual ejecutada. UsuarioId={UsuarioId}; EmpresaId={EmpresaId}; CuentaBancariaId={CuentaBancariaId}; ExtractoDetalleId={ExtractoDetalleId}; MovimientoTesoreriaId={MovimientoTesoreriaId}; SaldoFinal={SaldoFinal}.",
@@ -226,10 +234,12 @@ public sealed class ConciliacionService(
     private static MatchCandidate? FindDateRangeMatch(ExtractoBancarioDetalleEntity extracto, IReadOnlyCollection<MovimientoTesoreriaEntity> movimientos)
     {
         var tokens = ExtractTokens(extracto.ConceptoDescripcion);
-        var movimiento = movimientos
+        if (tokens.Count == 0) return null;
+        var candidatos = movimientos
             .Where(current => AmountEquals(current.Monto, extracto.Monto) && BusinessDaysBetween(current.Fecha.Date, extracto.FechaTransaccion.Date) <= 3)
-            .OrderByDescending(current => tokens.Count(token => current.Beneficiario.Contains(token, StringComparison.OrdinalIgnoreCase)))
-            .FirstOrDefault(current => tokens.Count == 0 || tokens.Any(token => current.Beneficiario.Contains(token, StringComparison.OrdinalIgnoreCase)));
+            .Where(current => tokens.Any(token => current.Beneficiario.Contains(token, StringComparison.OrdinalIgnoreCase)))
+            .Take(2).ToArray();
+        var movimiento = candidatos.Length == 1 ? candidatos[0] : null;
 
         return movimiento is null ? null : new MatchCandidate(movimiento, 2, DateRangeConfidence, "Monto exacto, fecha dentro de +/- 3 días hábiles y coincidencia de concepto.");
     }
@@ -300,6 +310,10 @@ public sealed class ConciliacionService(
             ? -extracto.Monto
             : extracto.Monto;
     }
+
+    private static bool DirectionMatches(ExtractoBancarioDetalleEntity extracto, MovimientoTesoreriaEntity movimiento) =>
+        (extracto.TipoMovimiento == TipoMovimientoBancario.DepositoCredito && movimiento.Tipo == TipoMovimientoTesoreria.Ingreso) ||
+        (extracto.TipoMovimiento == TipoMovimientoBancario.RetiroDebito && movimiento.Tipo == TipoMovimientoTesoreria.Egreso);
 
     private static bool AmountEquals(decimal left, decimal right)
     {

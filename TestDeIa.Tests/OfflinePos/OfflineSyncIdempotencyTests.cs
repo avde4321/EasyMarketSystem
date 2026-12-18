@@ -15,6 +15,39 @@ namespace TestDeIa.Tests.OfflinePos;
 
 public sealed class OfflineSyncIdempotencyTests
 {
+    [Theory]
+    [InlineData(10, 100, "PendienteAjuste")]
+    [InlineData(12, 1, "PendienteAjuste")]
+    public async Task RecuperacionNoEmiteSiCambioPrecioOStock(decimal precio, decimal cantidad, string estado)
+    {
+        var empresa = Guid.NewGuid(); var bodega = Guid.NewGuid(); var producto = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { EmpresaId = empresa, IsSystemContext = true };
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, tenant);
+        db.Productos.Add(new ProductoEntity { Id = producto, EmpresaId = empresa, Codigo = "P", Nombre = "Producto", PrecioVenta = 10, PorcentajeIva = 15, ControlaStock = true, IsActive = true });
+        db.ProductosBodega.Add(new ProductoBodegaEntity { EmpresaId = empresa, ProductoId = producto, BodegaId = bodega, StockActual = 5, RowVersion = [1] });
+        db.EmpresaPuntosEmision.Add(new EmpresaPuntoEmisionEntity { Id = Guid.NewGuid(), EmpresaEmisoraId = empresa, BodegaId = bodega, Establecimiento = "001", PuntoEmision = "001" });
+        await db.SaveChangesAsync(); tenant.IsSystemContext = false;
+        var emitter = new RecordingFacturacionUseCase();
+        var service = new OfflineSyncService(db, emitter, tenant, NullLogger<OfflineSyncService>.Instance);
+        var result = await service.SincronizarVentasOfflineAsync([new VentaOfflineQueueDto { LocalQueueId = Guid.NewGuid(), EmpresaId = empresa,
+            ClienteId = Guid.NewGuid(), BodegaId = bodega, Establecimiento = "001", PuntoEmision = "001", FormaPago = "01",
+            Items = [new VentaOfflineDetalleDto { ProductoId = producto, Cantidad = cantidad, PrecioUnitario = precio }] }]);
+        Assert.Equal(estado, Assert.Single(result.Resultados).Estado);
+        Assert.Null(emitter.LastRequest);
+    }
+
+    [Fact]
+    public async Task LoteGrandeDeVentasDeOtraEmpresaNoEmite()
+    {
+        var tenant = new TenantContextAccessor { EmpresaId = Guid.NewGuid() };
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, tenant);
+        var emitter = new RecordingFacturacionUseCase();
+        var service = new OfflineSyncService(db, emitter, tenant, NullLogger<OfflineSyncService>.Instance);
+        var sales = Enumerable.Range(0, 1000).Select(_ => new VentaOfflineQueueDto { LocalQueueId = Guid.NewGuid(), EmpresaId = Guid.NewGuid() }).ToArray();
+        var result = await service.SincronizarVentasOfflineAsync(sales);
+        Assert.Equal(1000, result.ErroresValidacion);
+        Assert.Null(emitter.LastRequest);
+    }
     [Fact]
     public async Task ReintentoDeLaMismaOperacionDevuelveFacturaExistenteSinEmitirOtra()
     {

@@ -170,7 +170,8 @@ public sealed class ForensicAuditService(
     }
 
     public async Task<IReadOnlyList<AuditoriaForenseResponse>> GetAuditAsync(DateTimeOffset? from, DateTimeOffset? to,
-        string? action, string? entity, int skip, int take, CancellationToken ct)
+        string? action, string? entity, int skip, int take, CancellationToken ct,
+        Guid? documentId = null, Guid? userId = null, string? detail = null)
     {
         var companyId = currentUser.GetRequiredEmpresaId();
         skip = Math.Max(skip, 0);
@@ -180,6 +181,14 @@ public sealed class ForensicAuditService(
         if (to.HasValue) query = query.Where(x => x.FechaUtc < to.Value);
         if (!string.IsNullOrWhiteSpace(action)) query = query.Where(x => x.Accion == action);
         if (!string.IsNullOrWhiteSpace(entity)) query = query.Where(x => x.Entidad == entity);
+        if (documentId.HasValue) query = query.Where(x => x.EntidadId == documentId.Value);
+        if (userId.HasValue) query = query.Where(x => x.UsuarioEjecutorId == userId.Value || x.UsuarioAutorizadorId == userId.Value);
+        if (!string.IsNullOrWhiteSpace(detail))
+        {
+            var term = detail.Trim();
+            query = query.Where(x => (x.ValoresAntesJson != null && x.ValoresAntesJson.Contains(term)) ||
+                (x.ValoresDespuesJson != null && x.ValoresDespuesJson.Contains(term)));
+        }
         var events = await query.OrderByDescending(x => x.FechaUtc).ThenByDescending(x => x.Id)
             .Skip(skip).Take(take).ToListAsync(ct);
         if (events.Count == 0) return [];

@@ -46,6 +46,30 @@ public sealed class ActivosFijosController(IActivoFijoUseCase activoFijoUseCase)
         }
     }
 
+    [HttpPost("{id:guid}/depreciaciones")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> Depreciar(Guid id, [FromBody] DepreciarActivoFijoRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await activoFijoUseCase.DepreciarAsync(id, request, cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
+    [HttpPost("{id:guid}/baja")]
+    [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
+    public async Task<IActionResult> DarBaja(Guid id, [FromBody] DarBajaActivoFijoRequest request, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await activoFijoUseCase.DarBajaAsync(id, request, cancellationToken);
+            return result is null ? NotFound() : Ok(result);
+        }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
     [HttpPut("{id:guid}")]
     [Authorize(Policy = SecurityPolicyNames.InventarioManage)]
     public async Task<IActionResult> Update(Guid id, [FromBody] ActivoFijoRequest request, CancellationToken cancellationToken = default)

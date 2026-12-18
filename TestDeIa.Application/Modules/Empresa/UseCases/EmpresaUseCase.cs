@@ -68,6 +68,12 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
             : null;
 
         await ValidateRequestAsync(request, current, cancellationToken);
+        if (current?.CertificadoContenido is { Length: > 0 } existing && current.Ruc != request.Ruc.Trim() &&
+            request.CertificadoContenido is not { Length: > 0 })
+        {
+            using var certificate = LoadCertificate(existing, current.CertificadoClave);
+            CertificateValidation.EnsureValid(certificate, request.Ruc.Trim(), DateTimeOffset.UtcNow);
+        }
 
         var ambienteSri = SriCatalogCodes.NormalizeAmbienteCode(request.AmbienteSri)
             ?? throw new InvalidOperationException("El ambiente SRI no existe en el catalogo parametrizado.");
@@ -293,11 +299,8 @@ public sealed class EmpresaUseCase : IEmpresaUseCase
 
         if (request.CertificadoContenido is { Length: > 0 })
         {
-            var certificate = LoadCertificate(request.CertificadoContenido, request.CertificadoClave);
-            if (!certificate.HasPrivateKey)
-            {
-                throw new InvalidOperationException("El certificado no contiene una clave privada válida para firmar comprobantes electrónicos.");
-            }
+            using var certificate = LoadCertificate(request.CertificadoContenido, request.CertificadoClave);
+            CertificateValidation.EnsureValid(certificate, request.Ruc.Trim(), DateTimeOffset.UtcNow);
         }
 
         var hasCertificateConfigured = request.CertificadoContenido is { Length: > 0 } ||

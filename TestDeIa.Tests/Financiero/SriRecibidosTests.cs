@@ -187,7 +187,13 @@ public sealed class SriRecibidosTests
         var parsed = xmlParser.ParsearXmlFacturaSri(invoiceXml);
         var parser = new XmlParserStub { Parsed = parsed };
         var service = new SriRecibidosService(context, tenant, parser, new RetencionStub());
-        await service.ImportarAsync([new SriRecibidoArchivo("factura.xml", invoiceXml)]);
+        await service.ImportarAsync([new SriRecibidoArchivo("claves.txt", invoiceKey)]);
+        var originalId = (await context.SriComprobantesRecibidos.SingleAsync(row => row.ClaveAcceso == invoiceKey)).Id;
+        var imported = await service.ImportarAsync([new SriRecibidoArchivo("factura.xml", invoiceXml)]);
+        Assert.Equal(1, imported.ComprobantesActualizados);
+        Assert.Equal(originalId, (await context.SriComprobantesRecibidos.SingleAsync(row => row.ClaveAcceso == invoiceKey)).Id);
+        var duplicate = await service.ImportarAsync([new SriRecibidoArchivo("factura.xml", invoiceXml)]);
+        Assert.Equal(1, duplicate.Duplicados);
         var invoice = await context.SriComprobantesRecibidos.SingleAsync(row => row.ClaveAcceso == invoiceKey);
         Assert.Equal(115m, invoice.Total);
         Assert.Equal(100m, invoice.BaseIva15);

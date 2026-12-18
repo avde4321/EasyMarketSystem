@@ -77,13 +77,16 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
     [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetAudit([FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to,
         [FromQuery] string? action, [FromQuery] string? entity, [FromQuery] int skip = 0,
-        [FromQuery] int take = 50, CancellationToken ct = default)
+        [FromQuery] int take = 50, [FromQuery] Guid? documentId = null, [FromQuery] Guid? userId = null,
+        [FromQuery] string? detail = null, CancellationToken ct = default)
     {
         if (from.HasValue && to.HasValue && from.Value >= to.Value)
             return BadRequest(new { message = "El intervalo de fechas no es válido." });
         if (skip < 0 || take is < 1 or > 200)
             return BadRequest(new { message = "La paginación requiere skip >= 0 y take entre 1 y 200." });
-        var records = await service.GetAuditAsync(from, to, action, entity, skip, take, ct);
+        if (documentId == Guid.Empty || userId == Guid.Empty || detail?.Length > 200)
+            return BadRequest(new { message = "Los identificadores o el texto de búsqueda no son válidos." });
+        var records = await service.GetAuditAsync(from, to, action, entity, skip, take, ct, documentId, userId, detail);
         return Ok(records);
     }
 

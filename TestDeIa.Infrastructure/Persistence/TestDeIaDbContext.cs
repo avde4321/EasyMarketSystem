@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
 using System.Text.Json;
 using TestDeIa.Application.Common;
 using TestDeIa.Infrastructure.Persistence.Entities;
@@ -8,11 +9,37 @@ namespace TestDeIa.Infrastructure.Persistence;
 public sealed class TestDeIaDbContext : DbContext
 {
     private readonly ITenantContextAccessor tenantContextAccessor;
+    private readonly CertificateProtection certificateProtection;
+    private static readonly IDataProtectionProvider TestProtection = new EphemeralDataProtectionProvider();
 
-    public TestDeIaDbContext(DbContextOptions<TestDeIaDbContext> options, ITenantContextAccessor tenantContextAccessor)
+    public async Task ProtectLegacyCertificatesAsync(CancellationToken cancellationToken)
+    {
+        if (!Database.IsSqlServer()) return;
+        var ids = await Database.SqlQueryRaw<Guid>("SELECT [Id] AS [Value] FROM [CertificadosDigitalesEmpresa] WHERE [Clave] NOT LIKE N'dp:v1:%' OR SUBSTRING([Contenido],1,6) <> 0x454D4450313A").ToListAsync(cancellationToken);
+        foreach (var id in ids)
+        {
+            var item = await Set<CertificadoDigitalEmpresaEntity>().IgnoreQueryFilters().SingleAsync(x => x.Id == id, cancellationToken);
+            Entry(item).Property(x => x.Clave).IsModified = true;
+            Entry(item).Property(x => x.Contenido).IsModified = true;
+            await SaveChangesAsync(cancellationToken);
+            Entry(item).State = EntityState.Detached;
+        }
+        var companies = await Database.SqlQueryRaw<Guid>("SELECT [Id] AS [Value] FROM [EmpresasEmisoras] WHERE ([CertificadoClave] IS NOT NULL AND [CertificadoClave] NOT LIKE N'dp:v1:%') OR ([CertificadoContenido] IS NOT NULL AND SUBSTRING([CertificadoContenido],1,6) <> 0x454D4450313A)").ToListAsync(cancellationToken);
+        foreach (var id in companies)
+        {
+            var item = await Set<EmpresaEmisoraEntity>().IgnoreQueryFilters().SingleAsync(x => x.Id == id, cancellationToken);
+            if (item.CertificadoClave is not null) Entry(item).Property(x => x.CertificadoClave).IsModified = true;
+            if (item.CertificadoContenido is not null) Entry(item).Property(x => x.CertificadoContenido).IsModified = true;
+            await SaveChangesAsync(cancellationToken);
+            Entry(item).State = EntityState.Detached;
+        }
+    }
+
+    public TestDeIaDbContext(DbContextOptions<TestDeIaDbContext> options, ITenantContextAccessor tenantContextAccessor, IDataProtectionProvider? protection = null)
         : base(options)
     {
         this.tenantContextAccessor = tenantContextAccessor;
+        certificateProtection = new CertificateProtection(protection ?? TestProtection);
     }
 
     public DbSet<SecurityUserEntity> SecurityUsers => Set<SecurityUserEntity>();
@@ -126,6 +153,15 @@ public sealed class TestDeIaDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TestDeIaDbContext).Assembly);
+        var protection = certificateProtection;
+        modelBuilder.Entity<CertificadoDigitalEmpresaEntity>().Property(x => x.Clave)
+            .HasMaxLength(1024).HasConversion(v => protection.ProtectPassword(v), v => protection.ReadPassword(v));
+        modelBuilder.Entity<CertificadoDigitalEmpresaEntity>().Property(x => x.Contenido)
+            .HasConversion(v => protection.ProtectContent(v), v => protection.ReadContent(v));
+        modelBuilder.Entity<EmpresaEmisoraEntity>().Property(x => x.CertificadoClave)
+            .HasMaxLength(1024).HasConversion(v => protection.ProtectPassword(v!), v => protection.ReadPassword(v));
+        modelBuilder.Entity<EmpresaEmisoraEntity>().Property(x => x.CertificadoContenido)
+            .HasConversion(v => protection.ProtectContent(v!), v => protection.ReadContent(v));
         modelBuilder.Entity<SecurityRoleEntity>()
             .HasQueryFilter(role => role.EmpresaId == null || role.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<SecurityRolPermisoEntity>()
@@ -164,6 +200,8 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<ProveedorEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<ActivoFijoEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ActivoFijoMovimientoEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<CompraEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);

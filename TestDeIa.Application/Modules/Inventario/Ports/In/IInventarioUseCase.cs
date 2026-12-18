@@ -64,6 +64,7 @@ public interface IInventarioUseCase
         CancellationToken cancellationToken = default);
 
     Task<TransferenciaInventarioResponse?> DespacharTransferenciaAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<TransferenciaInventarioResponse?> RevertirTransferenciaAsync(Guid id, RevertirTransferenciaRequest request, CancellationToken cancellationToken = default);
 
     Task<TransferenciaInventarioResponse?> RecibirTransferenciaAsync(
         Guid id,
@@ -80,6 +81,7 @@ public interface IInventarioUseCase
     Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosInventarioAbiertosAsync(CancellationToken cancellationToken = default);
     Task<bool> RegistrarConteoInventarioAsync(RegistrarConteoInventarioRequest request, CancellationToken cancellationToken = default);
     Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, Guid autorizadoPor, CancellationToken cancellationToken = default);
+    Task<ConteoInventarioResponse?> CancelarConteoInventarioAsync(Guid id, CancelarConteoRequest request, CancellationToken cancellationToken = default);
 
     Task DescontarStockPorFacturaAsync(DescontarStockFacturaRequest request, CancellationToken cancellationToken = default);
 }

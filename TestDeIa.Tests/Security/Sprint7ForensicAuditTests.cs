@@ -14,6 +14,24 @@ namespace TestDeIa.Tests.Security;
 public sealed class Sprint7ForensicAuditTests
 {
     [Fact]
+    public async Task AuditFilters_RestrictDocumentUserAndDetailWithinCompany()
+    {
+        var company = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var document = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = user };
+        await using var db = CreateDb(tenant);
+        foreach (var companyId in new[] { company, Guid.NewGuid() })
+            db.AuditoriaForense.Add(new AuditoriaForenseEntity { Id = Guid.NewGuid(), EmpresaId = companyId,
+                UsuarioEjecutorId = user, UsuarioAutorizadorId = user, EntidadId = document, Accion = "Baja",
+                Entidad = "Activo", ValoresDespuesJson = "{\"Motivo\":\"desgaste\"}", CorrelationId = "test", FechaUtc = DateTimeOffset.UtcNow });
+        await db.SaveChangesAsync();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), new Sha256PasswordHashService());
+        Assert.Single(await service.GetAuditAsync(null, null, null, null, 0, 50, default, document, user, "desgaste"));
+        Assert.Empty(await service.GetAuditAsync(null, null, null, null, 0, 50, default, document, Guid.NewGuid(), "desgaste"));
+    }
+
+    [Fact]
     public async Task AuditPages_AreTenantScopedAndStableForEqualTimestamps()
     {
         var company = Guid.NewGuid();

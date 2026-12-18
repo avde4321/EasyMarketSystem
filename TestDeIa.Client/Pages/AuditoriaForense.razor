@@ -66,6 +66,9 @@
             <div class="audit-filter-fields">
                 <label>Acción exacta <input class="form-control" @bind="actionFilter" /></label>
                 <label>Entidad exacta <input class="form-control" @bind="entityFilter" /></label>
+                <label>ID del documento o registro <input class="form-control" @bind="documentFilter" /></label>
+                <label>ID del ejecutor o autorizador <input class="form-control" @bind="userFilter" /></label>
+                <label>Texto en detalle o motivo <input class="form-control" maxlength="200" @bind="detailFilter" /></label>
                 <label>Desde <input class="form-control" type="date" @bind="fromDate" /></label>
                 <label>Hasta <input class="form-control" type="date" @bind="toDate" /></label>
             </div>
@@ -106,6 +109,8 @@
     private List<AuditoriaForenseResponse> records = [];
     private string newPin = "", actionFilter = "", entityFilter = "";
     private string appliedAction = "", appliedEntity = "";
+    private string documentFilter = "", userFilter = "", detailFilter = "";
+    private string appliedDocument = "", appliedUser = "", appliedDetail = "";
     private string? configError, configNotice, auditError;
     private DateTime? fromDate, toDate, appliedFrom, appliedTo;
     private bool loading, saving, savingPin, hasNext;
@@ -146,6 +151,12 @@
             if (appliedTo?.Date == DateTime.MaxValue.Date)
             { auditError = "La fecha hasta está fuera del rango permitido."; return; }
             var parts = new List<string> { $"skip={page * PageSize}", $"take={PageSize + 1}" };
+            if (appliedDocument.Length > 0 && (!Guid.TryParse(appliedDocument, out var documentId) || documentId == Guid.Empty) ||
+                appliedUser.Length > 0 && (!Guid.TryParse(appliedUser, out var userId) || userId == Guid.Empty))
+            { auditError = "Ingresa identificadores GUID válidos."; return; }
+            if (appliedDocument.Length > 0) parts.Add("documentId=" + Uri.EscapeDataString(appliedDocument));
+            if (appliedUser.Length > 0) parts.Add("userId=" + Uri.EscapeDataString(appliedUser));
+            if (appliedDetail.Length > 0) parts.Add("detail=" + Uri.EscapeDataString(appliedDetail));
             if (!string.IsNullOrWhiteSpace(appliedAction)) parts.Add("action=" + Uri.EscapeDataString(appliedAction));
             if (!string.IsNullOrWhiteSpace(appliedEntity)) parts.Add("entity=" + Uri.EscapeDataString(appliedEntity));
             if (appliedFrom.HasValue) parts.Add("from=" + Uri.EscapeDataString(LocalMidnightUtc(appliedFrom.Value).ToString("O")));
@@ -165,10 +176,11 @@
     private Task ApplyFiltersAsync()
     {
         appliedAction = actionFilter.Trim(); appliedEntity = entityFilter.Trim();
+        appliedDocument = documentFilter.Trim(); appliedUser = userFilter.Trim(); appliedDetail = detailFilter.Trim();
         appliedFrom = fromDate; appliedTo = toDate; page = 0;
         return LoadRecordsAsync();
     }
-    private Task ClearFiltersAsync() { actionFilter = entityFilter = ""; fromDate = toDate = null; return ApplyFiltersAsync(); }
+    private Task ClearFiltersAsync() { actionFilter = entityFilter = documentFilter = userFilter = detailFilter = ""; fromDate = toDate = null; return ApplyFiltersAsync(); }
     private Task PreviousAsync() { page = Math.Max(0, page - 1); return LoadRecordsAsync(); }
     private Task NextAsync() { page++; return LoadRecordsAsync(); }
 

@@ -66,6 +66,23 @@ public sealed class ProformaIntegrityTests
     }
 
     [Fact]
+    public async Task ConversionRevalidaStockYConservaPrecioPactado()
+    {
+        await using var fixture = await SqliteFixture.CreateAsync();
+        var billing = new PersistingFacturacionUseCase(fixture.Db, fixture.CompanyId, fixture.WarehouseId, fixture.CustomerId, fixture.UserId);
+        var service = CreateService(fixture.Db, fixture.Tenant, fixture.UserId, billing);
+        var product = await fixture.Db.Productos.IgnoreQueryFilters().SingleAsync(x => x.Id == fixture.ProductId);
+        product.ControlaStock = true; product.PrecioVenta = 99;
+        await fixture.Db.SaveChangesAsync();
+        await Assert.ThrowsAsync<StockInsuficienteException>(() => service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId)));
+        Assert.Null(billing.LastRequest);
+        product.ControlaStock = false;
+        await fixture.Db.SaveChangesAsync();
+        await service.ConvertirProformaAFacturaAsync(ConversionRequest(fixture, fixture.PointId));
+        Assert.Equal(10m, Assert.Single(billing.LastRequest!.Items).PrecioUnitarioOverride);
+    }
+
+    [Fact]
     public async Task ConversionCommitsInvoiceAndProformaTogether_AndSecondAttemptCannotDuplicate()
     {
         await using var fixture = await SqliteFixture.CreateAsync();

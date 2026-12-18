@@ -15,6 +15,7 @@ public partial class RegisterTenant : IDisposable
     [Inject] private TokenAuthenticationStateProvider Authentication { get; set; } = default!;
     [Inject] private EmpresaSessionService EmpresaSession { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private TestDeIa.Client.Services.LandingMetricsClient LandingMetrics { get; set; } = default!;
     private readonly PublicTenantRegisterDto request = new() { EsDemo = true };
     private readonly CancellationTokenSource lifetime = new();
     private IReadOnlyCollection<SaasPlanResponse> plans = [];
@@ -60,6 +61,7 @@ public partial class RegisterTenant : IDisposable
                 return;
             }
             registrationCompleted = true;
+            await LandingMetrics.RegistrationCompletedAsync();
             request.Password = string.Empty;
             if (string.IsNullOrWhiteSpace(response.Token) || !response.ActiveEmpresaId.HasValue)
             {
@@ -73,7 +75,7 @@ public partial class RegisterTenant : IDisposable
                 initialSupervisorPin = response.InitialSupervisorPin;
                 sessionReady = true;
             }
-            else Navigation.NavigateTo("/dashboard", replace: true);
+            else Navigation.NavigateTo("/empresa/activacion", replace: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -90,7 +92,7 @@ public partial class RegisterTenant : IDisposable
     private void ContinueToDashboard()
     {
         initialSupervisorPin = null;
-        Navigation.NavigateTo("/dashboard", replace: true);
+        Navigation.NavigateTo("/empresa/activacion", replace: true);
     }
 
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }

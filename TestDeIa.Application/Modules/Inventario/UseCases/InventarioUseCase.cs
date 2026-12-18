@@ -355,6 +355,13 @@ public sealed class InventarioUseCase : IInventarioUseCase
         return inventarioRepository.DespacharTransferenciaAsync(id, cancellationToken);
     }
 
+    public Task<TransferenciaInventarioResponse?> RevertirTransferenciaAsync(Guid id, RevertirTransferenciaRequest request, CancellationToken cancellationToken = default)
+    {
+        if (id == Guid.Empty || string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length > 200)
+            throw new InvalidOperationException("La transferencia y un motivo de hasta 200 caracteres son obligatorios.");
+        return inventarioRepository.RevertirTransferenciaAsync(id, request, cancellationToken);
+    }
+
     public Task<TransferenciaInventarioResponse?> RecibirTransferenciaAsync(
         Guid id,
         RecepcionTransferenciaInventarioRequest request,
@@ -452,6 +459,13 @@ public sealed class InventarioUseCase : IInventarioUseCase
 
     public Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, Guid autorizadoPor, CancellationToken cancellationToken = default)
         => id == Guid.Empty ? Task.FromResult<ConteoInventarioResponse?>(null) : inventarioRepository.AprobarConteoInventarioAsync(id, autorizadoPor, cancellationToken);
+
+    public Task<ConteoInventarioResponse?> CancelarConteoInventarioAsync(Guid id, CancelarConteoRequest request, CancellationToken cancellationToken = default)
+    {
+        if (id == Guid.Empty || string.IsNullOrWhiteSpace(request.Motivo) || request.Motivo.Trim().Length > 250)
+            throw new InvalidOperationException("El conteo y un motivo de hasta 250 caracteres son obligatorios.");
+        return inventarioRepository.CancelarConteoInventarioAsync(id, request, cancellationToken);
+    }
 
     public Task DescontarStockPorFacturaAsync(DescontarStockFacturaRequest request, CancellationToken cancellationToken = default)
     {

@@ -11,6 +11,7 @@ public sealed class ActivoFijoEntityConfiguration : IEntityTypeConfiguration<Act
         builder.ToTable("ActivosFijos");
 
         builder.HasKey(activo => activo.Id);
+        builder.Property(activo => activo.RowVersion).IsRowVersion();
 
         builder.HasIndex(activo => new { activo.EmpresaId, activo.CodigoActivo })
             .IsUnique();
