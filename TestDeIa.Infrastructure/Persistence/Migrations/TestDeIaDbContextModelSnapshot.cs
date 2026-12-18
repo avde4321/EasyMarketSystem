@@ -17,7 +17,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -5228,6 +5228,9 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PermiteModuloSRI")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("PermiteMultiempresa")
+                        .HasColumnType("bit");
+
                     b.Property<decimal>("PrecioMensual")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -5250,6 +5253,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             Nombre = "Básico",
                             PermiteModuloKardexAvanzado = false,
                             PermiteModuloSRI = true,
+                            PermiteMultiempresa = false,
                             PrecioMensual = 29.99m
                         },
                         new
@@ -5259,10 +5263,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             LimiteFacturasMensuales = 1000,
                             LimiteSucursales = 5,
                             LimiteUsuarios = 15,
-                            Nombre = "Pro",
+                            Nombre = "Business",
                             PermiteModuloKardexAvanzado = true,
                             PermiteModuloSRI = true,
-                            PrecioMensual = 79.99m
+                            PermiteMultiempresa = true,
+                            PrecioMensual = 89.99m
                         },
                         new
                         {
@@ -5274,6 +5279,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             Nombre = "Enterprise",
                             PermiteModuloKardexAvanzado = true,
                             PermiteModuloSRI = true,
+                            PermiteMultiempresa = false,
                             PrecioMensual = 0m
                         });
                 });
@@ -5312,9 +5318,14 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Property<int>("SaasPlanId")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("SuscripcionPrincipalId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SaasPlanId");
+
+                    b.HasIndex("SuscripcionPrincipalId");
 
                     b.HasIndex("EmpresaId", "EstadoSuscripcion");
 
@@ -8331,6 +8342,11 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasForeignKey("SaasPlanId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SaasSuscripcionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SuscripcionPrincipalId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Empresa");
 

@@ -9,6 +9,8 @@ public sealed class SaasSuscripcionEntity : ITenantEntity
     public Guid EmpresaId { get; set; }
 
     public int SaasPlanId { get; set; }
+    // Las empresas adicionales comparten la suscripción facturable de la primera.
+    public Guid? SuscripcionPrincipalId { get; set; }
 
     public DateTime FechaInicio { get; set; }
 

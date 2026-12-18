@@ -15,6 +15,17 @@
             <p>Tu espacio de trabajo, separado y seguro. Configura al administrador y los datos de tu empresa.</p>
         </header>
 
+        @if (sessionReady && initialSupervisorPin is not null)
+        {
+            <div role="status">
+                <h2>Tu empresa está lista</h2>
+                <p>Tu PIN de supervisor es <strong>@initialSupervisorPin</strong>.</p>
+                <p>Guárdalo en un lugar seguro. Solo se muestra esta vez y sirve para autorizar ajustes y otras acciones sensibles.</p>
+                <button type="button" class="primary-action" @onclick="ContinueToDashboard">Continuar al sistema</button>
+            </div>
+        }
+        else
+        {
         <EditForm Model="request" OnValidSubmit="RegisterAsync">
             <DataAnnotationsValidator />
             <ValidationSummary />
@@ -105,6 +116,7 @@
                     {
                         <div class="plan-summary">
                             <strong>@selected.Nombre</strong>
+                            <span>Empresas: @(selected.PermiteMultiempresa ? "Varias, sin recargo por empresa" : "Una empresa")</span>
                             <span>Facturas/mes: @Limit(selected.LimiteFacturasMensuales)</span>
                             <span>Usuarios: @Limit(selected.LimiteUsuarios)</span>
                             <span>Sucursales: @Limit(selected.LimiteSucursales)</span>
@@ -134,5 +146,6 @@
                 </button>
             </div>
         </EditForm>
+        }
     </section>
 </main>

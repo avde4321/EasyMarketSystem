@@ -79,7 +79,7 @@ public interface IInventarioUseCase
     Task<ConteoInventarioResponse?> GetConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<ConteoInventarioResponse>> GetConteosInventarioAbiertosAsync(CancellationToken cancellationToken = default);
     Task<bool> RegistrarConteoInventarioAsync(RegistrarConteoInventarioRequest request, CancellationToken cancellationToken = default);
-    Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, Guid autorizadoPor, CancellationToken cancellationToken = default);
 
     Task DescontarStockPorFacturaAsync(DescontarStockFacturaRequest request, CancellationToken cancellationToken = default);
 }

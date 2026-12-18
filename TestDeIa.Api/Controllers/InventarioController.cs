@@ -462,7 +462,7 @@ public sealed class InventarioController : ControllerBase
             if (before is null) return NotFound();
             var authorizedBy = await forensicAuditService.AuthorizeActionAsync("AjusteInventario", authorization, cancellationToken);
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-            var conteo = await inventarioUseCase.AprobarConteoInventarioAsync(id, cancellationToken);
+            var conteo = await inventarioUseCase.AprobarConteoInventarioAsync(id, authorizedBy, cancellationToken);
             if (conteo is not null)
             {
                 await forensicAuditService.RecordAsync(authorizedBy, "AjusteInventario", "ConteoInventario", id,

@@ -15,6 +15,7 @@ public sealed class SaasPlanEntity
     public bool PermiteModuloSRI { get; set; }
 
     public bool PermiteModuloKardexAvanzado { get; set; }
+    public bool PermiteMultiempresa { get; set; }
 
     public decimal PrecioMensual { get; set; }
 

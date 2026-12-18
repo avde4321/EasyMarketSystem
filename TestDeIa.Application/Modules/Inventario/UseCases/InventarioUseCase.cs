@@ -450,8 +450,8 @@ public sealed class InventarioUseCase : IInventarioUseCase
         return inventarioRepository.RegistrarConteoInventarioAsync(request, cancellationToken);
     }
 
-    public Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
-        => id == Guid.Empty ? Task.FromResult<ConteoInventarioResponse?>(null) : inventarioRepository.AprobarConteoInventarioAsync(id, cancellationToken);
+    public Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, Guid autorizadoPor, CancellationToken cancellationToken = default)
+        => id == Guid.Empty ? Task.FromResult<ConteoInventarioResponse?>(null) : inventarioRepository.AprobarConteoInventarioAsync(id, autorizadoPor, cancellationToken);
 
     public Task DescontarStockPorFacturaAsync(DescontarStockFacturaRequest request, CancellationToken cancellationToken = default)
     {

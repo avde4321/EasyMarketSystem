@@ -1,7 +1,7 @@
 @using System.Security.Cryptography
 
 <div class="form-field full">
-    <label for="supervisor-setup-pin">PIN del supervisor</label>
+    <label for="supervisor-setup-pin">PIN de autorización de acciones</label>
     <input id="supervisor-setup-pin" class="form-control" type="@(visible ? "text" : "password")"
            inputmode="numeric" autocomplete="new-password" maxlength="12" value="@Value"
            @oninput="ChangeAsync" />

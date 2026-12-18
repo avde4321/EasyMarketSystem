@@ -1,0 +1,246 @@
+@page "/"
+@attribute [AllowAnonymous]
+@layout EmptyLayout
+@implements IAsyncDisposable
+@inject Microsoft.JSInterop.IJSRuntime JS
+@using Microsoft.JSInterop
+
+<PageTitle>EasyMarket Systems · Tu negocio en movimiento</PageTitle>
+
+<div class="landing" id="inicio">
+    <header class="landing-header">
+        <div class="header-inner">
+            <a class="brand" href="#inicio" aria-label="EasyMarket Systems, inicio">
+                <img src="brand/easymarket-wordmark.svg" alt="EasyMarket Systems" />
+            </a>
+            <nav aria-label="Navegación de la presentación">
+                <a href="#plataforma">Plataforma</a>
+                <a href="#evolucion">Evolución</a>
+                <a href="#indicadores">Indicadores</a>
+            </nav>
+            <a class="login-link" href="/login">Iniciar sesión</a>
+        </div>
+    </header>
+
+    <div role="main">
+        <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-copy">
+                <p class="eyebrow"><span></span> EASYMARKET SYSTEMS</p>
+                <h1 id="hero-title">Tu negocio <em>en movimiento</em><b>.</b></h1>
+                <p class="lead">Conecta tus ventas, tu inventario y tu facturación electrónica en un solo lugar.</p>
+                <div class="hero-actions">
+                    <a class="explore" href="#indicadores">Explorar indicadores</a>
+                    <a class="panel-link" href="#plataforma">Ver el panel <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+            <div class="hero-stage">
+            <svg class="waves" viewBox="0 0 1400 350" preserveAspectRatio="none" aria-hidden="true">
+                @for (var i = 0; i < 36; i++)
+                {
+                    <path d="@($"M-30 {260 + i * 2} C120 {360 + i} 230 {10 + i * 3} 440 {90 + i * 3} S710 {390 + i} 980 {260 + i * 2} S1250 {300 + i * 3} 1430 {75 + i * 3}")" fill="none" stroke="@(i == 12 ? "#f69b28" : "#17c5bd")" stroke-width="1" opacity=".45" />
+                }
+            </svg>
+            <div class="panel-frame" id="plataforma" @ref="panelFrame">
+                <a class="float-card invoice-float" href="#evolucion"><span>✓</span><div>Factura emitida<small>312 en junio</small></div></a>
+                <a class="float-card stock-float" href="#indicadores"><span>!</span><div>Stock mínimo<small>2 alertas de IA</small></div></a>
+                <div class="panel-heading"><strong>Resumen de tu negocio</strong><span>● &nbsp;Empresa demo &nbsp;/&nbsp; Junio</span></div>
+                <div class="panel-stats">
+                    <div class="featured"><span>Ventas del mes</span><strong>$ 12.480</strong></div>
+                    <div><span>Unidades en stock</span><strong>1.260</strong></div>
+                    <div><span>Facturas emitidas</span><strong>312</strong></div>
+                </div>
+                <div class="panel-chart">
+                    <div class="panel-heading"><strong>Ventas diarias</strong><span>Junio · USD</span></div>
+                    <svg viewBox="0 0 800 145" role="img" aria-label="Gráfico ilustrativo de ventas diarias con tendencia ascendente">
+                        <path d="M0 116 H800 M0 78 H800 M0 40 H800" stroke="#dce6eb" stroke-width="1" />
+                        <path d="M0 115 C45 110 50 68 95 86 S160 112 205 82 S270 40 310 67 S370 96 415 71 S480 49 520 66 S585 92 625 52 S685 62 720 38 S770 10 800 15 L800 145 L0 145Z" fill="#bdece5" />
+                        <path d="M0 115 C45 110 50 68 95 86 S160 112 205 82 S270 40 310 67 S370 96 415 71 S480 49 520 66 S585 92 625 52 S685 62 720 38 S770 10 800 15" fill="none" stroke="#079e94" stroke-width="3" />
+                        <circle cx="795" cy="15" r="5" fill="#f7931e" />
+                    </svg>
+                    <div class="chart-dates"><span>01 jun</span><span>08 jun</span><span>15 jun</span><span>22 jun</span><span>30 jun</span></div>
+                </div>
+            </div>
+            </div>
+            <p class="demo-note">Vista ilustrativa · Datos de ejemplo</p>
+        </section>
+
+        <section class="section evolution" id="evolucion">
+            <div class="evolution-copy">
+                <p class="kicker">DEMO INTERACTIVA</p>
+                <h2>Seis meses de un vistazo.</h2>
+                <p>@selected.Description</p>
+                <div class="metric-options" role="group" aria-label="Métrica del gráfico">
+                    @foreach (var metric in metrics)
+                    {
+                        <button type="button" class="@(selected == metric ? "selected" : "")" aria-pressed="@(selected == metric)" @onclick="() => SelectMetric(metric)">@metric.Name</button>
+                    }
+                </div>
+            </div>
+            <div class="demo-card">
+                <div class="card-heading">
+                    <div><small>@selected.Name de junio · @selected.Unit</small><strong>@selected.Values[^1].ToString("N0", culture)</strong></div>
+                    <button class="replay" type="button" @onclick="Replay">↻ Repetir</button>
+                </div>
+                <div class="bars" @key="animationVersion" role="img" aria-label="@($"Evolución de {selected.Name}: {string.Join(", ", selected.Values)}")">
+                    @for (var i = 0; i < months.Length; i++)
+                    {
+                        <div class="bar-column" style="@($"--delay:{i * 85}ms")"><span>@selected.Values[i].ToString("N0", culture)</span><div class="bar" style="@($"height:{selected.Values[i] * 100 / selected.Values.Max()}%")"></div><small>@months[i]</small></div>
+                    }
+                </div>
+                <small>Datos de ejemplo · Enero a junio</small>
+            </div>
+        </section>
+
+        <section class="section indicators" id="indicadores">
+            <p class="kicker">EMPRESA DEMO · JUNIO</p>
+            <h2>¿Qué necesita tu atención?</h2>
+            <div class="traffic">
+                <div><h3>Semáforo preventivo</h3><p>Selecciona una categoría para ver los avisos</p></div>
+                <div class="alert-buttons" role="group" aria-label="Categoría de alertas">
+                    @for (var i = 0; i < alerts.Length; i++)
+                    {
+                        var index = i;
+                        <button type="button" class="@($"alert-pill alert-{i} {(activeAlert == i ? "active" : "")}")" aria-expanded="@(activeAlert == i)" @onclick="() => ToggleAlert(index)">@alerts[i].Title</button>
+                    }
+                </div>
+                @if (activeAlert is int alertIndex)
+                {
+                    <ul class="alert-list">
+                        @foreach (var message in alerts[alertIndex].Messages)
+                        {
+                            <li>@message</li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="indicator-grid">
+                @foreach (var item in kpis)
+                {
+                    <article><span>@item.Name</span><strong>@item.Value</strong><p>@item.Description</p></article>
+                }
+            </div>
+            <div class="dashboard-grid">
+                <article class="dash-card">
+                    <h3>Balance financiero mensual</h3>
+                    @foreach (var row in finance)
+                    {
+                        <div class="data-row"><span>@row.Name</span><strong>@row.Value</strong></div>
+                        <div class="track"><i style="@($"width:{row.Percent}%")"></i></div>
+                    }
+                </article>
+                <article class="dash-card">
+                    <h3>Participación de ventas</h3>
+                    <div class="donut-wrap"><div class="donut" role="img" aria-label="Inventario 75%, servicios 25%"><strong>75%</strong></div></div>
+                    <div class="data-row"><span>● Inventario</span><strong>75 %</strong></div>
+                    <div class="data-row"><span>● Servicios</span><strong>25 %</strong></div>
+                </article>
+                <article class="dash-card">
+                    <h3>Comparativa interanual</h3>
+                    <p class="positive">+20 %</p><p>Vendiste $ 2.080 más que en junio del año anterior.</p>
+                    <div class="data-row"><span>Junio actual</span><strong>$ 12.480</strong></div><div class="track"><i style="width:100%"></i></div>
+                    <div class="data-row"><span>Junio anterior</span><strong>$ 10.400</strong></div><div class="track muted"><i style="width:83%"></i></div>
+                </article>
+                <article class="dash-card">
+                    <h3>Productividad por usuario</h3>
+                    <p>Ventas por vendedor y cajero</p>
+                    @foreach (var row in productivity)
+                    {
+                        <div class="data-row"><span>@row.Name</span><strong>@row.Value</strong></div><div class="track"><i style="@($"width:{row.Percent}%")"></i></div>
+                    }
+                </article>
+                @foreach (var ranking in rankings)
+                {
+                    <article class="dash-card">
+                        <h3>@ranking.Title</h3>
+                        <ol class="ranking">
+                            @foreach (var row in ranking.Rows)
+                            {
+                                <li><div class="data-row"><span>@row.Name</span><strong>@row.Value</strong></div><div class="track"><i style="@($"width:{row.Percent}%")"></i></div></li>
+                            }
+                        </ol>
+                    </article>
+                }
+                <article class="dash-card forecast">
+                    <h3>Predicción de stock mínimo</h3>
+                    <strong class="positive">4 días</strong>
+                    <p>Con 8 lectores disponibles y una salida media de 2 al día, la bodega principal podría quedarse sin lectores en cuatro días.</p>
+                    <small>Mínimo configurado · 12 unidades</small>
+                </article>
+                <article class="dash-card strategy">
+                    <h3>Estrategias de negocio</h3>
+                    <strong>Prioriza la reposición</strong>
+                    <p>Confirma la entrega de impresoras y añade lectores al pedido. Para volver al mínimo de hoy necesitas 4 lectores adicionales.</p>
+                </article>
+            </div>
+            <details class="modules">
+                <summary>Explorar todos los módulos</summary>
+                <div class="module-grid">
+                    @foreach (var group in modules)
+                    {
+                        <article><h3>@group.Name</h3><p>@string.Join(" · ", group.Items)</p></article>
+                    }
+                </div>
+            </details>
+            <p class="prototype-note">Prototipo de EasyMarket Systems con datos ficticios.</p>
+        </section>
+    </div>
+    <footer class="landing-footer"><span>EasyMarket Systems</span><div><a href="#inicio">Volver al inicio ↑</a><a href="/login">Iniciar sesión →</a></div></footer>
+</div>
+
+@code {
+    private ElementReference panelFrame;
+    private IJSObjectReference? motion;
+    private readonly string motionId = Guid.NewGuid().ToString("N");
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        motion = await JS.InvokeAsync<IJSObjectReference>("import", "./landing-motion.js");
+        await motion.InvokeVoidAsync("attach", panelFrame, motionId);
+    }
+    public async ValueTask DisposeAsync()
+    {
+        if (motion is null) return;
+        await motion.InvokeVoidAsync("detach", motionId);
+        await motion.DisposeAsync();
+    }
+    private static readonly System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.GetCultureInfo("es-EC");
+    private sealed record Metric(string Name, string Unit, string Description, int[] Values);
+    private sealed record Row(string Name, string Value, int Percent = 0);
+    private readonly string[] months = ["Ene", "Feb", "Mar", "Abr", "May", "Jun"];
+    private readonly Metric[] metrics = [
+        new("Ventas", "USD", "Compara tus ventas mes a mes. En junio vendiste $ 2.080 más que en mayo.", [4500, 6100, 5600, 8300, 10400, 12480]),
+        new("Inventario", "unidades", "Explora la evolución de las unidades disponibles. En junio tienes 90 unidades más que en mayo.", [810, 940, 890, 1030, 1170, 1260]),
+        new("Facturación", "facturas", "Compara los documentos emitidos. En junio se emitieron 52 facturas más que en mayo.", [105, 142, 136, 208, 260, 312])
+    ];
+    private Metric selected = default!;
+    private int animationVersion;
+    private int? activeAlert = 0;
+    private void SelectMetric(Metric metric) { selected = metric; animationVersion++; }
+    private void Replay() => animationVersion++;
+    private void ToggleAlert(int index) => activeAlert = activeAlert == index ? null : index;
+    protected override void OnInitialized() => selected = metrics[0];
+    private readonly (string Title, string[] Messages)[] alerts = [
+        ("Críticas · 1", ["Impresoras térmicas agotadas en la bodega principal. Revisa el pedido de reposición."]),
+        ("Advertencias · 2", ["Los lectores de códigos están por debajo del mínimo configurado.", "Las balanzas están próximas al mínimo de stock."]),
+        ("Informativas · 3", ["Consulta los movimientos recientes desde el portal.", "Revisa las compras registradas en junio.", "Consulta el resumen de facturación del mes."])
+    ];
+    private readonly (string Name, string Value, string Description)[] kpis = [
+        ("Ventas facturadas", "$ 12.480", "Total del mes"),
+        ("Venta de inventario", "$ 9.360", "Bienes inventariables"),
+        ("Ingresos por servicios", "$ 3.120", "Servicios e intangibles"),
+        ("Compras registradas", "$ 7.680", "Ingresos operativos"),
+        ("Margen estimado", "$ 4.800", "Ventas menos compras"),
+        ("Alertas IA", "2", "Riesgo de desabastecimiento")
+    ];
+    private readonly Row[] finance = [new("Ventas", "$ 12.480", 100), new("Compras", "$ 7.680", 62), new("Margen estimado", "$ 4.800", 38)];
+    private readonly Row[] productivity = [new("Ana · Ventas", "$ 5.240", 100), new("Luis · Ventas", "$ 4.160", 79), new("Daniela · Caja", "$ 3.080", 59)];
+    private readonly (string Title, Row[] Rows)[] rankings = [
+        ("Los 5 productos más vendidos", [new("Impresoras térmicas", "$ 3.000", 100), new("Lectores de códigos", "$ 2.100", 70), new("Cajas registradoras", "$ 1.600", 53), new("Balanzas", "$ 1.200", 40), new("Etiquetas", "$ 640", 21)]),
+        ("Los 5 servicios más vendidos", [new("Instalación", "$ 1.050", 100), new("Mantenimiento", "$ 800", 76), new("Soporte técnico", "$ 590", 56), new("Capacitación", "$ 400", 38), new("Configuración", "$ 280", 27)])
+    ];
+    private readonly (string Name, string[] Items)[] modules = [
+        ("Operación comercial", ["Relaciones comerciales", "Ventas y caja", "Inventario y bodegas", "Compras"]),
+        ("Finanzas", ["Contabilidad y finanzas", "Facturación electrónica", "Estudio contable", "Auditoría forense"]),
+        ("Administración", ["Inicio", "Alertas", "Reportería", "Seguridad", "Configuración"])
+    ];
+}

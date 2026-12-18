@@ -26,12 +26,11 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
     public async Task ConfigureSupervisorPinAsync(Guid userId, string? pinHash, CancellationToken cancellationToken = default)
     {
         var company = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("Seleccione una empresa activa.");
-        var eligible = await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(user => user.Id == userId
+        var eligible = await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(user => user.Id == userId && user.IsActive
             && user.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive)
             && user.UserRoles.Any(link => link.Role.IsActive && (link.Role.EmpresaId == null || link.Role.EmpresaId == company)
-                && link.Role.Name == SecurityRoleNames.Supervisor
                 && link.Role.RolePermissions.Any(p => p.PermisoId == SecurityPermissions.SeguridadAprobarAcciones)), cancellationToken);
-        if (!eligible) throw new InvalidOperationException("El usuario no tiene el rol Supervisor en esta empresa.");
+        if (!eligible) throw new InvalidOperationException("El usuario no tiene permiso de aprobación activo en esta empresa.");
         var record = await dbContext.EmpresaSupervisorPins.SingleOrDefaultAsync(x => x.EmpresaId == company && x.UsuarioSupervisorId == userId, cancellationToken);
         if (pinHash is null)
         {
@@ -406,6 +405,16 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         }
 
         var roleEntities = await ResolveRolesAsync(user.Roles, cancellationToken);
+        var rolesChanged = !ActiveRoleIds(entity).SetEquals(roleEntities.Select(role => role.Id));
+        var companiesChanged = !existingCompanies.SetEquals(requestedCompanies)
+            || entity.EmpresasAcceso.Any(link => !link.IsActive)
+            || entity.EmpresasAcceso.Any(link => link.IsDefault != (user.EmpresasAcceso.Count == 0
+                ? link.EmpresaId == ResolveEmpresaId(user.EmpresaId)
+                : user.EmpresasAcceso.Any(x => x.EmpresaId == link.EmpresaId && x.IsDefault)));
+        var credentialsChanged = entity.UserName != user.UserName || entity.Email != user.Email
+            || entity.PasswordHash != user.PasswordHash || entity.IsActive != user.IsActive
+            || entity.BloqueadoManualmente != user.BloqueadoManualmente || entity.PersonaId != user.PersonaId
+            || entity.EmpresaId != ResolveEmpresaId(user.EmpresaId);
 
         entity.PersonaId = user.PersonaId;
         entity.EmpresaId = ResolveEmpresaId(user.EmpresaId);
@@ -417,11 +426,12 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         entity.PasswordHash = user.PasswordHash;
         entity.IsActive = user.IsActive;
         entity.BloqueadoManualmente = user.BloqueadoManualmente;
-        entity.TokensInvalidosDesde = DateTimeOffset.UtcNow;
-        RemoveRoleAssignmentsForActiveEmpresa(entity);
-        entity.EmpresasAcceso.Clear();
+        if (rolesChanged || companiesChanged || credentialsChanged)
+            entity.TokensInvalidosDesde = DateTimeOffset.UtcNow;
+        if (rolesChanged) RemoveRoleAssignmentsForActiveEmpresa(entity);
+        if (companiesChanged) entity.EmpresasAcceso.Clear();
 
-        foreach (var role in roleEntities)
+        foreach (var role in rolesChanged ? roleEntities : [])
         {
             entity.UserRoles.Add(new Persistence.Entities.SecurityUserRoleEntity
             {
@@ -434,7 +444,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
             ? [new UserEmpresaAcceso(entity.EmpresaId, string.Empty, null, string.Empty, "1", true, true)]
             : user.EmpresasAcceso;
 
-        foreach (var empresa in accessCompanies)
+        foreach (var empresa in companiesChanged ? accessCompanies : [])
         {
             entity.EmpresasAcceso.Add(new Persistence.Entities.SecurityUserEmpresaEntity
             {
@@ -459,6 +469,8 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         }
 
         var roleEntities = await ResolveRolesAsync(roles, cancellationToken);
+        if (ActiveRoleIds(entity).SetEquals(roleEntities.Select(role => role.Id)))
+            return await GetByIdAsync(entity.Id, cancellationToken);
         RemoveRoleAssignmentsForActiveEmpresa(entity);
         entity.TokensInvalidosDesde = DateTimeOffset.UtcNow;
 
@@ -721,6 +733,13 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
     }
 
     /// <summary>Reemplaza roles globales y del tenant activo, preservando perfiles personalizados de las otras empresas asociadas al usuario.</summary>
+    private HashSet<Guid> ActiveRoleIds(Persistence.Entities.SecurityUserEntity user)
+    {
+        var empresaId = tenantContextAccessor.EmpresaId ?? user.EmpresaId;
+        return user.UserRoles.Where(link => link.Role.EmpresaId is null || link.Role.EmpresaId == empresaId)
+            .Select(link => link.RoleId).ToHashSet();
+    }
+
     private void RemoveRoleAssignmentsForActiveEmpresa(Persistence.Entities.SecurityUserEntity user)
     {
         var empresaId = tenantContextAccessor.EmpresaId ?? user.EmpresaId;

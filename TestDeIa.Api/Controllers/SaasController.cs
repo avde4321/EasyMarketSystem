@@ -36,7 +36,7 @@ public sealed class SaasController(TestDeIaDbContext dbContext) : ControllerBase
     {
         var plans = await dbContext.SaasPlanes
             .AsNoTracking()
-            .Where(plan => plan.EsActivo)
+            .Where(plan => plan.EsActivo && plan.Id != 3) // Enterprise histórico: no comercializable.
             .OrderBy(plan => plan.Id)
             .Select(plan => new SaasPlanResponse(
                 plan.Id,
@@ -47,7 +47,8 @@ public sealed class SaasController(TestDeIaDbContext dbContext) : ControllerBase
                 plan.PermiteModuloSRI,
                 plan.PermiteModuloKardexAvanzado,
                 plan.PrecioMensual,
-                plan.EsActivo))
+                plan.EsActivo,
+                plan.PermiteMultiempresa))
             .ToArrayAsync(cancellationToken);
 
         return Ok(plans);

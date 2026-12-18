@@ -1145,10 +1145,10 @@ public sealed class EfInventarioRepository : IInventarioRepository
         return true;
     }
 
-    public async Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<ConteoInventarioResponse?> AprobarConteoInventarioAsync(Guid id, Guid autorizadoPor, CancellationToken cancellationToken = default)
     {
         var empresaId = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("No existe una empresa activa.");
-        var userId = tenantContextAccessor.UserId ?? throw new InvalidOperationException("No se pudo identificar al usuario aprobador.");
+        if (tenantContextAccessor.UserId is null || autorizadoPor == Guid.Empty) throw new InvalidOperationException("No se pudo identificar al usuario aprobador.");
         if (empresaId == Guid.Empty) throw new InvalidOperationException("La empresa activa no es válida.");
         await ExecuteWithConcurrencyRetryAsync(async token =>
         {
@@ -1173,7 +1173,7 @@ public sealed class EfInventarioRepository : IInventarioRepository
             }
             count.Estado = "Aprobado";
             count.FechaAprobacion = DateTimeOffset.UtcNow;
-            count.UsuarioAprobacionId = userId;
+            count.UsuarioAprobacionId = autorizadoPor;
         }, $"aprobar conteo inventario {id}", cancellationToken);
         return await GetConteoInventarioAsync(id, cancellationToken);
     }

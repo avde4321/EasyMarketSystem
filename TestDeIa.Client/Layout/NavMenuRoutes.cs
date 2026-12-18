@@ -27,6 +27,7 @@ public static class NavMenuRoutes
         ("reporteria/ventas", "reporteria"), ("reporteria/compras-ventas", "reporteria"),
         ("reporteria/analitica-predictiva", "reporteria"),
         ("usuarios", "seguridad"), ("seguridad/roles", "seguridad"), ("seguridad/auditoria", "seguridad"),
+        ("seguridad/auditoria-forense", "seguridad"),
         ("empresa", "configuracion"), ("empresa/certificados", "configuracion"),
         ("empresa/numeracion", "configuracion"), ("empresa/correo-smtp", "configuracion"),
         ("empresa/whatsapp", "configuracion"), ("configuracion/planes-suscripcion", "configuracion"),

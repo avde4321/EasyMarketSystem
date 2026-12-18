@@ -11,7 +11,7 @@ public sealed class NavMenuRoutesTests
     [InlineData("retenciones/aplicar/123#detalle", "compras", "retenciones/aplicar")]
     [InlineData("empresa/whatsapp", "configuracion", "empresa/whatsapp")]
     [InlineData("reporteria/analitica-predictiva", "reporteria", "reporteria/analitica-predictiva")]
-    [InlineData("seguridad/auditoria-forense", null, null)]
+    [InlineData("seguridad/auditoria-forense", "seguridad", "seguridad/auditoria-forense")]
     [InlineData("", null, null)]
     public void ResolvesTheMostSpecificMenuRoute(string path, string? group, string? match)
     {

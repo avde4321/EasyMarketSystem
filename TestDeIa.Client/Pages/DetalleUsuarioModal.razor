@@ -63,7 +63,7 @@
                         </label>
                     }
                 </div>
-                @if (SelectedRoles.Contains(SecurityRoleNames.Supervisor))
+                @if (Roles.Any(role => SelectedRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase) && role.Permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones)))
                 {
                     <SupervisorPinField Value="SupervisorPin" ValueChanged="SupervisorPinChanged" />
                 }

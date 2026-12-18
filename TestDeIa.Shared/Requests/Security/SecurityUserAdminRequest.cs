@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace TestDeIa.Shared.Requests.Security;
 
-public sealed class SecurityUserAdminRequest
+public sealed class SecurityUserAdminRequest : IValidatableObject
 {
     [Required(ErrorMessage = "El tipo de identificacion es obligatorio.")]
     [StringLength(30, ErrorMessage = "El tipo de identificacion no puede superar 30 caracteres.")]
@@ -38,6 +38,8 @@ public sealed class SecurityUserAdminRequest
     public string? Password { get; set; }
 
     public string? SupervisorPin { get; set; }
+    // Solo ayuda a validar el formulario; el servidor verifica la identidad existente al actualizar.
+    public bool EditandoIdentidadInterna { get; set; }
 
     [Required(ErrorMessage = "Debe seleccionar al menos un rol.")]
     public IReadOnlyCollection<string> Roles { get; set; } = [];
@@ -45,5 +47,22 @@ public sealed class SecurityUserAdminRequest
     public IReadOnlyCollection<Guid> PuntoEmisionIds { get; set; } = [];
 
     public bool IsActive { get; set; } = true;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var tipo = TestDeIa.Shared.Sri.SriCatalogCodes.NormalizeTipoIdentificacionCode(TipoIdentificacion);
+        var numero = Identificacion?.Trim() ?? string.Empty;
+        // El backend solo acepta conservar ADMIN en la cuenta interna histórica; nunca para crear usuarios.
+        if (tipo is "04" or "05" && !(EditandoIdentidadInterna && tipo == "05" && numero == "ADMIN") &&
+            (numero.Length != (tipo == "04" ? 13 : 10) || numero.Any(c => c is < '0' or > '9')))
+        {
+            yield return new ValidationResult(
+                tipo == "04" ? "El RUC debe tener 13 dígitos sin letras ni separadores."
+                             : "La cédula debe tener 10 dígitos sin letras ni separadores.",
+                [nameof(Identificacion)]);
+        }
+        if (tipo == "06" && numero.Length < 3)
+            yield return new ValidationResult("El pasaporte debe tener al menos 3 caracteres.", [nameof(Identificacion)]);
+    }
 }
 

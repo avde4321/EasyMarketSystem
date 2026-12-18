@@ -31,6 +31,19 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
         return company;
     }
 
+    private async Task<Guid> BillingCompanyAsync(Guid company, CancellationToken ct)
+    {
+        var principal = await db.SaasSuscripciones.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.EmpresaId == company).Select(x => x.SuscripcionPrincipalId).SingleOrDefaultAsync(ct);
+        if (principal is null) return company;
+        var root = await db.SaasSuscripciones.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(x => x.Id == principal && x.SuscripcionPrincipalId == null, ct);
+        var actor = tenant.UserId;
+        if (!await db.SecurityUserEmpresas.IgnoreQueryFilters().AnyAsync(x => x.EmpresaId == root.EmpresaId && x.SecurityUserId == actor, ct))
+            throw new UnauthorizedAccessException("Gestiona el pago desde la empresa principal con un usuario autorizado en ella.");
+        return root.EmpresaId;
+    }
+
     /// <summary>Consulta solo la suscripción y pagos SaaS de la empresa autenticada; el bypass existe para leer sus registros aun si el tenant-filter del contexto no está inicializado.</summary>
     public async Task<SaasBillingPortalResponse> ObtenerPortalAsync(CancellationToken cancellationToken = default)
     {
@@ -38,7 +51,8 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
         var subscription = await db.SaasSuscripciones.IgnoreQueryFilters().AsNoTracking().Where(x => x.EmpresaId == company)
             .OrderByDescending(x => x.FechaInicio).Select(x => new { x.SaasPlanId, PlanNombre = x.Plan.Nombre, x.EstadoSuscripcion,
                 x.FechaInicio, x.FechaVencimiento, PlanActivo = x.Plan.EsActivo }).FirstOrDefaultAsync(cancellationToken);
-        var query = db.SaasPagoRegistros.IgnoreQueryFilters().AsNoTracking().Where(x => x.EmpresaId == company);
+        var billingCompany = await BillingCompanyAsync(company, cancellationToken);
+        var query = db.SaasPagoRegistros.IgnoreQueryFilters().AsNoTracking().Where(x => x.EmpresaId == billingCompany);
         var pending = await query.Where(x => x.EstadoPago == EstadoPagoSaas.Pendiente).OrderByDescending(x => x.FechaPago).ThenBy(x => x.Id)
             .Take(10).Select(x => new SaasPagoResponse(x.Id, x.EmpresaId, x.SaasPlanId, x.Monto, x.FechaPago,
                 x.MetodoPago.ToString(), x.EstadoPago.ToString(), x.ComprobanteReferencia, x.FechaConfirmacion, x.FechaPagoInformada, x.PeriodoMeses)).ToArrayAsync(cancellationToken);
@@ -55,7 +69,7 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
     public async Task<SaasCheckoutResponse> PrepararCheckoutAsync(int saasPlanId, CancellationToken cancellationToken = default)
     {
         await EnsureMemberAsync(cancellationToken);
-        if (!await db.SaasPlanes.AsNoTracking().AnyAsync(x => x.Id == saasPlanId && x.EsActivo, cancellationToken))
+        if (!await db.SaasPlanes.AsNoTracking().AnyAsync(x => x.Id == saasPlanId && x.EsActivo && x.Id != 3, cancellationToken))
             throw new SaasBillingException("El plan no está disponible.");
         // No se simula dinero ni se recoge información de tarjeta sin proveedor contratado.
         return new SaasCheckoutResponse(false, "El pago con tarjeta aún no está habilitado. Puedes registrar una transferencia para revisión administrativa. No se ha realizado ningún cobro.");
@@ -66,7 +80,8 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
     {
         ArgumentNullException.ThrowIfNull(dto);
         Validator.ValidateObject(dto, new ValidationContext(dto), true);
-        var empresaId = tenant.EmpresaId ?? throw new UnauthorizedAccessException("Selecciona la empresa del pago.");
+        var selectedCompany = await EnsureMemberAsync(cancellationToken);
+        var empresaId = await BillingCompanyAsync(selectedCompany, cancellationToken);
         var actor = tenant.UserId ?? throw new UnauthorizedAccessException("Se requiere una sesión autenticada.");
         var reference = string.Concat(dto.ComprobanteReferencia.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
         var todayEcuador = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime.AddHours(-5));
@@ -89,7 +104,7 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
                     throw new SaasBillingException("La referencia ya fue registrada con otro monto, período o plan.");
                 return Map(existing);
             }
-            var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.SaasPlanId && x.EsActivo, cancellationToken)
+            var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.SaasPlanId && x.EsActivo && x.Id != 3, cancellationToken)
                 ?? throw new SaasBillingException("El plan no está disponible.");
             if (plan.PrecioMensual <= 0)
                 throw new SaasBillingException("Este plan requiere una cotización comercial antes de registrar el pago.");
@@ -141,6 +156,12 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
                 var subscriptions = await db.SaasSuscripciones.IgnoreQueryFilters().Where(x => x.EmpresaId == empresaId).Take(2).ToListAsync(ct);
                 if (subscriptions.Count > 1)
                     throw new SaasBillingException("La empresa tiene más de una suscripción configurada. Corrige ese dato antes de aprobar el pago.");
+                if (subscriptions.FirstOrDefault()?.SuscripcionPrincipalId is not null)
+                    throw new SaasBillingException("Registra el pago en la empresa principal.");
+                var children = subscriptions.Count == 0 ? [] : await db.SaasSuscripciones.IgnoreQueryFilters()
+                    .Where(x => x.SuscripcionPrincipalId == subscriptions[0].Id).ToListAsync(ct);
+                if (children.Count > 0 && !plan.PermiteMultiempresa)
+                    throw new SaasBillingException("No puedes pasar a un plan de una empresa mientras existan empresas vinculadas.");
                 var users = await db.SecurityUserEmpresas.IgnoreQueryFilters().CountAsync(x => x.EmpresaId == empresaId, ct);
                 var points = await db.EmpresaPuntosEmision.IgnoreQueryFilters().CountAsync(x => x.EmpresaEmisoraId == empresaId, ct);
                 if ((plan.LimiteUsuarios > 0 && users > plan.LimiteUsuarios) || (plan.LimiteSucursales > 0 && points > plan.LimiteSucursales))
@@ -164,6 +185,13 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
                 subscription.FacturasEmitidasMesActual = 0;
                 subscription.ContadorFacturasPeriodo = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
                 subscription.FechaReinicioCupo = now;
+                foreach (var child in children)
+                {
+                    child.SaasPlanId = subscription.SaasPlanId;
+                    child.EstadoSuscripcion = subscription.EstadoSuscripcion;
+                    child.FechaInicio = subscription.FechaInicio;
+                    child.FechaVencimiento = subscription.FechaVencimiento;
+                }
                 if (esNuevaSuscripcion)
                     db.SaasSuscripciones.Add(subscription);
                 auditDetail = esNuevaSuscripcion

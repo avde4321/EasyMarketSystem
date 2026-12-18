@@ -9,6 +9,11 @@ public sealed class SecurityUserResponse
     public string PersonaIdentificacion { get; set; } = string.Empty;
 
     public string PersonaNombre { get; set; } = string.Empty;
+    public bool PuedeEditarDatosPersonales { get; set; }
+    public string TipoIdentificacion { get; set; } = string.Empty;
+    public string? Telefono { get; set; }
+    public string? Direccion { get; set; }
+    public bool IdentidadInterna { get; set; }
 
     public string UserName { get; set; } = string.Empty;
 

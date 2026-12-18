@@ -130,9 +130,17 @@ public sealed class SecurityUsuariosAdminController : ControllerBase
             IsActive = request.IsActive
         };
 
-        SecurityUserResponse? result = id.HasValue
-            ? await securityManagementUseCase.UpdateUserAsync(id.Value, mappedRequest, cancellationToken)
-            : await securityManagementUseCase.CreateUserAsync(mappedRequest, cancellationToken);
+        SecurityUserResponse? result;
+        try
+        {
+            result = id.HasValue
+                ? await securityManagementUseCase.UpdateUserAsync(id.Value, mappedRequest, cancellationToken)
+                : await securityManagementUseCase.CreateUserAsync(mappedRequest, cancellationToken);
+        }
+        catch (InvalidOperationException exception) when (exception is not TestDeIa.Application.Common.SaaSQuotaExceededException)
+        {
+            return BadRequest(new { message = exception.Message });
+        }
 
         if (result is null)
         {

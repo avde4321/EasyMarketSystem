@@ -18,4 +18,6 @@ public interface IPersonaRepository
     Task<Persona> CreateAsync(Persona persona, CancellationToken cancellationToken = default);
 
     Task<Persona?> UpdateAsync(Persona persona, CancellationToken cancellationToken = default);
+    Task<Persona?> GetForSecurityUserAsync(Guid userId, Guid personaId, CancellationToken cancellationToken = default);
+    Task<Persona?> UpdateForSecurityUserAsync(Guid userId, Persona persona, CancellationToken cancellationToken = default);
 }

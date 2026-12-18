@@ -4,7 +4,7 @@
 
 <div class="nav-shell @(IsCollapsed ? "is-collapsed" : string.Empty)">
     <div class="brand-row">
-        <a class="brand" href="">
+        <a class="brand" href="dashboard">
             <img class="brand-mark-image @(CompanyLogoDataUrl is null ? string.Empty : "tenant-brand-mark")"
                  src="@(CompanyLogoDataUrl ?? "brand/easymarket-mark.svg")"
                  alt="@(CompanyName ?? "EasyMarket Systems")" />
@@ -826,6 +826,14 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                                    <Authorized>
+                                        <NavLink class="@SubLinkClass("seguridad/auditoria-forense")" Match="NavLinkMatch.All" href="seguridad/auditoria-forense" title="Auditoría forense">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-width="1.8" /></svg></span>
+                                            <span class="nav-text">Auditoría forense</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
                             </div>
                         </div>
                     </section>
@@ -947,13 +955,17 @@
                     </NavLink>
                 </Authorized>
             </AuthorizeView>
-            <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
-                <Authorized>
+            <AuthorizeView Policy="@SecurityPolicyNames.UsuariosAdministrar">
+                <NotAuthorized>
+                <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
+                <Authorized Context="standaloneForensicAuth">
                     <NavLink class="nav-link" href="seguridad/auditoria-forense" title="Auditoría forense">
                         <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" class="icon-svg"><path d="M12 3.8 19 6v5.4c0 4.2-2.7 7.6-7 9-4.3-1.4-7-4.8-7-9V6l7-2.2Z" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8" /></svg></span>
                         <span class="nav-text">Auditoría forense</span>
                     </NavLink>
                 </Authorized>
+                </AuthorizeView>
+                </NotAuthorized>
             </AuthorizeView>
         </div>
 
@@ -988,7 +1000,7 @@
     private string? expandedGroup;
     private bool isPlatformOwner;
     private bool wasCollapsed;
-    private string HomeHref => isPlatformOwner ? "mi-empresa/dashboard" : string.Empty;
+    private string HomeHref => isPlatformOwner ? "mi-empresa/dashboard" : "dashboard";
 
     protected override async Task OnInitializedAsync()
     {

@@ -251,17 +251,32 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     private async Task<SecurityUserResponse?> UpdateUserCoreAsync(Guid id, SecurityUserRequest request, CancellationToken cancellationToken)
     {
-        await ValidateCatalogValuesAsync(request, cancellationToken);
-        var tipoIdentificacion = SriCatalogCodes.NormalizeTipoIdentificacionCode(request.TipoIdentificacion)
-            ?? throw new InvalidOperationException("El tipo de identificacion del usuario no coincide con el catalogo parametrizado.");
-        EcuadorIdentificationValidator.EnsureValid(tipoIdentificacion, request.Identificacion, "el usuario");
+        var current = await securityUserRepository.GetByIdAsync(id, cancellationToken);
+        if (current is null) return null;
+        var currentPersona = await personaRepository.GetForSecurityUserAsync(id, current.PersonaId, cancellationToken)
+            ?? throw new InvalidOperationException("Esta cuenta tiene datos internos protegidos. Usa Perfil para gestionar sus roles y PIN.");
+
+        if (currentPersona.Id == Guid.Parse("33333333-3333-3333-3333-333333333333") &&
+            (request.TipoIdentificacion != currentPersona.TipoIdentificacion || request.Identificacion.Trim() != currentPersona.Identificacion))
+            throw new InvalidOperationException("La identidad interna del administrador no se puede reemplazar desde esta pantalla.");
+        if (tenant.UserId == id && (!request.IsActive || !current.Roles.Order(StringComparer.OrdinalIgnoreCase)
+            .SequenceEqual(request.Roles.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("No puedes desactivar tu propia cuenta ni cambiar tus propios roles.");
+
+        // Public onboarding creates a provisional internal identity, not an SRI document.
+        // Only preserve the existing value; changing it requires a valid catalog document.
+        var keepsInternalIdentity = (currentPersona.TipoIdentificacion == "00" || currentPersona.Id == Guid.Parse("33333333-3333-3333-3333-333333333333"))
+            && request.TipoIdentificacion.Trim() == currentPersona.TipoIdentificacion
+            && string.Equals(currentPersona.Identificacion, request.Identificacion.Trim(), StringComparison.Ordinal);
+        if (!keepsInternalIdentity)
+        {
+            await ValidateCatalogValuesAsync(request, cancellationToken);
+            var tipoIdentificacion = SriCatalogCodes.NormalizeTipoIdentificacionCode(request.TipoIdentificacion)
+                ?? throw new InvalidOperationException("El tipo de identificacion del usuario no coincide con el catalogo parametrizado.");
+            EcuadorIdentificationValidator.EnsureValid(tipoIdentificacion, request.Identificacion, "el usuario");
+        }
         ValidateRequest(request, false);
 
-        var current = await securityUserRepository.GetByIdAsync(id, cancellationToken);
-        if (current is null)
-        {
-            return null;
-        }
         foreach (var empresaId in current.EmpresasAcceso.Select(x => x.EmpresaId).Append(current.EmpresaId).Distinct().Order())
             await quota.BloquearCuotaAsync(empresaId, cancellationToken);
 
@@ -276,10 +291,15 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
             throw new InvalidOperationException("La identificacion pertenece a otra persona. Usa esa persona para agregar el rol de usuario.");
         }
 
-        var currentPersona = await personaRepository.GetByIdAsync(current.PersonaId, cancellationToken)
-            ?? throw new InvalidOperationException("No se encontro la persona asociada al usuario.");
-
-        var updatedPersona = await personaRepository.UpdateAsync(BuildPersona(currentPersona.Id, currentPersona.CreatedAt, request), cancellationToken)
+        var edited = BuildPersona(currentPersona.Id, currentPersona.CreatedAt, request);
+        // El mantenimiento de acceso no debe borrar datos de persona que el formulario no edita.
+        var preserved = new Persona(edited.Id, edited.TipoIdentificacion, edited.Identificacion,
+            edited.RazonSocialONombresCompletos, currentPersona.NombreComercial, edited.DireccionPrincipal,
+            edited.TelefonoCelular, edited.CorreoElectronicoPrincipal, currentPersona.FechaNacimiento,
+            currentPersona.Genero, currentPersona.EsPersonaJuridica, currentPersona.EsEmpresa,
+            currentPersona.RolesPersona, edited.IsActive, currentPersona.CreatedAt, edited.UpdatedAt,
+            currentPersona.RegionCodigo, currentPersona.ProvinciaCodigo, currentPersona.CiudadCodigo, currentPersona.SectorCodigo);
+        var updatedPersona = await personaRepository.UpdateForSecurityUserAsync(id, preserved, cancellationToken)
             ?? throw new InvalidOperationException("No se pudo actualizar la persona del usuario.");
 
         await ValidateRolesAsync(request.Roles, cancellationToken);
@@ -341,11 +361,9 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
     private async Task ConfigureSupervisorAsync(Guid userId, IReadOnlyCollection<string> roles, string? pin, CancellationToken ct)
     {
         var isSupervisor = roles.Any(role => string.Equals(role.Trim(), SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase));
-        if (!isSupervisor)
-        {
-            if (!string.IsNullOrEmpty(pin)) throw new InvalidOperationException("El PIN requiere el rol Supervisor.");
-            return;
-        }
+        // Administrators and custom roles may also hold the approval permission.
+        // The repository validates the effective permission and company membership.
+        if (!isSupervisor && string.IsNullOrEmpty(pin)) return;
         if (pin is not null && (pin.Length is < 6 or > 12 || pin.Any(c => c is < '0' or > '9')))
             throw new InvalidOperationException("El PIN debe contener de 6 a 12 dígitos.");
         await securityUserRepository.ConfigureSupervisorPinAsync(userId, pin is null ? null : passwordHashService.Hash(pin), ct);
@@ -488,6 +506,11 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
             PersonaId = user.PersonaId,
             PersonaIdentificacion = persona?.Identificacion ?? user.UserName,
             PersonaNombre = persona?.RazonSocialONombresCompletos ?? user.DisplayName,
+            PuedeEditarDatosPersonales = persona is not null,
+            TipoIdentificacion = persona?.TipoIdentificacion ?? string.Empty,
+            Telefono = persona?.TelefonoCelular,
+            Direccion = persona?.DireccionPrincipal,
+            IdentidadInterna = persona?.TipoIdentificacion == "00" || user.PersonaId == Guid.Parse("33333333-3333-3333-3333-333333333333"),
             UserName = user.UserName,
             DisplayName = user.DisplayName,
             Email = user.Email,

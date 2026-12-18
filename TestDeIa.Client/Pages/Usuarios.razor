@@ -75,7 +75,10 @@
                                 </td>
                                 <td data-label="Acciones">
                                     <div class="row-actions">
-                                        <button class="ghost-button" @onclick="() => OpenEditModalAsync(user)">Editar</button>
+                                    @if (user.PuedeEditarDatosPersonales)
+                                        {
+                                            <button class="ghost-button" @onclick="() => OpenEditModalAsync(user)">Editar</button>
+                                        }
                                         <button class="ghost-button" @onclick="() => OpenProfileModal(user)">Perfil</button>
                                         <button class="ghost-button" @onclick="() => OpenToggleStateModal(user)">@(user.Estado == SecurityUserEstados.Activo ? "Inactivar" : "Activar")</button>
                                         <button class="ghost-button" @onclick="() => OpenResetPasswordModal(user)">Resetear clave</button>
@@ -232,7 +235,11 @@
                         {
                             <div class="form-field">
                                 <label>Tipo identificacion</label>
-                                <InputSelect class="form-control" @bind-Value="userRequest.TipoIdentificacion">
+                                <InputSelect class="form-control" @bind-Value="userRequest.TipoIdentificacion" disabled="@editingLegacyIdentity">
+                                    @if (editingUserId.HasValue && editingInternalIdentity)
+                                    {
+                                        <option value="00">Identidad interna (provisional)</option>
+                                    }
                                     @foreach (var item in tiposIdentificacion)
                                     {
                                         <option value="@item.Codigo">@item.Nombre</option>
@@ -242,9 +249,13 @@
 
                             <div class="form-field">
                                 <label>Identificacion</label>
+                                @if (userRequest.TipoIdentificacion == "00")
+                                {
+                                    <small>Identidad interna de registro. Puedes conservarla o seleccionar un documento válido.</small>
+                                }
                                 <div class="input-action-row">
-                                    <InputText class="form-control" @bind-Value="userRequest.Identificacion" />
-                                    <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@isSearchingPersona">
+                                    <InputText class="form-control" @bind-Value="userRequest.Identificacion" disabled="@editingLegacyIdentity" />
+                                    <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@(isSearchingPersona || editingLegacyIdentity)">
                                         @(isSearchingPersona ? "Buscando..." : "Buscar")
                                     </button>
                                 </div>
@@ -304,7 +315,7 @@
                             </div>
                         </div>
 
-                        @if (selectedRoles.Contains(SecurityRoleNames.Supervisor))
+                            @if (CanConfigureSupervisorPin(selectedRoles))
                         {
                             <SupervisorPinField @bind-Value="userRequest.SupervisorPin" />
                         }

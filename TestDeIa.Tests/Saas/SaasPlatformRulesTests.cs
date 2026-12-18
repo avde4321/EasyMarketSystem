@@ -20,6 +20,35 @@ namespace TestDeIa.Tests.Saas;
 
 public sealed class SaasPlatformRulesTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AdditionalCompanyRequiresMultiempresaAndSharesExpiry(bool multiempresa)
+    {
+        await using var db = Create();
+        var (company, owner, plan) = await SeedAsync(db);
+        plan.PermiteMultiempresa = multiempresa;
+        await db.SaveChangesAsync();
+        var service = Onboarding(db, plan.Id);
+        await service.AsignarSuscripcionInicialAsync(company.Id, owner.Id, null);
+        var second = new EmpresaEmisoraEntity { Id = Guid.NewGuid(), OwnerUserId = owner.Id, Ruc = "0992222222001" };
+        db.EmpresasEmisoras.Add(second);
+        db.SecurityUserEmpresas.Add(new SecurityUserEmpresaEntity { EmpresaId = second.Id, Empresa = second, SecurityUserId = owner.Id });
+        await db.SaveChangesAsync();
+        if (!multiempresa)
+        {
+            await Assert.ThrowsAsync<SaaSQuotaExceededException>(() => service.AsignarSuscripcionInicialAsync(second.Id, owner.Id, null));
+            Assert.Single(await db.SaasSuscripciones.ToListAsync());
+            return;
+        }
+        await service.AsignarSuscripcionInicialAsync(second.Id, owner.Id, null);
+        var root = await db.SaasSuscripciones.SingleAsync(x => x.EmpresaId == company.Id);
+        var child = await db.SaasSuscripciones.SingleAsync(x => x.EmpresaId == second.Id);
+        Assert.Equal(root.Id, child.SuscripcionPrincipalId);
+        Assert.Equal(root.SaasPlanId, child.SaasPlanId);
+        Assert.Equal(root.FechaVencimiento, child.FechaVencimiento);
+    }
+
     [Fact]
     public async Task OnboardingAssignsOneActiveTrialToExistingAdministratorAndDoesNotRenewItOnRetry()
     {

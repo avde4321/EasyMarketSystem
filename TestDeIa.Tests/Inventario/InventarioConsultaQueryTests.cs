@@ -112,10 +112,15 @@ public sealed class InventarioConsultaQueryTests
         }).ToList();
         await repository.RegistrarConteoInventarioAsync(new TestDeIa.Shared.Requests.Inventario.RegistrarConteoInventarioRequest { ConteoId = opened.Id, Items = counted });
 
-        var approved = await repository.AprobarConteoInventarioAsync(opened.Id);
+        var supervisorId = Guid.NewGuid();
+        var approved = await repository.AprobarConteoInventarioAsync(opened.Id, supervisorId);
 
         Assert.Equal("Aprobado", approved?.Estado);
+        Assert.Equal(supervisorId, approved?.UsuarioAprobacionId);
         Assert.Equal(counted.Count, await fixture.Db.KardexMovimientos.CountAsync(x => x.EmpresaId == fixture.Tenant.EmpresaId && x.Referencia == $"Conteo aprobado {opened.Id}"));
+        var movements = await fixture.Db.KardexMovimientos.Where(x => x.EmpresaId == fixture.Tenant.EmpresaId
+            && x.Referencia == $"Conteo aprobado {opened.Id}").ToListAsync();
+        Assert.All(movements, movement => Assert.Equal(fixture.Tenant.UserId, movement.CreadoPorUsuarioId));
         foreach (var item in counted)
         {
             var stock = await fixture.Db.ProductosBodega.SingleAsync(x => x.EmpresaId == fixture.Tenant.EmpresaId && x.BodegaId == fixture.SelectedWarehouseId && x.ProductoId == item.ProductoId);

@@ -12,14 +12,19 @@
             @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
             <EditForm Model="this" OnValidSubmit="ConfirmAsync">
                 <label>Supervisor
-                    <InputSelect class="form-control" @bind-Value="supervisorId">
+                    <InputSelect class="form-control" @bind-Value="supervisorId" disabled="@loadingList">
                         <option value="">Selecciona un supervisor</option>
                         @foreach (var supervisor in supervisors) { <option value="@supervisor.Id">@supervisor.Nombre</option> }
                     </InputSelect>
                 </label>
+                @if (loadingList) { <p>Cargando usuarios autorizados…</p> }
+                else if (supervisors.Count == 0 && error is null)
+                {
+                    <p>No hay usuarios habilitados. En Seguridad → Usuarios, configura el PIN de autorización de un usuario con permiso para aprobar acciones.</p>
+                }
                 <label>PIN<InputText class="form-control" type="password" inputmode="numeric" autocomplete="off" @bind-Value="pin" /></label>
                 <div class="modal-actions"><button type="button" class="secondary-action" @onclick="OnCancel">Cancelar</button>
-                    <button type="submit" class="primary-action" disabled="@loading">@(loading ? "Validando…" : "Autorizar")</button></div>
+                    <button type="submit" class="primary-action" disabled="@(loading || loadingList || supervisors.Count == 0)">@(loading ? "Validando…" : "Autorizar")</button></div>
             </EditForm>
         </section>
     </div>
@@ -35,14 +40,39 @@
     private string? supervisorId;
     private string pin = string.Empty;
     private bool loading;
-    private bool loaded;
+    private bool wasOpen;
+    private bool loadingList;
+    private int loadVersion;
     private string? error;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!IsOpen || loaded) return;
-        try { supervisors = (await Api.GetSupervisorsAsync()).ToList(); loaded = true; }
-        catch (Exception) { error = "No se pudo cargar la lista de supervisores autorizados."; }
+        if (!IsOpen)
+        {
+            if (wasOpen) loadVersion++;
+            wasOpen = false;
+            loadingList = false;
+            supervisors = [];
+            supervisorId = null;
+            pin = string.Empty;
+            error = null;
+            return;
+        }
+        if (wasOpen) return;
+        wasOpen = true;
+        var version = ++loadVersion;
+        loadingList = true;
+        error = null;
+        try
+        {
+            var result = (await Api.GetSupervisorsAsync()).ToList();
+            if (version == loadVersion) supervisors = result;
+        }
+        catch (Exception)
+        {
+            if (version == loadVersion) error = "No se pudo cargar la lista de usuarios autorizados.";
+        }
+        finally { if (version == loadVersion) loadingList = false; }
     }
 
     private async Task ConfirmAsync()

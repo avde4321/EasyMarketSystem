@@ -44,13 +44,14 @@ public sealed class SaasPlanEntityConfiguration : IEntityTypeConfiguration<SaasP
             new SaasPlanEntity
             {
                 Id = 2,
-                Nombre = "Pro",
+                Nombre = "Business",
                 LimiteFacturasMensuales = 1000,
                 LimiteUsuarios = 15,
                 LimiteSucursales = 5,
                 PermiteModuloSRI = true,
                 PermiteModuloKardexAvanzado = true,
-                PrecioMensual = 79.99m,
+                PermiteMultiempresa = true,
+                PrecioMensual = 89.99m,
                 EsActivo = true
             },
             new SaasPlanEntity
@@ -63,6 +64,7 @@ public sealed class SaasPlanEntityConfiguration : IEntityTypeConfiguration<SaasP
                 PermiteModuloSRI = true,
                 PermiteModuloKardexAvanzado = true,
                 PrecioMensual = 0m,
+                // Conserva las suscripciones históricas; no se ofrece en el catálogo comercial.
                 EsActivo = true
             });
     }

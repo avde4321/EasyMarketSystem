@@ -9,4 +9,5 @@ public sealed record SaasPlanResponse(
     bool PermiteModuloSRI,
     bool PermiteModuloKardexAvanzado,
     decimal PrecioMensual,
-    bool EsActivo);
+    bool EsActivo,
+    bool PermiteMultiempresa = false);

@@ -15,6 +15,7 @@ public sealed class SaasPublicController(ITenantOnboardingService onboarding) : 
     [AllowAnonymous]
     [EnableRateLimiting(SecurityRateLimitPolicyNames.PublicRegistration)]
     [HttpPost("register")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Register(PublicTenantRegisterDto dto, CancellationToken cancellationToken)
     {
         try { return Ok(await onboarding.RegistrarPublicoAsync(dto, cancellationToken)); }

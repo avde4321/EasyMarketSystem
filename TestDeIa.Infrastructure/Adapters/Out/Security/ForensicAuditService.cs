@@ -47,6 +47,15 @@ public sealed class ForensicAuditService(
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task CreateCurrentSupervisorPinAsync(string pin, CancellationToken ct)
+    {
+        var company = currentUser.GetRequiredEmpresaId();
+        var user = currentUser.GetRequiredUserId();
+        if (await db.EmpresaSupervisorPins.AnyAsync(x => x.EmpresaId == company && x.UsuarioSupervisorId == user, ct))
+            throw new InvalidOperationException("Ya tienes un PIN configurado. Usa Actualizar PIN para reemplazarlo.");
+        await SetCurrentSupervisorPinAsync(pin, ct);
+    }
+
     public async Task SetCurrentSupervisorPinAsync(string pin, CancellationToken ct)
     {
         ValidatePinFormat(pin);

@@ -33,7 +33,7 @@ else
             allowed = true;
             return;
         }
-        if (!authenticated || path.Equals("empresa", StringComparison.OrdinalIgnoreCase) ||
+        if (!authenticated || string.IsNullOrEmpty(path) || path.Equals("empresa", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("subscription-expired", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("register-tenant", StringComparison.OrdinalIgnoreCase) || path.Equals("registro", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("login", StringComparison.OrdinalIgnoreCase) || path.Equals("logout", StringComparison.OrdinalIgnoreCase))
@@ -68,7 +68,7 @@ else
                 // no quedó validado; volver a configurar/seleccionar la empresa propia.
                 Navigation.NavigateTo("/empresa?origen=erp", replace: true);
             }
-            else if (string.IsNullOrEmpty(path))
+            else if (string.IsNullOrEmpty(path) || path.Equals("dashboard", StringComparison.OrdinalIgnoreCase))
                 allowed = true;
             else
                 Navigation.NavigateTo("/", replace: true);

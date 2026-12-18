@@ -45,6 +45,22 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
     [HttpGet("supervisors")]
     public async Task<IActionResult> Supervisors(CancellationToken ct) => Ok(await service.GetSupervisorsAsync(ct));
 
+    [HttpPost("supervisor-pin/generate")]
+    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GeneratePin(CancellationToken ct)
+    {
+        var pin = TestDeIa.Shared.Security.SupervisorPinGenerator.Generate();
+        try
+        {
+            await service.CreateCurrentSupervisorPinAsync(pin, ct);
+            return Ok(new { pin });
+        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
+    }
+
     [HttpPost("validate-pin")]
     public async Task<IActionResult> ValidatePin(AutorizarAccionRequest request, CancellationToken ct)
     {
@@ -54,7 +70,7 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
             return Ok(new { Id = supervisor.SupervisorId, supervisor.Nombre });
         }
         catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
-        catch (UnauthorizedAccessException) { return Unauthorized(new { message = "PIN inválido o supervisor sin acceso activo a esta empresa." }); }
+        catch (UnauthorizedAccessException) { return BadRequest(new { message = "PIN inválido o supervisor sin acceso activo a esta empresa." }); }
     }
 
     [HttpGet]

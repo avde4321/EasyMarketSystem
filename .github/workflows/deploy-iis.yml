@@ -163,6 +163,7 @@ jobs:
         env:
           EASYMARKET_API_HEALTH_URL: ${{ vars.EASYMARKET_API_HEALTH_URL }}
           EASYMARKET_CLIENT_HEALTH_URL: ${{ vars.EASYMARKET_CLIENT_HEALTH_URL }}
+          EASYMARKET_RELEASE_SHA: ${{ github.sha }}
         run: |
           $scriptPath = Join-Path $env:RUNNER_TEMP 'easymarket-release\deploy\Deploy-IisRelease.ps1'
           if (-not (Test-Path -LiteralPath $scriptPath)) {

@@ -45,14 +45,14 @@ public sealed partial class TenantOnboardingService
                     || await db.EmpresasEmisoras.IgnoreQueryFilters().AsNoTracking().AnyAsync(x => x.Ruc == dto.Ruc, cancellationToken))
                     throw new PublicTenantRegistrationException("No es posible registrar estos datos. Revisa si ya tienes una cuenta o contacta al administrador.");
 
-                var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.PlanId && x.EsActivo, cancellationToken)
+                var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.PlanId && x.EsActivo && x.Id != 3, cancellationToken)
                     ?? throw new PublicTenantRegistrationException("El plan seleccionado no está disponible.");
                 var role = await db.SecurityRoles.AsNoTracking().SingleOrDefaultAsync(
                     x => x.NormalizedName == SecurityRoleNames.AdministradorEmpresa.ToUpperInvariant() && x.IsActive, cancellationToken)
                     ?? throw new InvalidOperationException("Debe aplicar la migración de auto-registro antes de habilitarlo.");
                 var permissions = await db.Set<SecurityRolPermisoEntity>().AsNoTracking()
                     .Where(x => x.RoleId == role.Id).Select(x => x.PermisoId).ToArrayAsync(cancellationToken);
-                if (permissions.Length == 0 || permissions.Contains(SecurityPermissions.CatalogosAdministrar))
+                if (!permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones) || permissions.Contains(SecurityPermissions.CatalogosAdministrar))
                     throw new InvalidOperationException("Los permisos del administrador de empresa no están configurados correctamente.");
 
                 var now = DateTimeOffset.UtcNow;
@@ -82,6 +82,12 @@ public sealed partial class TenantOnboardingService
                     DisplayName = dto.NombreCompleto.Trim(), PasswordHash = hash, IsActive = true, CreatedAt = now,
                     UserRoles = [new SecurityUserRoleEntity { UserId = userId, RoleId = role.Id }],
                     EmpresasAcceso = [new SecurityUserEmpresaEntity { SecurityUserId = userId, EmpresaId = companyId, IsDefault = true, CreatedAt = now }]
+                });
+                var supervisorPin = SupervisorPinGenerator.Generate();
+                db.EmpresaSupervisorPins.Add(new EmpresaSupervisorPinEntity
+                {
+                    EmpresaId = companyId, UsuarioSupervisorId = userId, PinHash = hasher.Hash(supervisorPin),
+                    CreadoAt = now, ActualizadoAt = now
                 });
                 db.EmpresaPuntosEmision.Add(new EmpresaPuntoEmisionEntity
                 {
@@ -119,6 +125,7 @@ public sealed partial class TenantOnboardingService
                 return new LoginResponse
                 {
                     Succeeded = true, Token = token.AccessToken, ExpiresAt = token.ExpiresAt, UserName = email,
+                    InitialSupervisorPin = supervisorPin,
                     DisplayName = dto.NombreCompleto.Trim(), ActiveEmpresaId = companyId, Roles = roles, Permissions = permissions,
                     Empresas = [new EmpresaOptionResponse { Id = companyId, Ruc = dto.Ruc, RazonSocial = dto.RazonSocial.Trim(),
                         NombreComercial = dto.NombreComercial?.Trim(), AmbienteSri = "1", IsActive = true, IsDefault = true }]

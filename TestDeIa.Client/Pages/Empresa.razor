@@ -189,12 +189,12 @@
                                 @if (!selectedEmpresaId.HasValue)
                                 {
                                     <div class="form-field full">
-                                        <label>Plan para la prueba inicial de 15 días</label>
+                                        <label>Plan para el primer registro</label>
                                         <InputSelect class="form-control" @bind-Value="empresaRequest.PlanInicialId">
                                             <option value="">Plan predeterminado</option>
                                             @foreach (var plan in planesIniciales) { <option value="@plan.Id">@plan.Nombre — @plan.LimiteUsuarios usuarios / @plan.LimiteSucursales puntos (0 = ilimitado)</option> }
                                         </InputSelect>
-                                        <small>Se activa una prueba por 15 días. Esta selección no registra un pago ni una renovación.</small>
+                                        <small>Las empresas adicionales usan la suscripción principal. Business incluye varias empresas sin recargo; Básico permite una sola. Si ya tienes una suscripción, deja el plan predeterminado.</small>
                                     </div>
                                 }
                                 <div class="form-field full">

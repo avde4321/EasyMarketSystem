@@ -23,6 +23,45 @@ public partial class Login
     private readonly LoginRequest loginRequest = new();
     private bool isBusy;
     private string? errorMessage;
+    private bool showPassword;
+    private bool rotationPaused;
+    private int featureIndex;
+    private readonly CancellationTokenSource rotationCancellation = new();
+    private static readonly (string Icon, string Title, string Description)[] features =
+    [
+        ("▤", "Facturación electrónica", "Emite comprobantes y recibe la autorización del SRI."),
+        ("◇", "Inventario y bodegas", "Controla el stock y los movimientos de cada bodega."),
+        ("▥", "Contabilidad y finanzas", "Asientos, balances y reportes al día."),
+        ("♧", "Alertas IA", "Detecta productos en riesgo de desabastecimiento.")
+    ];
+
+    protected override void OnInitialized() => _ = RotateFeaturesAsync(rotationCancellation.Token);
+
+    private async Task RotateFeaturesAsync(CancellationToken cancellation)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellation))
+            {
+                await InvokeAsync(() =>
+                {
+                    if (rotationPaused) return;
+                    featureIndex = (featureIndex + 1) % features.Length;
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+    }
+
+    private void SelectFeature(int index) => featureIndex = index;
+    private void ToggleRotation() => rotationPaused = !rotationPaused;
+    public void Dispose()
+    {
+        rotationCancellation.Cancel();
+        rotationCancellation.Dispose();
+    }
 
     private async Task LoginAsync()
     {
@@ -53,7 +92,7 @@ public partial class Login
             await provider.MarkUserAsAuthenticatedAsync(response.Token);
 
             NavigationManager.NavigateTo(response.Roles.Contains(TestDeIa.Shared.Security.SecurityRoleNames.SuperAdministrador, StringComparer.Ordinal)
-                ? "/saas/dashboard" : "/");
+                ? "/saas/dashboard" : "/dashboard");
         }
         catch (HttpRequestException)
         {

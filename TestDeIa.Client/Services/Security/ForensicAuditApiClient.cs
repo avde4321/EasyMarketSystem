@@ -6,6 +6,15 @@ namespace TestDeIa.Client.Services.Security;
 
 public sealed class ForensicAuditApiClient(HttpClient http)
 {
+    private sealed record GeneratedPin(string Pin);
+
+    public async Task<string> GeneratePinAsync(CancellationToken ct = default)
+    {
+        using var response = await http.PostAsync("api/forensic-audit/supervisor-pin/generate", null, ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<GeneratedPin>(cancellationToken: ct))?.Pin
+            ?? throw new HttpRequestException("No se recibió el PIN.");
+    }
     public async Task<AuditoriaConfiguracionResponse> GetConfigurationAsync(CancellationToken ct = default) =>
         await http.GetFromJsonAsync<AuditoriaConfiguracionResponse>("api/forensic-audit/configuration", ct)
         ?? new(10m, true, true, true, false);

@@ -15,6 +15,8 @@ namespace TestDeIa.Client.Pages;
 
 public partial class Usuarios
 {
+    private bool editingInternalIdentity;
+    private bool editingLegacyIdentity;
     [Inject]
     private SecurityApiClient SecurityApiClient { get; set; } = default!;
 
@@ -90,6 +92,9 @@ public partial class Usuarios
     private int PageNumber => (currentSkip / PageSize) + 1;
     private int TotalPages => Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
     private bool RequiresPuntosEmision => selectedRoles.Contains(SecurityRoleNames.Cajero);
+
+    private bool CanConfigureSupervisorPin(IEnumerable<string> selected) => roles.Any(role =>
+        selected.Contains(role.Name, StringComparer.OrdinalIgnoreCase) && role.Permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones));
     private bool CanGoPreviousPersonaLookup => personaLookupSkip > 0;
     private bool CanGoNextPersonaLookup => personaLookupSkip + PersonaLookupPageSize < personaLookupTotalCount;
     private int PersonaLookupPageNumber => (personaLookupSkip / PersonaLookupPageSize) + 1;
@@ -181,17 +186,19 @@ public partial class Usuarios
     private async Task OpenEditModalAsync(SecurityUserResponse user)
     {
         editingUserId = user.Id;
-        var persona = await PersonasApiClient.FindByIdentificacionAsync(user.PersonaIdentificacion);
-        var tipoIdentificacion = persona?.TipoIdentificacion ?? tiposIdentificacion.FirstOrDefault()?.Codigo ?? "05";
-        var identificacion = persona?.Identificacion ?? user.PersonaIdentificacion;
-        var (nombres, apellidos) = SplitDisplayName(persona?.RazonSocialONombresCompletos ?? user.PersonaNombre);
-        var email = persona?.CorreoElectronicoPrincipal ?? user.Email;
-        var telefono = persona?.TelefonoCelular;
-        var direccion = persona?.DireccionPrincipal;
-        var isActive = persona?.IsActive ?? user.IsActive;
+        var tipoIdentificacion = user.TipoIdentificacion;
+        editingInternalIdentity = tipoIdentificacion == "00";
+        editingLegacyIdentity = user.IdentidadInterna && !editingInternalIdentity;
+        var identificacion = user.PersonaIdentificacion;
+        var (nombres, apellidos) = SplitDisplayName(user.PersonaNombre);
+        var email = user.Email;
+        var telefono = user.Telefono;
+        var direccion = user.Direccion;
+        var isActive = user.IsActive;
 
         userRequest = new SecurityUserAdminRequest
         {
+            EditandoIdentidadInterna = editingLegacyIdentity,
             TipoIdentificacion = tipoIdentificacion,
             Identificacion = identificacion,
             Nombres = nombres,
@@ -266,7 +273,7 @@ public partial class Usuarios
         else
         {
             selectedRoles.Remove(roleName);
-            if (string.Equals(roleName, SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase)) userRequest.SupervisorPin = null;
+            if (!CanConfigureSupervisorPin(selectedRoles)) userRequest.SupervisorPin = null;
             if (string.Equals(roleName, SecurityRoleNames.Cajero, StringComparison.OrdinalIgnoreCase))
             {
                 selectedPuntoEmisionIds.Clear();
@@ -541,7 +548,7 @@ public partial class Usuarios
         if (profileSelectedRoles.Contains(roleName))
         {
             profileSelectedRoles.Remove(roleName);
-            if (string.Equals(roleName, SecurityRoleNames.Supervisor, StringComparison.OrdinalIgnoreCase)) profileSupervisorPin = null;
+            if (!CanConfigureSupervisorPin(profileSelectedRoles)) profileSupervisorPin = null;
         }
         else
         {

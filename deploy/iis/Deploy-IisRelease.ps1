@@ -45,6 +45,22 @@ function Test-Endpoint([string] $Url, [string] $Name) {
     throw "$Name no respondió correctamente."
 }
 
+function Test-PublishedVersion([string] $Url, [string] $Commit) {
+    if ($Commit -notmatch '^[0-9a-fA-F]{40}$') { throw 'Falta el SHA completo de la publicación.' }
+    $separator = if ($Url.Contains('?')) { '&' } else { '?' }
+    for ($i = 1; $i -le 18; $i++) {
+        try {
+            $response = Invoke-WebRequest -Uri "$Url${separator}release=$Commit" -Headers @{ 'Cache-Control' = 'no-cache' } -UseBasicParsing -TimeoutSec 10
+            if ($response.StatusCode -eq 200 -and ([string]$response.Content).Contains($Commit)) {
+                Write-Host "Versión pública verificada: $Commit"
+                return
+            }
+        } catch { Write-Host "Esperando versión pública ($i/18)." }
+        Start-Sleep -Seconds 5
+    }
+    throw 'El dominio no está sirviendo la versión publicada esperada.'
+}
+
 Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
 $rewrite = Join-Path $env:windir 'System32\inetsrv\rewrite.dll'
 if (-not (Test-Path -LiteralPath $rewrite -PathType Leaf)) {
@@ -78,6 +94,7 @@ try {
     Test-Endpoint 'http://127.0.0.1:8080/health' 'API interna'
     Test-Endpoint 'http://127.0.0.1:8081/api/ready' 'Proxy API local'
     Test-Endpoint $env:EASYMARKET_CLIENT_HEALTH_URL 'Cliente'
+    Test-PublishedVersion $env:EASYMARKET_CLIENT_HEALTH_URL $env:EASYMARKET_RELEASE_SHA
     Test-Endpoint ([Uri]::new([Uri]$env:EASYMARKET_CLIENT_HEALTH_URL, 'api/ready').AbsoluteUri) 'Proxy API'
     # Read-only connectivity check; never submit a fiscal document from a deployment.
     foreach ($environment in @('celcer', 'cel')) {

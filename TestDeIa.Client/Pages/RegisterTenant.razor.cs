@@ -21,6 +21,8 @@ public partial class RegisterTenant : IDisposable
     private bool isLoadingPlans = true;
     private bool isBusy;
     private bool registrationCompleted;
+    private string? initialSupervisorPin;
+    private bool sessionReady;
     private string? errorMessage;
     private string? plansError;
     private SaasPlanResponse? SelectedPlan => plans.FirstOrDefault(x => x.Id == request.PlanId);
@@ -66,7 +68,12 @@ public partial class RegisterTenant : IDisposable
             }
             await EmpresaSession.SetEmpresaIdAsync(response.ActiveEmpresaId.Value);
             await Authentication.MarkUserAsAuthenticatedAsync(response.Token);
-            Navigation.NavigateTo("/dashboard", replace: true);
+            if (!string.IsNullOrWhiteSpace(response.InitialSupervisorPin))
+            {
+                initialSupervisorPin = response.InitialSupervisorPin;
+                sessionReady = true;
+            }
+            else Navigation.NavigateTo("/dashboard", replace: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -78,6 +85,12 @@ public partial class RegisterTenant : IDisposable
             errorMessage = "Tu empresa fue registrada, pero el navegador no pudo guardar la sesión. Habilita el almacenamiento e inicia sesión con tu correo.";
         }
         finally { isBusy = false; }
+    }
+
+    private void ContinueToDashboard()
+    {
+        initialSupervisorPin = null;
+        Navigation.NavigateTo("/dashboard", replace: true);
     }
 
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }

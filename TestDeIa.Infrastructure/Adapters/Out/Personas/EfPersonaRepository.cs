@@ -11,6 +11,7 @@ namespace TestDeIa.Infrastructure.Adapters.Out.Personas;
 
 public sealed class EfPersonaRepository : IPersonaRepository
 {
+    private static readonly Guid LegacyAdminPersonaId = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private readonly TestDeIaDbContext dbContext;
     private readonly ITenantContextAccessor tenantContextAccessor;
 
@@ -66,7 +67,7 @@ public sealed class EfPersonaRepository : IPersonaRepository
 
         var boundedIds = ids.Distinct().Take(50).ToArray();
         var personas = await BaseQuery()
-            .Where(persona => !persona.IsSystemRecord && boundedIds.Contains(persona.Id))
+            .Where(persona => (!persona.IsSystemRecord || (persona.Id == LegacyAdminPersonaId && persona.SecurityUser != null)) && boundedIds.Contains(persona.Id))
             .OrderBy(persona => persona.Id)
             .ToListAsync(cancellationToken);
 
@@ -78,6 +79,13 @@ public sealed class EfPersonaRepository : IPersonaRepository
         var persona = await BaseQuery()
             .FirstOrDefaultAsync(current => current.Id == id && !current.IsSystemRecord, cancellationToken);
 
+        return persona is null ? null : MapToDomain(persona);
+    }
+
+    public async Task<Persona?> GetForSecurityUserAsync(Guid userId, Guid personaId, CancellationToken cancellationToken = default)
+    {
+        var persona = await BaseQuery().FirstOrDefaultAsync(p => p.Id == personaId && p.SecurityUser != null
+            && p.SecurityUser.Id == userId && (!p.IsSystemRecord || p.Id == LegacyAdminPersonaId), cancellationToken);
         return persona is null ? null : MapToDomain(persona);
     }
 
@@ -126,10 +134,18 @@ public sealed class EfPersonaRepository : IPersonaRepository
         return await GetByIdAsync(entity.Id, cancellationToken) ?? MapToDomain(entity);
     }
 
-    public async Task<Persona?> UpdateAsync(Persona persona, CancellationToken cancellationToken = default)
+    public Task<Persona?> UpdateAsync(Persona persona, CancellationToken cancellationToken = default)
+        => UpdateCoreAsync(persona, null, cancellationToken);
+
+    public Task<Persona?> UpdateForSecurityUserAsync(Guid userId, Persona persona, CancellationToken cancellationToken = default)
+        => UpdateCoreAsync(persona, userId, cancellationToken);
+
+    private async Task<Persona?> UpdateCoreAsync(Persona persona, Guid? securityUserId, CancellationToken cancellationToken)
     {
         var entity = await dbContext.Personas
-            .FirstOrDefaultAsync(current => current.Id == persona.Id && !current.IsSystemRecord, cancellationToken);
+            .FirstOrDefaultAsync(current => current.Id == persona.Id &&
+                (!current.IsSystemRecord || (securityUserId.HasValue && current.Id == LegacyAdminPersonaId
+                    && current.SecurityUser != null && current.SecurityUser.Id == securityUserId.Value)), cancellationToken);
 
         if (entity is null)
         {
@@ -154,9 +170,11 @@ public sealed class EfPersonaRepository : IPersonaRepository
         entity.IsActive = persona.IsActive;
         entity.UpdatedAt = persona.UpdatedAt;
 
-        await SyncSpecializedPersonRecordAsync(entity, cancellationToken);
+        if (!entity.IsSystemRecord)
+            await SyncSpecializedPersonRecordAsync(entity, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-        return await GetByIdAsync(entity.Id, cancellationToken);
+        return securityUserId.HasValue ? await GetForSecurityUserAsync(securityUserId.Value, entity.Id, cancellationToken)
+            : await GetByIdAsync(entity.Id, cancellationToken);
     }
 
     private async Task SyncSpecializedPersonRecordAsync(PersonaEntity entity, CancellationToken cancellationToken)

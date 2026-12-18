@@ -95,6 +95,55 @@ public sealed class Sprint7ForensicAuditTests
             { SupervisorUsuarioId = supervisor, Pin = "483921" }, default));
     }
 
+    [Theory]
+    [InlineData(SecurityRoleNames.Administrador)]
+    [InlineData(SecurityRoleNames.AdministradorEmpresa)]
+    public async Task AdministratorsWithApprovalPermission_CanConfigureAndAuthorize(string roleName)
+    {
+        var company = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = user };
+        await using var db = CreateDb(tenant);
+        SeedSupervisor(db, company, user);
+        var role = db.SecurityRoles.Local.Single();
+        role.Name = roleName;
+        role.NormalizedName = roleName.ToUpperInvariant();
+        await db.SaveChangesAsync();
+        tenant.IsSystemContext = false;
+        var hasher = new Sha256PasswordHashService();
+        var repository = new EfSecurityUserRepository(db, tenant);
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
+        Assert.Empty(await service.GetSupervisorsAsync(default));
+        await repository.ConfigureSupervisorPinAsync(user, hasher.Hash("483921"));
+        Assert.Equal(user, (await service.GetSupervisorsAsync(default)).Single().Id);
+        Assert.Equal(user, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest
+            { SupervisorUsuarioId = user, Pin = "483921" }, default)).SupervisorId);
+    }
+
+    [Fact]
+    public async Task GeneratedPin_IsStoredOnceAndAuthorizesOnlyAssignedCompany()
+    {
+        var company = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = user };
+        await using var db = CreateDb(tenant);
+        SeedSupervisor(db, company, user);
+        await db.SaveChangesAsync();
+        tenant.IsSystemContext = false;
+        var hasher = new Sha256PasswordHashService();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
+        var pin = SupervisorPinGenerator.Generate();
+        Assert.Matches("^[0-9]{6}$", pin);
+        await service.CreateCurrentSupervisorPinAsync(pin, default);
+        var stored = await db.EmpresaSupervisorPins.SingleAsync();
+        Assert.NotEqual(pin, stored.PinHash);
+        Assert.True(hasher.Verify(pin, stored.PinHash).Succeeded);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateCurrentSupervisorPinAsync("123456", default));
+        Assert.Equal(user, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest { SupervisorUsuarioId = user, Pin = pin }, default)).SupervisorId);
+        tenant.EmpresaId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.CreateCurrentSupervisorPinAsync(pin, default));
+    }
+
     [Fact]
     public async Task ForensicAudit_RejectsUpdateAndDelete()
     {

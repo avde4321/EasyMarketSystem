@@ -23,4 +23,8 @@ public sealed class LoginResponse
     public IReadOnlyCollection<EmpresaOptionResponse> Empresas { get; set; } = Array.Empty<EmpresaOptionResponse>();
 
     public string? ErrorMessage { get; set; }
+
+    // Solo se devuelve en el registro inicial; nunca se recupera del hash.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? InitialSupervisorPin { get; set; }
 }

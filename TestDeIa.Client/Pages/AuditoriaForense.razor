@@ -40,6 +40,15 @@
             </AuthorizeView>
             <AuthorizeView Policy="@SecurityPolicyNames.SeguridadAprobarAcciones" Context="pinAuth">
                 <Authorized>
+                    @if (!configuration.TienePinSupervisor)
+                    {
+                        <button type="button" class="secondary-action" disabled="@savingPin" @onclick="GeneratePinAsync">Generar mi PIN de supervisor</button>
+                    }
+                    @if (generatedPin is not null)
+                    {
+                        <p role="status">Tu PIN es <strong>@generatedPin</strong>. Guárdalo ahora; no se podrá consultar de nuevo.</p>
+                        <button type="button" class="ghost-button" @onclick="() => generatedPin = null">Ocultar PIN</button>
+                    }
                     <form @onsubmit="SavePinAsync" @onsubmit:preventDefault class="pin-setup-form">
                         <label>Tu PIN de supervisor (6–12 dígitos)
                             <InputText class="form-control" type="password" inputmode="numeric" autocomplete="new-password" @bind-Value="newPin" />
@@ -100,6 +109,7 @@
     private string? configError, configNotice, auditError;
     private DateTime? fromDate, toDate, appliedFrom, appliedTo;
     private bool loading, saving, savingPin, hasNext;
+    private string? generatedPin;
     private int page;
 
     protected override Task OnInitializedAsync() => RefreshAsync();
@@ -169,6 +179,15 @@
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { configError = "No se pudieron guardar los parámetros. Verifica tus permisos y valores."; }
         finally { saving = false; }
+    }
+
+    private async Task GeneratePinAsync()
+    {
+        savingPin = true; configError = configNotice = null;
+        try { generatedPin = await Api.GeneratePinAsync(lifetime.Token); await LoadConfigurationAsync(); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { configError = "No se pudo generar el PIN. Revisa tus permisos o si ya existe uno."; }
+        finally { savingPin = false; }
     }
 
     private async Task SavePinAsync()

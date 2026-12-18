@@ -105,6 +105,7 @@
                                 <h3>@plan.Nombre</h3>
                                 <div class="plan-price">@(plan.PrecioMensual > 0 ? $"{Money(plan.PrecioMensual)} / mes" : "Cotización personalizada")</div>
                                 <ul>
+                                    <li>Empresas: @(plan.PermiteMultiempresa ? "Varias, incluidas en la misma cuota" : "Una empresa")</li>
                                     <li>Facturas al mes: @Limit(plan.LimiteFacturasMensuales)</li>
                                     <li>Usuarios: @Limit(plan.LimiteUsuarios)</li>
                                     <li>Sucursales: @Limit(plan.LimiteSucursales)</li>

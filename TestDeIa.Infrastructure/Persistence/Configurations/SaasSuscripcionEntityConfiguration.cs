@@ -22,6 +22,9 @@ public sealed class SaasSuscripcionEntityConfiguration : IEntityTypeConfiguratio
             .HasDefaultValue(0);
 
         builder.HasIndex(suscripcion => new { suscripcion.EmpresaId, suscripcion.EstadoSuscripcion });
+        builder.HasIndex(suscripcion => suscripcion.SuscripcionPrincipalId);
+        builder.HasOne<SaasSuscripcionEntity>().WithMany()
+            .HasForeignKey(s => s.SuscripcionPrincipalId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(suscripcion => suscripcion.Plan)
             .WithMany(plan => plan.Suscripciones)
