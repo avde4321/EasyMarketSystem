@@ -1,5 +1,5 @@
 @page "/configuracion/precios"
-@attribute [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+@attribute [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
 @inject PricingManagementApiClient Api
 @inject PopupNotificationService Notifications
 

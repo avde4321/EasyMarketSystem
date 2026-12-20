@@ -16,7 +16,7 @@ public sealed class PricingController(IPricingService pricing, ISaldoFavorServic
     TestDeIaDbContext db, ITenantContextAccessor tenant) : ControllerBase
 {
     [HttpGet("productos")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> Products([FromQuery] string? term, CancellationToken ct)
     {
         if (tenant.EmpresaId is not Guid companyId || companyId == Guid.Empty) return Forbid();
@@ -39,11 +39,11 @@ public sealed class PricingController(IPricingService pricing, ISaldoFavorServic
     }
 
     [HttpGet("listas")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> Lists(CancellationToken ct) => Ok(await pricing.GetListsAsync(ct));
 
     [HttpPost("listas")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> SaveList([FromBody] SavePriceListRequest request, CancellationToken ct)
     {
         try { await pricing.SaveListAsync(request, ct); return Ok(); }
@@ -51,15 +51,15 @@ public sealed class PricingController(IPricingService pricing, ISaldoFavorServic
     }
 
     [HttpDelete("listas/{id:guid}")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> DeleteList(Guid id, CancellationToken ct) { await pricing.DeleteListAsync(id, ct); return NoContent(); }
 
     [HttpGet("promociones")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> Promotions(CancellationToken ct) => Ok(await pricing.GetPromotionsAsync(ct));
 
     [HttpPost("promociones")]
-    [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+    [Authorize(Policy = SecurityPolicyNames.EmpresaConfigurar)]
     public async Task<IActionResult> SavePromotion([FromBody] SavePromotionRequest request, CancellationToken ct)
     {
         try { await pricing.SavePromotionAsync(request, ct); return Ok(); }

@@ -120,7 +120,7 @@ public sealed class Sprint7ForensicAuditTests
     {
         var company = Guid.NewGuid();
         var user = Guid.NewGuid();
-        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = user };
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = Guid.NewGuid() };
         await using var db = CreateDb(tenant);
         SeedSupervisor(db, company, user);
         var role = db.SecurityRoles.Local.Single();

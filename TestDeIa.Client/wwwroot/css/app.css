@@ -1137,3 +1137,50 @@ main { min-height: 0; padding: .65rem clamp(.65rem, 1.4vw, 1.25rem); scrollbar-g
     .table-toolbar > .ghost-button, .table-toolbar > .danger-button { width: auto; }
 }
 
+/* Shared module surfaces: keep form, list and confirmation actions aligned. */
+.module-page .module-header,
+.module-page .section-header {
+    gap: .85rem 1.25rem;
+    align-items: center;
+}
+.module-page .section-header,
+.modal-card .modal-header {
+    padding: .8rem 1rem;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-soft);
+    background: linear-gradient(135deg, var(--surface-2), var(--surface-3));
+}
+.module-page .row-actions,
+.modal-card .modal-actions,
+.confirmation-dialog .modal-actions {
+    gap: .65rem;
+    flex-wrap: wrap;
+}
+.module-page :is(.status-pill, .status-badge, .badge) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+.module-page .data-table td .status-pill { min-width: max-content; }
+.module-page .primary-action,
+.module-page .secondary-action,
+.module-page .ghost-button,
+.modal-card .primary-action,
+.modal-card .secondary-action,
+.modal-card .ghost-button {
+    border-radius: var(--radius-soft);
+}
+.module-page :is(button, a, input, select):focus-visible,
+.modal-card :is(button, a, input, select):focus-visible {
+    outline: 2px solid var(--brand-teal);
+    outline-offset: 2px;
+}
+.module-page :is(.alert-message, .status-banner, .soft-info-message),
+.modal-card :is(.alert-message, .status-banner, .soft-info-message) {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+    .module-page :is(.primary-action, .secondary-action, .ghost-button),
+    .modal-card :is(.primary-action, .secondary-action, .ghost-button) { transition: none; }
+}
+

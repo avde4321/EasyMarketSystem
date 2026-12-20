@@ -910,7 +910,7 @@
                                         </NavLink>
                                     </Authorized>
                                 </AuthorizeView>
-                                <AuthorizeView Policy="@SecurityPolicyNames.CatalogosAdministrar">
+                                <AuthorizeView Roles="@SecurityRoleNames.SuperAdministrador">
                                     <Authorized>
                                         <NavLink class="@SubLinkClass("catalogos")" Match="NavLinkMatch.All" href="catalogos" title="Catalogos">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
@@ -923,10 +923,18 @@
                                             </span>
                                             <span class="nav-text">Catalogos</span>
                                         </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.EmpresaConfigurar">
+                                    <Authorized>
                                         <NavLink class="@SubLinkClass("configuracion/precios")" Match="NavLinkMatch.All" href="configuracion/precios" title="Listas de precios y promociones">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">%</span>
                                             <span class="nav-text">Precios y promociones</span>
                                         </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
+                                <AuthorizeView Policy="@SecurityPolicyNames.CatalogosAdministrar">
+                                    <Authorized>
                                         <NavLink class="@SubLinkClass("sri/catalogo-errores")" Match="NavLinkMatch.All" href="sri/catalogo-errores" title="Errores SRI">
                                             <span class="nav-icon nav-icon-sub" aria-hidden="true">
                                                 <svg viewBox="0 0 24 24" class="icon-svg">

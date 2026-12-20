@@ -1,5 +1,5 @@
 @page "/catalogos"
-@attribute [Authorize(Policy = SecurityPolicyNames.CatalogosAdministrar)]
+@attribute [Authorize(Roles = SecurityRoleNames.SuperAdministrador)]
 
 <ProcessingOverlay IsVisible="@(isSaving)" Title="Procesando" Message="Espera hasta que termine la operación." />
 

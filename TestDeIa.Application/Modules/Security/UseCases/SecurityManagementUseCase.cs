@@ -251,6 +251,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     private async Task<SecurityUserResponse?> UpdateUserCoreAsync(Guid id, SecurityUserRequest request, CancellationToken cancellationToken)
     {
+        EnsureNotSelf(id);
         var current = await securityUserRepository.GetByIdAsync(id, cancellationToken);
         if (current is null) return null;
         var currentPersona = await personaRepository.GetForSecurityUserAsync(id, current.PersonaId, cancellationToken)
@@ -259,10 +260,6 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
         if (currentPersona.Id == Guid.Parse("33333333-3333-3333-3333-333333333333") &&
             (request.TipoIdentificacion != currentPersona.TipoIdentificacion || request.Identificacion.Trim() != currentPersona.Identificacion))
             throw new InvalidOperationException("La identidad interna del administrador no se puede reemplazar desde esta pantalla.");
-        if (tenant.UserId == id && (!request.IsActive || !current.Roles.Order(StringComparer.OrdinalIgnoreCase)
-            .SequenceEqual(request.Roles.Order(StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("No puedes desactivar tu propia cuenta ni cambiar tus propios roles.");
-
         // Public onboarding creates a provisional internal identity, not an SRI document.
         // Only preserve the existing value; changing it requires a valid catalog document.
         var keepsInternalIdentity = (currentPersona.TipoIdentificacion == "00" || currentPersona.Id == Guid.Parse("33333333-3333-3333-3333-333333333333"))
@@ -339,6 +336,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     private async Task<SecurityUserResponse?> UpdatePerfilCoreAsync(Guid id, UpdateUserPerfilRequest request, string? ipAddress, CancellationToken cancellationToken)
     {
+        EnsureNotSelf(id);
         await ValidateRolesAsync(request.Roles, cancellationToken);
 
         var updated = await securityUserRepository.UpdatePerfilAsync(
@@ -371,6 +369,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     public async Task<SecurityUserResponse?> UpdateEstadoAsync(Guid id, UpdateUserEstadoRequest request, string? ipAddress, CancellationToken cancellationToken = default)
     {
+        EnsureNotSelf(id);
         var estado = SecurityUserEstados.Normalize(request.Estado);
         if (string.IsNullOrWhiteSpace(estado))
         {
@@ -389,6 +388,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     public async Task<SecurityUserResponse?> ResetPasswordAsync(Guid id, ResetPasswordRequest request, string? ipAddress, CancellationToken cancellationToken = default)
     {
+        EnsureNotSelf(id);
         if (string.IsNullOrWhiteSpace(request.TemporaryPassword) || request.TemporaryPassword.Trim().Length < 6)
         {
             throw new InvalidOperationException("La clave temporal debe tener al menos 6 caracteres.");
@@ -411,6 +411,7 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
     public async Task<SecurityUserResponse?> UnlockUserAsync(Guid id, string? ipAddress, CancellationToken cancellationToken = default)
     {
+        EnsureNotSelf(id);
         var updated = await securityUserRepository.UnlockUserAsync(id, ipAddress, cancellationToken);
         if (updated is null)
         {
@@ -419,6 +420,12 @@ public sealed class SecurityManagementUseCase : ISecurityManagementUseCase
 
         var persona = await personaRepository.GetByIdAsync(updated.PersonaId, cancellationToken);
         return MapUser(updated, persona is null ? [] : [persona]);
+    }
+
+    private void EnsureNotSelf(Guid id)
+    {
+        if (tenant.UserId == id)
+            throw new InvalidOperationException("No puedes administrar tu propia cuenta desde Usuarios. Solicita el cambio a otro administrador autorizado.");
     }
 
     private async Task ValidateCatalogValuesAsync(SecurityUserRequest request, CancellationToken cancellationToken)

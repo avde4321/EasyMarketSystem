@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
+using System.Security.Claims;
 using TestDeIa.Client.Security;
 using TestDeIa.Client.Services.Catalogos;
 using TestDeIa.Client.Services.Empresa;
@@ -15,6 +17,8 @@ namespace TestDeIa.Client.Pages;
 
 public partial class Usuarios
 {
+    [CascadingParameter] private Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+    private Guid? currentUserId;
     private bool editingInternalIdentity;
     private bool editingLegacyIdentity;
     [Inject]
@@ -102,6 +106,11 @@ public partial class Usuarios
 
     protected override async Task OnInitializedAsync()
     {
+        if (AuthenticationStateTask is not null)
+        {
+            var state = await AuthenticationStateTask;
+            if (Guid.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id)) currentUserId = id;
+        }
         await LoadLookupsAsync();
         await LoadCurrentEmpresaAsync();
         await LoadUsersAsync(resetPaging: true);

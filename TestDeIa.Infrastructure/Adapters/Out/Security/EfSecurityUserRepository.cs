@@ -25,6 +25,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
 
     public async Task ConfigureSupervisorPinAsync(Guid userId, string? pinHash, CancellationToken cancellationToken = default)
     {
+        EnsureNotSelf(userId);
         var company = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("Seleccione una empresa activa.");
         var eligible = await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(user => user.Id == userId && user.IsActive
             && user.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive)
@@ -179,6 +180,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
             .Include(current => current.RolePermissions)
             .FirstOrDefaultAsync(current => current.Id == id && current.EmpresaId == empresaId.Value, cancellationToken);
         if (role is null) return null;
+        await EnsureRoleNotAssignedToActorAsync(id, cancellationToken);
 
         var normalizedName = name.Trim().ToUpperInvariant();
         if (await dbContext.SecurityRoles.AsNoTracking()
@@ -210,6 +212,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
             .FirstOrDefaultAsync(current => current.Id == id && current.EmpresaId == empresaId.Value, cancellationToken);
         if (role is null) return false;
         if (role.IsActive == isActive) return true;
+        await EnsureRoleNotAssignedToActorAsync(id, cancellationToken);
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         role.IsActive = isActive;
@@ -715,11 +718,14 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         var restrictedRoleIds = await dbContext.Set<SecurityRolPermisoEntity>().AsNoTracking()
             .Where(x => x.PermisoId == TestDeIa.Shared.Security.SecurityPermissions.CatalogosAdministrar)
             .Select(x => x.RoleId).ToArrayAsync(cancellationToken);
-        if (roles.Any(x => restrictedRoleIds.Contains(x.Id)) && !tenantContextAccessor.IsSystemContext)
+        // Los perfiles globales heredados Administrador y Gerente incluyen este permiso;
+        // las escrituras globales exigen SuperAdministrador en el controlador. No se permiten
+        // perfiles personalizados que intenten incorporar permisos de plataforma.
+        if (roles.Any(x => x.EmpresaId != null && restrictedRoleIds.Contains(x.Id)) && !tenantContextAccessor.IsSystemContext)
         {
             var actor = tenantContextAccessor.UserId;
             var canGrantPlatformRole = actor.HasValue && await dbContext.Set<SecurityUserRoleEntity>().AsNoTracking()
-                .AnyAsync(x => x.UserId == actor.Value && restrictedRoleIds.Contains(x.RoleId), cancellationToken);
+                .AnyAsync(x => x.UserId == actor.Value && x.Role.IsActive && x.Role.Name == SecurityRoleNames.SuperAdministrador, cancellationToken);
             if (!canGrantPlatformRole)
                 throw new InvalidOperationException("Un administrador de empresa no puede asignar roles de administración global.");
         }
@@ -794,9 +800,23 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
     /// <summary>Comprueba protección de la cuenta de plataforma por su ID para impedir su edición desde el mantenimiento ordinario de empresa.</summary>
     private async Task EnsureNotProtectedAsync(Guid userId, CancellationToken ct)
     {
+        EnsureNotSelf(userId);
         if (await dbContext.SecurityUserRoles.IgnoreQueryFilters().AsNoTracking()
             .AnyAsync(x => x.UserId == userId && x.Role.Name == SecurityRoleNames.SuperAdministrador, ct))
             throw new InvalidOperationException("La cuenta de superadministrador no puede editarse, bloquearse ni restablecerse desde la administración de una empresa.");
+    }
+
+    private void EnsureNotSelf(Guid userId)
+    {
+        if (tenantContextAccessor.UserId == userId)
+            throw new InvalidOperationException("No puedes administrar tu propia cuenta desde Usuarios. Solicita el cambio a otro administrador autorizado.");
+    }
+
+    private async Task EnsureRoleNotAssignedToActorAsync(Guid roleId, CancellationToken ct)
+    {
+        if (tenantContextAccessor.UserId is Guid actor && await dbContext.SecurityUserRoles.IgnoreQueryFilters()
+            .AnyAsync(link => link.UserId == actor && link.RoleId == roleId, ct))
+            throw new InvalidOperationException("No puedes modificar ni desactivar un perfil que tienes asignado. Solicita el cambio a otro administrador autorizado.");
     }
 
     private static SecurityAuditLogEntity BuildAudit(

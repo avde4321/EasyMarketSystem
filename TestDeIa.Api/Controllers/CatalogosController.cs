@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TestDeIa.Application.Modules.Catalogos.Ports.In;
 using TestDeIa.Shared.Requests.Catalogos;
+using TestDeIa.Shared.Security;
 
 namespace TestDeIa.Api.Controllers;
 
@@ -38,6 +39,7 @@ public sealed class CatalogosController : ControllerBase
     }
 
     [HttpPost("items")]
+    [Authorize(Roles = SecurityRoleNames.SuperAdministrador)]
     public async Task<IActionResult> CreateItem([FromBody] CatalogoItemRequest request, CancellationToken cancellationToken)
     {
         try
@@ -51,6 +53,7 @@ public sealed class CatalogosController : ControllerBase
     }
 
     [HttpPut("items/{id:guid}")]
+    [Authorize(Roles = SecurityRoleNames.SuperAdministrador)]
     public async Task<IActionResult> UpdateItem(Guid id, [FromBody] CatalogoItemRequest request, CancellationToken cancellationToken)
     {
         try
