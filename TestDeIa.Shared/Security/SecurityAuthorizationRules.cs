@@ -73,5 +73,6 @@ public static class SecurityAuthorizationRules
         user.IsInRole(SecurityRoleNames.AsesorComercial) &&
         !user.IsInRole(SecurityRoleNames.Cajero) &&
         !user.IsInRole(SecurityRoleNames.Administrador) &&
+        !user.IsInRole(SecurityRoleNames.AdministradorSistema) &&
         !user.IsInRole(SecurityRoleNames.AdministradorEmpresa);
 }

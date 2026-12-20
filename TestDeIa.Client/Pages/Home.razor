@@ -6,7 +6,7 @@
 <AuthorizeView Roles="@SecurityRoleNames.SuperAdministrador">
     <Authorized Context="ownerContext"><SaasDashboard /></Authorized>
     <NotAuthorized Context="tenantContext">
-<AuthorizeView Roles="Administrador,Gerente">
+<AuthorizeView Roles="Administrador,AdministradorSistema,AdministradorEmpresa,Gerente">
     <Authorized Context="managerContext">
         <DashboardGerencial />
     </Authorized>

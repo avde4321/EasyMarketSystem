@@ -5,7 +5,8 @@ public static class SecurityRoleNames
     public const string Administrador = "Administrador";
     public const string SuperAdministrador = "SuperAdministrador";
     public const string AdministradorEmpresa = "AdministradorEmpresa";
-    public const string AdministradoresEmpresa = Administrador + "," + AdministradorEmpresa + "," + SuperAdministrador;
+    public const string AdministradorSistema = "AdministradorSistema";
+    public const string AdministradoresEmpresa = Administrador + "," + AdministradorSistema + "," + AdministradorEmpresa + "," + SuperAdministrador;
     public const string Gerente = "Gerente";
     public const string Cajero = "Cajero";
     public const string AsesorComercial = "AsesorComercial";
@@ -17,6 +18,7 @@ public static class SecurityRoleNames
     [
         Administrador,
         AdministradorEmpresa,
+        AdministradorSistema,
         Gerente,
         Cajero,
         AsesorComercial,

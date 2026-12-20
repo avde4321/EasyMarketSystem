@@ -29,7 +29,7 @@ internal static class AuthorizationPolicyRegistration
         // perfiles administrativos de empresa y gerencia pueden consultar trazas detalladas.
         options.AddPolicy(SecurityPolicyNames.DatosSensiblesEmpresa, builder => builder
             .RequireAuthenticatedUser()
-            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
+            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorSistema, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
 
         options.AddPolicy("external-api-catalog-read", builder => builder
             .AddAuthenticationSchemes(ApiKeyAuthenticationDefaults.Scheme)

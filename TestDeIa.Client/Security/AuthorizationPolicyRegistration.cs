@@ -23,6 +23,6 @@ internal static class AuthorizationPolicyRegistration
 
         options.AddPolicy(SecurityPolicyNames.DatosSensiblesEmpresa, builder => builder
             .RequireAuthenticatedUser()
-            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
+            .RequireRole(SecurityRoleNames.Administrador, SecurityRoleNames.AdministradorSistema, SecurityRoleNames.AdministradorEmpresa, SecurityRoleNames.Gerente));
     }
 }

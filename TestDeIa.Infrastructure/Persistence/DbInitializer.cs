@@ -181,6 +181,7 @@ public sealed class DbInitializer(
     {
         var roles = new[]
         {
+            new { Id = SecuritySeedIds.AdministradorSistemaRoleId, Name = SecurityRoleNames.AdministradorSistema },
             new { Id = SecuritySeedIds.SuperAdministradorRoleId, Name = SecurityRoleNames.SuperAdministrador },
             new { Id = SecuritySeedIds.AdministradorEmpresaRoleId, Name = SecurityRoleNames.AdministradorEmpresa },
             new { Id = SecuritySeedIds.AdministradorRoleId, Name = SecurityRoleNames.Administrador },
@@ -197,7 +198,7 @@ public sealed class DbInitializer(
             var normalizedName = role.Name.ToUpperInvariant();
             var entity = await dbContext.SecurityRoles
                 .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(current => current.Id == role.Id || current.NormalizedName == normalizedName, cancellationToken);
+                .FirstOrDefaultAsync(current => current.Id == role.Id || (current.EmpresaId == null && current.NormalizedName == normalizedName), cancellationToken);
 
             if (entity is null)
             {
@@ -252,6 +253,7 @@ public sealed class DbInitializer(
     {
         var roleIds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase)
         {
+            [SecurityRoleNames.AdministradorSistema] = SecuritySeedIds.AdministradorSistemaRoleId,
             [SecurityRoleNames.SuperAdministrador] = SecuritySeedIds.SuperAdministradorRoleId,
             [SecurityRoleNames.AdministradorEmpresa] = SecuritySeedIds.AdministradorEmpresaRoleId,
             [SecurityRoleNames.Administrador] = SecuritySeedIds.AdministradorRoleId,

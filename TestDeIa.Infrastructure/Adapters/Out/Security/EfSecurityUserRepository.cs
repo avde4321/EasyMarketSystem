@@ -25,7 +25,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
 
     public async Task ConfigureSupervisorPinAsync(Guid userId, string? pinHash, CancellationToken cancellationToken = default)
     {
-        EnsureNotSelf(userId);
+        await EnsureNotProtectedAsync(userId, cancellationToken);
         var company = tenantContextAccessor.EmpresaId ?? throw new InvalidOperationException("Seleccione una empresa activa.");
         var eligible = await dbContext.SecurityUsers.IgnoreQueryFilters().AnyAsync(user => user.Id == userId && user.IsActive
             && user.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive)
@@ -119,6 +119,7 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         return await dbContext.SecurityRoles
             .AsNoTracking()
             .Where(x => x.Name != SecurityRoleNames.SuperAdministrador)
+            .Where(x => x.Name != SecurityRoleNames.AdministradorSistema)
             .Where(role => role.EmpresaId == null || role.EmpresaId == tenantContextAccessor.EmpresaId)
             .Include(current => current.RolePermissions)
             .OrderBy(current => current.Name)
@@ -704,8 +705,9 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
         IReadOnlyCollection<string> roleNames,
         CancellationToken cancellationToken)
     {
-        if (roleNames.Any(x => string.Equals(x.Trim(), SecurityRoleNames.SuperAdministrador, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidOperationException("El superadministrador solo puede crearse mediante la inicialización segura de plataforma.");
+        if (roleNames.Any(x => string.Equals(x.Trim(), SecurityRoleNames.SuperAdministrador, StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(x.Trim(), SecurityRoleNames.AdministradorSistema, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Los perfiles de propietario se asignan mediante el alta segura, no desde Usuarios.");
         var normalizedNames = roleNames
             .Select(role => role.Trim().ToUpperInvariant())
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -802,8 +804,9 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
     {
         EnsureNotSelf(userId);
         if (await dbContext.SecurityUserRoles.IgnoreQueryFilters().AsNoTracking()
-            .AnyAsync(x => x.UserId == userId && x.Role.Name == SecurityRoleNames.SuperAdministrador, ct))
-            throw new InvalidOperationException("La cuenta de superadministrador no puede editarse, bloquearse ni restablecerse desde la administración de una empresa.");
+            .AnyAsync(x => x.UserId == userId && (x.Role.Name == SecurityRoleNames.SuperAdministrador ||
+                x.Role.Name == SecurityRoleNames.AdministradorSistema), ct))
+            throw new InvalidOperationException("La cuenta propietaria no puede editarse, bloquearse ni restablecerse desde la administración ordinaria de una empresa.");
     }
 
     private void EnsureNotSelf(Guid userId)
@@ -840,7 +843,9 @@ public sealed class EfSecurityUserRepository : ISecurityUserRepository
 
     private static SecurityUser MapUser(Persistence.Entities.SecurityUserEntity user)
     {
-        var activeRoleLinks = user.UserRoles.Where(userRole => userRole.Role.IsActive).ToArray();
+        var activeRoleLinks = user.UserRoles.Where(userRole => userRole.Role.IsActive &&
+            (userRole.Role.EmpresaId == null || !string.Equals(userRole.Role.Name, SecurityRoleNames.AdministradorSistema, StringComparison.OrdinalIgnoreCase)))
+            .ToArray();
         var roles = activeRoleLinks
             .Select(userRole => userRole.Role.Name)
             .Distinct(StringComparer.OrdinalIgnoreCase)

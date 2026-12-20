@@ -48,7 +48,7 @@ public sealed partial class TenantOnboardingService
                 var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.PlanId && x.EsActivo && x.Id != 3, cancellationToken)
                     ?? throw new PublicTenantRegistrationException("El plan seleccionado no está disponible.");
                 var role = await db.SecurityRoles.AsNoTracking().SingleOrDefaultAsync(
-                    x => x.NormalizedName == SecurityRoleNames.AdministradorEmpresa.ToUpperInvariant() && x.IsActive, cancellationToken)
+                    x => x.NormalizedName == SecurityRoleNames.AdministradorSistema.ToUpperInvariant() && x.EmpresaId == null && x.IsActive, cancellationToken)
                     ?? throw new InvalidOperationException("Debe aplicar la migración de auto-registro antes de habilitarlo.");
                 var permissions = await db.Set<SecurityRolPermisoEntity>().AsNoTracking()
                     .Where(x => x.RoleId == role.Id).Select(x => x.PermisoId).ToArrayAsync(cancellationToken);
@@ -119,7 +119,7 @@ public sealed partial class TenantOnboardingService
                     Detalles = $"Auto-registro público. PlanId={plan.Id}; Demo={dto.EsDemo}. Sin confirmación de pago ni apertura de caja."
                 });
                 await db.SaveChangesAsync(cancellationToken);
-                var roles = new[] { SecurityRoleNames.AdministradorEmpresa };
+                var roles = new[] { SecurityRoleNames.AdministradorSistema };
                 var token = tokens.Generate(new AuthenticatedUser(userId, email, dto.NombreCompleto.Trim(), ownerIdentification, email, companyId, roles, permissions));
                 await transaction.CommitAsync(cancellationToken);
                 return new LoginResponse

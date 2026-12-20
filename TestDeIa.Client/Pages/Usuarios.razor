@@ -75,9 +75,9 @@
                                 </td>
                                 <td data-label="Acciones">
                                     <div class="row-actions">
-                                        @if (currentUserId == user.Id)
+                                        @if (currentUserId == user.Id || user.Roles.Contains(SecurityRoleNames.AdministradorSistema, StringComparer.OrdinalIgnoreCase))
                                         {
-                                            <span class="muted-text">Tu cuenta · gestión restringida</span>
+                                            <span class="muted-text">Cuenta propietaria · gestión restringida</span>
                                         }
                                         else
                                         {

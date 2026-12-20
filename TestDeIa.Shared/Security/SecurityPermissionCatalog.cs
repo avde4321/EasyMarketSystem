@@ -42,6 +42,7 @@ public static class SecurityPermissionCatalog
             [SecurityRoleNames.SuperAdministrador] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
             [SecurityRoleNames.Administrador] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
             [SecurityRoleNames.AdministradorEmpresa] = Definitions.Where(current => current.Id != SecurityPermissions.CatalogosAdministrar && current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
+            [SecurityRoleNames.AdministradorSistema] = Definitions.Where(current => current.Id != SecurityPermissions.CatalogosAdministrar && current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
             [SecurityRoleNames.Gerente] = Definitions.Where(current => current.Id != SecurityPermissions.ProformasConvertir).Select(current => current.Id).ToArray(),
             [SecurityRoleNames.Cajero] =
             [

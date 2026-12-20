@@ -361,6 +361,7 @@ public partial class FacturacionPos : IDisposable
         canEditServicePrice = user.Identity?.IsAuthenticated == true &&
             (user.IsInRole(SecurityRoleNames.SuperAdministrador) ||
              user.IsInRole(SecurityRoleNames.Administrador) ||
+             user.IsInRole(SecurityRoleNames.AdministradorSistema) ||
              user.IsInRole(SecurityRoleNames.AdministradorEmpresa));
         administradorOperadorPredeterminado = canEditServicePrice &&
             Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) ? userId : null;

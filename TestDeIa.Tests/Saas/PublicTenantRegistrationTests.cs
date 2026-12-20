@@ -38,8 +38,8 @@ public sealed class PublicTenantRegistrationTests
     [Fact]
     public void PublicOwnerNeverGetsPlatformCatalogPermissions()
     {
-        Assert.DoesNotContain(SecurityPermissions.CatalogosAdministrar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AdministradorEmpresa]);
-        Assert.Contains(SecurityPermissions.SeguridadUsuarios, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AdministradorEmpresa]);
+        Assert.DoesNotContain(SecurityPermissions.CatalogosAdministrar, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AdministradorSistema]);
+        Assert.Contains(SecurityPermissions.SeguridadUsuarios, SecurityPermissionCatalog.RoleMappings[SecurityRoleNames.AdministradorSistema]);
         var method = typeof(SaasPublicController).GetMethod(nameof(SaasPublicController.Register))!;
         Assert.NotNull(method.GetCustomAttributes(typeof(AllowAnonymousAttribute), false).SingleOrDefault());
         Assert.Equal(SecurityRateLimitPolicyNames.PublicRegistration, ((EnableRateLimitingAttribute)method.GetCustomAttributes(typeof(EnableRateLimitingAttribute), false).Single()).PolicyName);
@@ -77,7 +77,9 @@ public sealed class PublicTenantRegistrationTests
             var jwt = new JwtSecurityTokenHandler().ReadJwtToken(response.Token);
             Assert.Contains(jwt.Claims, x => x.Type == "default_empresa_id" && x.Value == companyId.ToString());
             var loginUser = await new EfSecurityUserRepository(db, new TenantContextAccessor()).FindByUserNameAsync(dto.Email);
-            Assert.NotNull(loginUser); Assert.Contains(SecurityRoleNames.AdministradorEmpresa, loginUser.Roles);
+            Assert.NotNull(loginUser); Assert.Contains(SecurityRoleNames.AdministradorSistema, loginUser.Roles);
+            Assert.DoesNotContain(SecurityRoleNames.SuperAdministrador, loginUser.Roles);
+            Assert.DoesNotContain(SecurityRoleNames.AdministradorEmpresa, loginUser.Roles);
             var tenant = new TenantContextAccessor { EmpresaId = companyId, UserId = user.Id };
             var repository = new EfSecurityUserRepository(db, tenant);
             await Assert.ThrowsAsync<InvalidOperationException>(() => repository.UpdatePerfilAsync(user.Id, [SecurityRoleNames.Administrador], null));

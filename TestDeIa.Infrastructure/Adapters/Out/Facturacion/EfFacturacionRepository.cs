@@ -215,7 +215,9 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
 
         var usuarioId = tenantContextAccessor.UserId;
         var roles = await GetCurrentUserRolesAsync(cancellationToken);
-        var isAdmin = roles.Contains(SecurityRoleNames.Administrador, StringComparer.OrdinalIgnoreCase);
+        var isAdmin = roles.Contains(SecurityRoleNames.Administrador, StringComparer.OrdinalIgnoreCase) ||
+            roles.Contains(SecurityRoleNames.AdministradorSistema, StringComparer.OrdinalIgnoreCase) ||
+            roles.Contains(SecurityRoleNames.AdministradorEmpresa, StringComparer.OrdinalIgnoreCase);
         var isCajero = roles.Contains(SecurityRoleNames.Cajero, StringComparer.OrdinalIgnoreCase);
 
         var query = dbContext.EmpresaPuntosEmision
@@ -1354,6 +1356,8 @@ public sealed class EfFacturacionRepository : IFacturacionRepository
     {
         var roles = await GetCurrentUserRolesAsync(cancellationToken);
         if (roles.Contains(SecurityRoleNames.Administrador, StringComparer.OrdinalIgnoreCase) ||
+            roles.Contains(SecurityRoleNames.AdministradorSistema, StringComparer.OrdinalIgnoreCase) ||
+            roles.Contains(SecurityRoleNames.AdministradorEmpresa, StringComparer.OrdinalIgnoreCase) ||
             !roles.Contains(SecurityRoleNames.Cajero, StringComparer.OrdinalIgnoreCase))
         {
             return;

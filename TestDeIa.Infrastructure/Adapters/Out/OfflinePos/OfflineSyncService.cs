@@ -351,6 +351,7 @@ public sealed class OfflineSyncService(
                     (link.Role.EmpresaId == null || link.Role.EmpresaId == empresaId) &&
                     (link.Role.Name == SecurityRoleNames.SuperAdministrador ||
                      link.Role.Name == SecurityRoleNames.Administrador ||
+                     link.Role.Name == SecurityRoleNames.AdministradorSistema ||
                      link.Role.Name == SecurityRoleNames.AdministradorEmpresa), cancellationToken);
         }
 
