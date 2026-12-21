@@ -103,7 +103,8 @@
                         {
                             <article class="plan-card @(selectedPlan?.Id == plan.Id ? "plan-card--selected" : "")" @key="plan.Id">
                                 <h3>@plan.Nombre</h3>
-                                <div class="plan-price">@(plan.PrecioMensual > 0 ? $"{Money(plan.PrecioMensual)} / mes" : "Cotización personalizada")</div>
+                                <div class="plan-price">@(plan.PrecioMensual > 0 ? $"{Money(plan.TotalMensual)} / mes" : "Cotización personalizada")</div>
+                                @if (plan.PrecioMensual > 0) { <small>IVA incluido (@SaasPlanPricing.IvaPorcentaje%): base @Money(plan.PrecioMensual) + @Money(plan.IvaMensual)</small> }
                                 <ul>
                                     <li>Empresas: @(plan.PermiteMultiempresa ? "Varias, incluidas en la misma cuota" : "Una empresa")</li>
                                     <li>Facturas al mes: @Limit(plan.LimiteFacturasMensuales)</li>
@@ -124,6 +125,8 @@
                             <div><span>Solicitud</span><strong>@(mode == RequestMode.AdvancePayment ? "Prepago" : "Cambio de plan")</strong></div>
                             <div><span>Plan</span><strong>@selectedPlan.Nombre</strong></div>
                             <div><span>Período</span><strong>@periodMonths mes(es)</strong></div>
+                            <div><span>Base</span><strong>@Money(SelectedBase)</strong></div>
+                            <div><span>IVA @SaasPlanPricing.IvaPorcentaje%</span><strong>@Money(SaasPlanPricing.Iva(SelectedBase))</strong></div>
                             <div><span>Total</span><strong>@Money(SelectedTotal)</strong></div>
                             <button class="primary-action" type="button" @onclick="OpenTransfer" disabled="@(isSending || HasPending)">Registrar solicitud y pago</button>
                         </div>

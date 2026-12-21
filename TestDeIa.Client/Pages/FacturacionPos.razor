@@ -12,45 +12,53 @@
 <section class="module-page pos-page pastel-pos-page pos-invoice-page" tabindex="-1" @onkeydown="HandlePosKeyDownAsync">
     <header class="module-header pos-header pos-invoice-header">
         <div>
-            <span class="eyebrow-label">Documento electronico</span>
-            <h1>Factura interactiva POS</h1>
-            <p>Arma el documento por lineas, valida bodega, calcula vuelto y registra el cobro para arqueo.</p>
+            <span class="pos-breadcrumb">Comercial › Facturación › POS</span>
+            <h1>Nueva factura · Bienes y servicios</h1>
         </div>
-        <div class="network-status-badge @(isOnline ? "is-online" : "is-offline")">
-            @(isOnline ? "EN LINEA" : "MODO CONTINGENCIA OFFLINE")
-        </div>
-        <div class="pos-summary pastel-summary">
-            <span>Items: @cartItems.Count</span>
-            <strong>$ @GetCartTotal().ToString("0.00")</strong>
+        <div class="pos-header-actions">
+            <span class="network-status-badge @(isOnline ? "is-online" : "is-offline")">@(isOnline ? "En línea" : "Contingencia offline")</span>
+            <button class="secondary-action" type="button" @onclick="FocusPaymentAsync" disabled="@(cartItems.Count == 0)">Ir a liquidación</button>
+            <button class="primary-action" type="button" @onclick="RequestNewInvoice" disabled="@isSubmitting">Nueva factura</button>
+            <button class="secondary-action" type="button" @onclick="() => showDocumentPreview = true" disabled="@(cartItems.Count == 0)">Vista previa</button>
         </div>
     </header>
 
+    <section class="pos-invoice-shell">
+    <div class="invoice-workspace">
     <section class="invoice-context-card">
         <div class="context-pill-group invoice-context-grid">
             <div class="context-pill context-pill-primary">
                 <span>Cliente</span>
-                <strong>@(selectedCliente?.NombreCompleto ?? "Consumidor / buscar cliente")</strong>
-                <small>@(selectedCliente?.Identificacion ?? "Sin seleccion")</small>
+                <div class="search-row compact-search-row">
+                    <InputText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cédula, RUC o nombre" disabled="@isFromProforma" />
+                    <button class="secondary-action rounded-xl-button" type="button" @onclick="SearchClientesAsync" disabled="@(!CanOperateSearch || isFromProforma)">Buscar</button>
+                </div>
+                <strong>@(selectedCliente?.NombreCompleto ?? "Sin cliente seleccionado")</strong>
+                <small>@(selectedCliente?.Identificacion ?? "Sin selección")</small>
+                @if (!string.IsNullOrWhiteSpace(selectedCliente?.Email)) { <small>@selectedCliente.Email</small> }
             </div>
             <div class="context-pill context-pill-primary">
-                <span>Documento</span>
+                <span>Punto de emisión / secuencia</span>
                 <strong>@($"{selectedPuntoEmision?.Establecimiento ?? "---"}-{selectedPuntoEmision?.PuntoEmision ?? "---"}-#########")</strong>
-                <small>Factura electronica</small>
+                <small>Establecimiento · punto de emisión · secuencial asignado al emitir</small>
+                <button class="secondary-action rounded-xl-button" type="button" @onclick="OpenOperationalContextModal">@(selectedPuntoEmision is null ? "Seleccionar punto" : "Cambiar punto")</button>
             </div>
             <div class="context-pill context-pill-soft">
-                <span>Caja y bodega</span>
+                <span>Bodega y caja</span>
                 <strong>@(selectedPuntoEmision?.BodegaNombre ?? "Sin bodega")</strong>
                 <small>@(cajaStateUnavailable ? "Estado sin verificar" : cajaEnArqueo ? "Caja en arqueo" : hasCajaVencida ? "Caja pendiente de cierre" : hasCajaActiva ? "Caja abierta" : "Caja cerrada")</small>
             </div>
             <div class="context-pill context-pill-soft">
-                <span>Punto de venta</span>
-                <strong>@(selectedPuntoEmision?.DisplayName ?? "Sin seleccionar")</strong>
-                <small>@(selectedPuntoEmision?.DireccionEstablecimiento ?? "Sin direccion")</small>
+                <span>Forma de pago</span>
+                <strong>@(pagos.Count > 1 ? "Pago combinado" : formasPago.FirstOrDefault(x => x.Codigo == pagos.FirstOrDefault()?.FormaPago)?.Nombre ?? "Sin seleccionar")</strong>
+                <small>@(pagos.FirstOrDefault()?.EsCredito == true ? "Crédito" : "Contado") · @cartItems.Count línea(s)</small>
+            </div>
+            <div class="context-pill context-pill-soft">
+                <span>Estado fiscal / SRI</span>
+                <strong>Pendiente de emisión</strong>
+                <small>@(isOnline ? "En línea · autorización posterior a la emisión" : "Contingencia offline")</small>
             </div>
         </div>
-        <button class="secondary-action rounded-xl-button" type="button" @onclick="OpenOperationalContextModal">
-            @(selectedPuntoEmision is null ? "Seleccionar punto" : "Cambiar punto")
-        </button>
     </section>
 
     @if (isCajaLoading)
@@ -120,16 +128,10 @@
         <div class="alert-message">@errorMessage</div>
     }
 
-    <section class="pos-invoice-shell">
-        <main class="invoice-workspace">
             <section class="invoice-search-card">
+                @if (selectedCliente is not null || clienteResults.Count > 0)
+                {
                 <div class="invoice-search-column">
-                    <span class="eyebrow-label">Cliente</span>
-                    <div class="search-row compact-search-row">
-                        <InputText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cedula, RUC o nombre" disabled="@isFromProforma" />
-                        <button class="secondary-action rounded-xl-button" @onclick="SearchClientesAsync" disabled="@(!CanOperateSearch || isFromProforma)">Buscar</button>
-                    </div>
-
                     @if (selectedCliente is not null)
                     {
                         <div class="selected-card selected-client-card invoice-selected-client">
@@ -164,6 +166,7 @@
                         </div>
                     }
                 </div>
+                }
 
                 <div class="invoice-search-column">
                     <span class="eyebrow-label">Producto / escaner</span>
@@ -244,7 +247,7 @@
             <section class="invoice-detail-card">
                 <header class="cart-section-header">
                     <div>
-                        <span class="eyebrow-label">Detalle de factura</span>
+                    <span class="eyebrow-label">Detalle de factura</span>
                         <h2>Lineas del documento</h2>
                     </div>
                     <span class="invoice-line-counter">@cartItems.Count linea(s)</span>
@@ -262,8 +265,11 @@
                                 <tr>
                                     <th>Codigo</th>
                                     <th>Producto / Servicio</th>
+                                    <th>Bodega</th>
                                     <th>Cantidad</th>
                                     <th>Precio</th>
+                                    <th>Descuento</th>
+                                    <th>Subtotal</th>
                                     <th>IVA</th>
                                     <th>Total</th>
                                     <th></th>
@@ -273,11 +279,11 @@
                                 @foreach (var item in cartItems)
                                 {
                                     <tr>
-                                        <td>
+                                        <td data-label="Código">
                                             <strong>@item.Codigo</strong>
                                             <small class="item-type-badge @(item.IsService ? "service-item-badge" : "goods-item-badge")">@(item.IsService ? "Servicio" : "Bien")</small>
                                         </td>
-                                        <td>
+                                        <td data-label="Producto / servicio">
                                             <strong>@item.Nombre</strong>
                                             @if (item.IsService)
                                             {
@@ -301,14 +307,15 @@
                                                 </label>
                                             }
                                         </td>
-                                        <td>
+                                        <td data-label="Bodega"><small class="line-warehouse">@(item.IsService ? "Servicio" : selectedPuntoEmision?.BodegaNombre ?? "Sin bodega")</small></td>
+                                        <td data-label="Cantidad">
                                             <div class="cart-quantity-block invoice-quantity">
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => DecrementQuantity(item)" disabled="@isFromProforma">-</button>
                                                 <InputNumber class="quantity-input soft-quantity-input" aria-label="Cantidad" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => IncrementQuantity(item)" disabled="@isFromProforma">+</button>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td data-label="Precio">
                                             @if (item.IsService && canEditServicePrice)
                                             {
                                                 <InputNumber class="form-control compact-price-input" aria-label="Precio unitario" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
@@ -322,9 +329,11 @@
                                                 <small class="field-hint">@item.PrecioListaNombre @if (item.DescuentoPromocion > 0) { <span>· Promo: −$ @item.DescuentoPromocion.ToString("0.00")</span> }</small>
                                             }
                                         </td>
-                                        <td>@item.PorcentajeIva.ToString("0.##")%</td>
-                                        <td><strong>$ @item.Total.ToString("0.00")</strong></td>
-                                        <td><button class="remove-action compact-remove" type="button" @onclick="() => RemoveProducto(item.RowId)" disabled="@isFromProforma">Quitar</button></td>
+                                        <td data-label="Descuento">$ @((item.Descuento + item.DescuentoPromocion).ToString("0.00"))</td>
+                                        <td data-label="Subtotal">$ @item.Subtotal.ToString("0.00")</td>
+                                        <td data-label="IVA">@item.PorcentajeIva.ToString("0.##")%</td>
+                                        <td data-label="Total"><strong>$ @item.Total.ToString("0.00")</strong></td>
+                                        <td data-label="Acciones"><button class="remove-action compact-remove" type="button" @onclick="() => RemoveProducto(item.RowId)" disabled="@isFromProforma">Quitar</button></td>
                                     </tr>
                                 }
                             </tbody>
@@ -332,9 +341,14 @@
                     </div>
                 }
             </section>
-        </main>
+        </div>
 
-        <aside class="invoice-checkout-panel">
+        <aside class="invoice-checkout-panel" tabindex="-1" @ref="liquidationPanel">
+            <section class="sri-status-card" aria-label="Estado del documento SRI">
+                <span>Estado SRI</span>
+                <strong>Pendiente de emisión</strong>
+                <small>La autorización se consulta después de emitir.</small>
+            </section>
             <button type="button" class="secondary-action rounded-xl-button" @onclick="ConfigurePrinterAgentAsync">Configurar impresora / gaveta local</button>
             <section class="checkout-block">
                 <span class="eyebrow-label">Totales</span>
@@ -352,6 +366,16 @@
 
             <section class="checkout-block">
                 <span class="eyebrow-label">Pagos combinados</span>
+                <div class="totals-line"><span>Medios asignados</span><strong>@pagos.Count</strong></div>
+                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @PaymentPending.ToString("0.00")</strong></div>
+                <button type="button" class="secondary-action rounded-xl-button" @onclick="() => showCombinedPayments = true" disabled="@isSubmitting">Configurar pagos combinados</button>
+            </section>
+
+            @if (showCombinedPayments)
+            {
+            <div class="modal-backdrop">
+            <section class="modal-card pos-preview-dialog checkout-block" role="dialog" aria-modal="true" aria-labelledby="payments-title">
+                <h2 id="payments-title">Pagos combinados</h2>
                 @foreach (var payment in pagos)
                 {
                     <div class="checkout-block">
@@ -373,9 +397,12 @@
                         @if (pagos.Count > 1) { <button type="button" class="secondary-action rounded-xl-button" @onclick="() => RemovePaymentLine(payment)">Quitar medio</button> }
                     </div>
                 }
-                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto)).ToString("0.00")</strong></div>
+                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @((Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto))).ToString("0.00"))</strong></div>
                 <button type="button" class="secondary-action rounded-xl-button" @onclick="AddPaymentLine">Agregar medio de pago</button>
+                <button type="button" class="primary-action" @onclick="() => showCombinedPayments = false">Listo</button>
             </section>
+            </div>
+            }
 
             @if (selectedCliente?.ClienteId.HasValue == true)
             {
@@ -456,6 +483,10 @@
             }
         </aside>
     </section>
+    <div class="pos-mobile-summary" aria-label="Resumen de factura">
+        <div><small>Total factura</small><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
+        <button class="primary-action" type="button" @onclick="FocusPaymentAsync">Ver liquidación</button>
+    </div>
 </section>
 
 <WhatsAppSendModal IsOpen="@showWhatsAppModal"
@@ -478,6 +509,39 @@
 
 <SupervisorPinModal IsOpen="showSupervisorPinModal" Description="El descuento aplicado supera el umbral de aprobación de esta empresa."
                      OnAuthorized="AuthorizeHighDiscountAsync" OnCancel="CloseSupervisorPinModal" />
+
+@if (showDocumentPreview)
+{
+    <div class="modal-backdrop">
+        <section class="modal-card pos-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="pos-preview-title">
+            <header class="modal-header"><div><span class="eyebrow-label">Sin emitir · no autorizado</span><h2 id="pos-preview-title">Vista previa del documento</h2></div></header>
+            <p>Cliente: @(selectedCliente?.NombreCompleto ?? "Sin seleccionar")</p>
+            <p>Punto: @(selectedPuntoEmision?.DisplayName ?? "Sin seleccionar")</p>
+            @foreach (var item in cartItems)
+            {
+                <div class="totals-line"><span>@item.Nombre · @item.Cantidad</span><strong>$ @item.Total.ToString("0.00")</strong></div>
+            }
+            <div class="totals-line"><span>Subtotal</span><strong>$ @GetCartSubtotal().ToString("0.00")</strong></div>
+            <div class="totals-line"><span>IVA</span><strong>$ @GetCartIva().ToString("0.00")</strong></div>
+            <div class="totals-line total-highlight"><span>Total</span><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
+            <p>Esta vista no es un RIDE autorizado por el SRI.</p>
+            <button class="secondary-action" type="button" @onclick="() => showDocumentPreview = false">Cerrar</button>
+        </section>
+    </div>
+}
+@if (showCancelDraft)
+{
+    <div class="modal-backdrop">
+        <section class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="pos-cancel-title">
+            <h2 id="pos-cancel-title">¿Empezar una nueva factura?</h2>
+            <p>Se descartará la edición actual. No se anularán facturas emitidas.</p>
+            <footer class="modal-actions">
+                <button class="secondary-action" type="button" @onclick="() => showCancelDraft = false">Volver</button>
+                <button class="remove-action" type="button" @onclick="StartNewInvoice">Descartar y continuar</button>
+            </footer>
+        </section>
+    </div>
+}
 
 @if (showPosInfoModal)
 {

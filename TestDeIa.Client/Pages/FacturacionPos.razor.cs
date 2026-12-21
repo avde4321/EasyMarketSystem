@@ -130,6 +130,10 @@ public partial class FacturacionPos : IDisposable
     private ElementReference productSearchInput;
     private ElementReference paymentAmountInput;
     private ElementReference checkoutButton;
+    private ElementReference liquidationPanel;
+    private bool showCombinedPayments;
+    private int invoiceWorkspaceVersion;
+    private decimal PaymentPending => Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto));
     private const int SearchPageSize = 8;
     private int clienteSkip;
     private int productoSkip;
@@ -291,13 +295,7 @@ public partial class FacturacionPos : IDisposable
 
     private async Task FocusPaymentAsync()
     {
-        if (IsCashPayment)
-        {
-            await paymentAmountInput.FocusAsync(preventScroll: true);
-            return;
-        }
-
-        await checkoutButton.FocusAsync();
+        await liquidationPanel.FocusAsync();
     }
 
     private async Task HandlePosKeyDownAsync(KeyboardEventArgs args)
@@ -330,11 +328,73 @@ public partial class FacturacionPos : IDisposable
         }
     }
 
-    private bool IsPosModalOpen => showCajaRequiredModal || showOperationalContextModal || showPosInfoModal || showWhatsAppModal || showPagoQrModal || showSupervisorPinModal;
+    private bool showDocumentPreview, showCancelDraft;
+    private bool IsPosModalOpen => showCajaRequiredModal || showOperationalContextModal || showPosInfoModal || showWhatsAppModal || showPagoQrModal || showSupervisorPinModal || showDocumentPreview || showCancelDraft || showCombinedPayments;
+
+    private void RequestNewInvoice()
+    {
+        if (isSubmitting) return;
+        if (cartItems.Count > 0) showCancelDraft = true;
+        else StartNewInvoice();
+    }
+
+    private void StartNewInvoice()
+    {
+        if (isSubmitting) return;
+        ResetInvoiceWorkspace();
+        statusMessage = "Nueva factura lista.";
+    }
+
+    private void ResetInvoiceWorkspace()
+    {
+        invoiceWorkspaceVersion++;
+        cartItems.Clear();
+        pagos.Clear();
+        pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago });
+        selectedCliente = null;
+        clienteSearchTerm = productoSearchTerm = string.Empty;
+        clienteResults.Clear();
+        productoResults.Clear();
+        clienteSkip = productoSkip = clienteTotalCount = productoTotalCount = 0;
+        showCombinedPayments = showDocumentPreview = showSupervisorPinModal = false;
+        saldoFavorAplicado = saldoFavorDisponible = 0m;
+        efectivoRecibido = null;
+        observacion = null;
+        highDiscountAuthorization = null;
+        lastFactura = null;
+        lastFacturaTotal = 0m;
+        proformaId = null;
+        proformaSecuencial = null;
+        isFromProforma = false;
+        showCancelDraft = false;
+        errorMessage = null;
+        if (ProformaId.HasValue)
+        {
+            ProformaId = null;
+            NavigationManager.NavigateTo("/facturacion/pos", replace: true);
+        }
+    }
+
+    private void CancelCurrentDraft()
+    {
+        if (isSubmitting || isFromProforma) return;
+        cartItems.Clear();
+        pagos.Clear();
+        pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago });
+        saldoFavorAplicado = 0;
+        efectivoRecibido = null;
+        observacion = null;
+        highDiscountAuthorization = null;
+        showCancelDraft = false;
+        statusMessage = "Se canceló la edición. No se emitió ni anuló ningún comprobante.";
+    }
 
     private void CloseTopmostModalOrClearSearch()
     {
-        if (showPagoQrModal) ClosePagoQrModal();
+        if (showCombinedPayments) showCombinedPayments = false;
+        else if (showDocumentPreview) showDocumentPreview = false;
+        else if (showCancelDraft) showCancelDraft = false;
+        else if (showPagoQrModal) ClosePagoQrModal();
         else if (showWhatsAppModal) CloseWhatsAppModal();
         else if (showPosInfoModal) ClosePosInfoModal();
         else if (showOperationalContextModal) showOperationalContextModal = false;
@@ -521,6 +581,7 @@ public partial class FacturacionPos : IDisposable
 
     private async Task LoadClientesPageAsync()
     {
+        var workspaceVersion = invoiceWorkspaceVersion;
         errorMessage = null;
         statusMessage = null;
         clienteResults.Clear();
@@ -547,6 +608,7 @@ public partial class FacturacionPos : IDisposable
             var normalizedTerm = clienteSearchTerm.Trim();
             var cachedClients = await JsRuntime.InvokeAsync<List<PosClienteResponse>>(
                 "easyMarketPosOffline.getClientes", empresaId.Value.ToString());
+            if (workspaceVersion != invoiceWorkspaceVersion) return;
             var matches = cachedClients.Where(current =>
                     current.Identificacion.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase) ||
                     current.NombreCompleto.Contains(normalizedTerm, StringComparison.OrdinalIgnoreCase) ||
@@ -558,6 +620,7 @@ public partial class FacturacionPos : IDisposable
         }
 
         var page = await FacturacionApiClient.SearchClientesAsync(clienteSearchTerm.Trim(), clienteSkip, SearchPageSize);
+        if (workspaceVersion != invoiceWorkspaceVersion) return;
         clienteResults.AddRange(page.Items);
         clienteTotalCount = page.TotalCount;
     }
@@ -580,6 +643,7 @@ public partial class FacturacionPos : IDisposable
 
     private async Task LoadProductosPageAsync()
     {
+        var workspaceVersion = invoiceWorkspaceVersion;
         errorMessage = null;
         statusMessage = null;
         productoResults.Clear();
@@ -606,6 +670,7 @@ public partial class FacturacionPos : IDisposable
                     return;
                 }
                 var cachedProducts = await JsRuntime.InvokeAsync<List<StockLocalCacheDto>>("easyMarketPosOffline.getCatalogo", empresaId.Value.ToString());
+                if (workspaceVersion != invoiceWorkspaceVersion) return;
                 var normalizedTerm = productoSearchTerm.Trim();
                 var matchingProducts = cachedProducts
                     .Where(current =>
@@ -632,6 +697,7 @@ public partial class FacturacionPos : IDisposable
             }
 
             var page = await FacturacionApiClient.SearchProductosAsync(productoSearchTerm.Trim(), productoSkip, SearchPageSize, selectedPuntoEmision?.BodegaId);
+            if (workspaceVersion != invoiceWorkspaceVersion) return;
             productoResults.AddRange(page.Items);
             productoTotalCount = page.TotalCount;
         }
@@ -660,7 +726,11 @@ public partial class FacturacionPos : IDisposable
         saldoFavorDisponible = 0m;
         if (isOnline && cliente.ClienteId.HasValue)
         {
-            try { saldoFavorDisponible = (await PricingApiClient.GetWalletAsync(cliente.ClienteId.Value)).SaldoActual; }
+            try
+            {
+                var wallet = await PricingApiClient.GetWalletAsync(cliente.ClienteId.Value);
+                if (selectedCliente?.ClienteId == cliente.ClienteId) saldoFavorDisponible = wallet.SaldoActual;
+            }
             catch (HttpRequestException ex) { errorMessage = ex.Message; }
         }
         await RecalculateCartPricesAsync();
@@ -886,6 +956,12 @@ public partial class FacturacionPos : IDisposable
             return;
         }
 
+        if (isFromProforma && !canConvertProformas)
+        {
+            ShowPosInfoModal("Acceso no permitido", "La conversión de proformas requiere el permiso de cajero.");
+            return;
+        }
+
         errorMessage = null;
         statusMessage = null;
 
@@ -1030,7 +1106,7 @@ public partial class FacturacionPos : IDisposable
             lastFactura = result.Data;
             try
             {
-                await PosHardwareService.PrintTicketAsync(new EscPosTicketRequest
+                var ticket = new EscPosTicketRequest
                 {
                     NumeroDocumento = result.Data?.NumeroComprobante ?? string.Empty,
                     Fecha = DateTimeOffset.Now,
@@ -1047,34 +1123,25 @@ public partial class FacturacionPos : IDisposable
                         MedioPago = payment.EsCredito ? "Crédito" : formasPago.FirstOrDefault(item => item.Codigo == payment.FormaPago)?.Nombre ?? payment.FormaPago,
                         Monto = payment.Monto, Referencia = payment.NumeroReferencia
                     }).Concat(saldoFavorAplicado > 0m ? new[] { new EscPosPaymentLine { MedioPago = "Saldo a favor", Monto = saldoFavorAplicado } } : Array.Empty<EscPosPaymentLine>()).ToArray()
-                });
+                };
+                // La factura ya está registrada. Limpiar antes de cualquier operación de hardware
+                // evita que un fallo de impresión deje el documento listo para emitirse otra vez.
+                ResetInvoiceWorkspace();
+                await InvokeAsync(StateHasChanged);
+                await PosHardwareService.PrintTicketAsync(ticket);
             }
             catch (JSException)
             {
                 await PopupNotificationService.ShowInfoAsync("Factura emitida; puedes imprimir el ticket desde el navegador.");
             }
             await PopupNotificationService.ShowSuccessAsync(statusMessage);
-            cartItems.Clear();
-            saldoFavorAplicado = 0m;
-            saldoFavorDisponible = 0m;
-            pagos.Clear();
-            pagos.Add(new EmitirFacturaPagoRequest { FormaPago = formaPago });
-            productoResults.Clear();
-            proformaId = null;
-            proformaSecuencial = null;
-            isFromProforma = false;
-            observacion = null;
-            efectivoRecibido = null;
-            if (ProformaId.HasValue)
-            {
-                ProformaId = null;
-                NavigationManager.NavigateTo("/facturacion/pos", replace: true);
-            }
+            statusMessage = null;
             await LoadCajaStateAsync();
         }
         catch (HttpRequestException)
         {
-            await SaveOfflineSaleAsync();
+            statusMessage = "No se pudo confirmar la respuesta del servidor. Revisa el monitor de facturas antes de reintentar para evitar duplicados. No se guardó una segunda venta offline.";
+            ShowPosInfoModal("Emisión sin confirmar", statusMessage);
         }
         finally
         {
@@ -1476,7 +1543,7 @@ public partial class FacturacionPos : IDisposable
         isSyncingOfflineQueue = true;
         try
         {
-            var ventas = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>("easyMarketPosOffline.getVentasPendientes");
+            var ventas = await GetPendingSalesForActiveCompanyAsync();
             if (ventas.Count == 0)
             {
                 return;
@@ -1513,7 +1580,7 @@ public partial class FacturacionPos : IDisposable
         {
             try
             {
-                var pending = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>("easyMarketPosOffline.getVentasPendientes");
+                var pending = await GetPendingSalesForActiveCompanyAsync();
                 foreach (var sale in pending)
                 {
                     await JsRuntime.InvokeVoidAsync("easyMarketPosOffline.updateVentaState", sale.LocalQueueId,
@@ -1539,12 +1606,21 @@ public partial class FacturacionPos : IDisposable
         return Guid.TryParse(rawEmpresaId, out var empresaId) && empresaId != Guid.Empty ? empresaId : null;
     }
 
+    private async Task<List<VentaOfflineQueueDto>> GetPendingSalesForActiveCompanyAsync()
+    {
+        var empresaId = await GetActiveEmpresaIdAsync();
+        if (!empresaId.HasValue) return [];
+        var queued = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>(
+            "easyMarketPosOffline.getVentasPendientes", empresaId.Value.ToString());
+        return queued.Where(sale => sale.EmpresaId == empresaId.Value).ToList();
+    }
+
     private async Task RefreshOfflineQueueStateAsync()
     {
         try
         {
             pendingOfflineSales.Clear();
-            var queued = await JsRuntime.InvokeAsync<List<VentaOfflineQueueDto>>("easyMarketPosOffline.getVentasPendientes");
+            var queued = await GetPendingSalesForActiveCompanyAsync();
             pendingOfflineSales.AddRange(queued);
         }
         catch (JSException)

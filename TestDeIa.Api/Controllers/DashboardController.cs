@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TestDeIa.Application.Modules.Dashboard.Ports.In;
 using TestDeIa.Shared.Security;
+using TestDeIa.Application.Common;
 
 namespace TestDeIa.Api.Controllers;
 
@@ -19,10 +20,18 @@ public sealed class DashboardController : ControllerBase
     }
 
     [HttpGet("overview")]
-    [Authorize(Policy = SecurityPolicyNames.DashboardView)]
+    [Authorize(Roles = "AdministradorSistema,Administrador")]
     public async Task<IActionResult> GetOverview(CancellationToken cancellationToken)
     {
         return Ok(await dashboardUseCase.GetOverviewAsync(cancellationToken));
+    }
+
+    [HttpGet("operativo")]
+    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
+    public async Task<IActionResult> GetOperativo([FromServices] ITenantContextAccessor tenant, CancellationToken cancellationToken)
+    {
+        if (tenant.IsPlatformOwner || tenant.EmpresaId is not Guid empresaId || empresaId == Guid.Empty) return Forbid();
+        return Ok(await dashboardUseCase.GetOperativoAsync(empresaId, cancellationToken));
     }
 
     [HttpGet("cajero")]

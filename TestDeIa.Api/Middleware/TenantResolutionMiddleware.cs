@@ -70,24 +70,15 @@ public sealed class TenantResolutionMiddleware
             var platformOwner = await dbContext.SecurityUserRoles.IgnoreQueryFilters().AsNoTracking()
                 .AnyAsync(x => x.UserId == userId && x.Role.Name == TestDeIa.Shared.Security.SecurityRoleNames.SuperAdministrador
                     && x.Role.IsActive && x.User.IsActive, context.RequestAborted);
-            tenantContextAccessor.IsPlatformOwner = platformOwner;
-            if (platformOwner && requestedEmpresaId.HasValue)
+            if (context.User.IsInRole(TestDeIa.Shared.Security.SecurityRoleNames.SuperAdministrador) && !platformOwner)
             {
-                var ownsCompany = await dbContext.EmpresasEmisoras.IgnoreQueryFilters().AsNoTracking()
-                    .AnyAsync(x => x.Id == requestedEmpresaId.Value && x.OwnerUserId == userId, context.RequestAborted);
-                if (!ownsCompany)
-                {
-                    if (tenantResolution.EmpresaId.HasValue && !context.Request.Path.StartsWithSegments("/api/empresa")
-                        && !context.Request.Path.StartsWithSegments("/api/v1/saas/billing/admin")
-                        && !context.Request.Path.Equals("/api/v1/saas/billing/confirm-payment", StringComparison.OrdinalIgnoreCase))
-                    {
-                        context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                        await context.Response.WriteAsJsonAsync(new { message = "El administrador del portal solo puede operar sus propias empresas." }, context.RequestAborted);
-                        return;
-                    }
-                    requestedEmpresaId = null;
-                }
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
             }
+            tenantContextAccessor.IsPlatformOwner = platformOwner;
+            // Una sesión de plataforma jamás adquiere contexto ERP, ni siquiera si existe
+            // un vínculo histórico de propiedad o se envía X-Empresa-Id.
+            if (platformOwner) requestedEmpresaId = null;
             if (deployment.IsOnPremise && tenantContextAccessor.UserId.HasValue && !platformOwner)
             {
                 var companies = dbContext.EmpresasEmisoras.IgnoreQueryFilters().AsNoTracking().Where(x => x.IsActive);

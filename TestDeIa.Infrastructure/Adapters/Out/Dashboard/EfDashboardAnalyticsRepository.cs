@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TestDeIa.Domain.Modules.Caja.Entities;
 using TestDeIa.Application.Modules.Dashboard.Ports.Out;
 using TestDeIa.Domain.Modules.Dashboard.Entities;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
@@ -16,6 +17,29 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
     public EfDashboardAnalyticsRepository(TestDeIaDbContext dbContext)
     {
         this.dbContext = dbContext;
+    }
+
+    public async Task<DashboardOperativoResponse> GetOperationalSignalsAsync(Guid empresaId, DateTimeOffset desde, DateTimeOffset hasta, CancellationToken cancellationToken = default)
+    {
+        if (empresaId == Guid.Empty) throw new ArgumentException("Se requiere una empresa activa.", nameof(empresaId));
+        var caja = await dbContext.CajaMovimientos.AsNoTracking()
+            .Where(x => x.EmpresaId == empresaId && x.FechaMovimiento >= desde && x.FechaMovimiento < hasta)
+            .GroupBy(x => x.TipoMovimiento).Select(g => new { Tipo = g.Key, Total = g.Sum(x => x.Monto) })
+            .ToDictionaryAsync(x => x.Tipo, x => x.Total, cancellationToken);
+        var stock = dbContext.ProductosBodega.AsNoTracking().Where(x => x.EmpresaId == empresaId && x.EsActivo &&
+            x.Producto.EmpresaId == empresaId && x.Producto.IsActive && x.Producto.ControlaStock &&
+            x.Bodega.EmpresaId == empresaId && x.StockMinimo > 0 && x.StockActual <= x.StockMinimo);
+        var count = await stock.CountAsync(cancellationToken);
+        var alerts = await stock.OrderBy(x => x.StockActual).ThenBy(x => x.Producto.Nombre).Take(20)
+            .Select(x => new DashboardStockMinimoResponse { Producto = x.Producto.Nombre, Bodega = x.Bodega.Nombre,
+                Actual = x.StockActual, Minimo = x.StockMinimo }).ToArrayAsync(cancellationToken);
+        return new DashboardOperativoResponse
+        {
+            IngresosManualesCaja = caja.GetValueOrDefault(TipoMovimientoCaja.IngresoManual),
+            GastosCaja = caja.GetValueOrDefault(TipoMovimientoCaja.EgresoGasto),
+            RetirosCaja = caja.GetValueOrDefault(TipoMovimientoCaja.RetiroSeguridad),
+            AlertasStockTotal = count, StockMinimo = alerts
+        };
     }
 
     public async Task<DashboardResumenFinanciero> GetResumenMensualAsync(DateTimeOffset periodoInicio, DateTimeOffset periodoFin, CancellationToken cancellationToken = default)

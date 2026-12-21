@@ -77,7 +77,7 @@
                                     <div class="row-actions">
                                         @if (currentUserId == user.Id || user.Roles.Contains(SecurityRoleNames.AdministradorSistema, StringComparer.OrdinalIgnoreCase))
                                         {
-                                            <span class="muted-text">Cuenta propietaria · gestión restringida</span>
+                                            <button class="ghost-button" type="button" @onclick="() => OpenProfileModal(user)">Ver perfil</button>
                                         }
                                         else
                                         {
@@ -111,6 +111,7 @@
 </section>
 
 <DetalleUsuarioModal User="profileUser"
+                     ReadOnly="@(profileUser is not null && (currentUserId == profileUser.Id || profileUser.Roles.Contains(SecurityRoleNames.AdministradorSistema, StringComparer.OrdinalIgnoreCase)))"
                      Roles="roles"
                      SelectedRoles="profileSelectedRoles"
                      @bind-SupervisorPin="profileSupervisorPin"

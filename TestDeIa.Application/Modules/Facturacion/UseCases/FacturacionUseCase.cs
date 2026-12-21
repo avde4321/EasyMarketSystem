@@ -86,6 +86,11 @@ public sealed class FacturacionUseCase : IFacturacionUseCase
 
     private async Task ValidateRequestAsync(EmitirFacturaRequest request, CancellationToken cancellationToken)
     {
+        if (request.BodegaId == Guid.Empty || request.ProformaId == Guid.Empty || request.OfflineOperacionId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Los identificadores de bodega, proforma y operación offline no pueden estar vacíos.");
+        }
+
         if (request.ClienteId == Guid.Empty)
         {
             throw new InvalidOperationException("Debe seleccionar un cliente para emitir la factura.");
@@ -134,7 +139,8 @@ public sealed class FacturacionUseCase : IFacturacionUseCase
             throw new InvalidOperationException("La factura debe tener al menos un producto.");
         }
 
-        if (request.Items.Any(item => item.ProductoId == Guid.Empty || item.Cantidad <= 0 || item.Descuento < 0))
+        if (request.Items.Any(item => item.ProductoId == Guid.Empty || item.Cantidad <= 0 || item.Descuento < 0 ||
+            item.UsuarioIdOperador == Guid.Empty || item.PrecioUnitarioOverride < 0))
         {
             throw new InvalidOperationException("La factura contiene productos invalidos.");
         }

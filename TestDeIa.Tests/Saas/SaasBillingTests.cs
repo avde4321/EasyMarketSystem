@@ -355,7 +355,7 @@ public sealed class SaasBillingTests
         subscription.FechaVencimiento = now.UtcDateTime.AddDays(10);
         var request = Request(fixture.PlanId);
         request.PeriodoMeses = 3;
-        request.Monto = 89.97m;
+        request.Monto = 103.47m;
         request.ComprobanteReferencia = "TEST-PREPAGO-" + Guid.NewGuid().ToString("N");
         var payment = await Service(db, fixture.Company, actor, now).RegistrarTransferenciaAsync(request);
         Assert.Equal(3, payment.PeriodoMeses);
@@ -538,7 +538,7 @@ public sealed class SaasBillingTests
         Assert.Equal(200, context.Response.StatusCode);
     }
     private sealed class FrozenClock(DateTimeOffset now) : TimeProvider { public override DateTimeOffset GetUtcNow() => now; }
-    private static RegistrarTransferenciaSaasDto Request(int plan) => new() { SaasPlanId = plan, Monto = 29.99m, ComprobanteReferencia = "TEST-BANCO-001" };
+    private static RegistrarTransferenciaSaasDto Request(int plan) => new() { SaasPlanId = plan, Monto = 34.49m, ComprobanteReferencia = "TEST-BANCO-001" };
     private static async Task<Guid> PrepareAsync(SaasQuotaSqlConcurrencyTests.Fixture fixture, string roleName = SecurityRoleNames.SuperAdministrador)
     {
         await using var db = fixture.Open();

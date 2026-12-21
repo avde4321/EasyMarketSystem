@@ -788,6 +788,46 @@ textarea.form-control {
 @media (prefers-reduced-motion: reduce) {
     .inline-spinner { animation-duration: 2.5s; }
 }
+
+/* Sistema visual compartido para módulos operativos. Portada y acceso conservan su diseño propio. */
+.content .module-page :is(.module-header, .section-header),
+.modal-card .modal-header {
+    color: var(--text-strong);
+    border-color: var(--line-soft);
+    border-radius: var(--radius-soft);
+    background: linear-gradient(135deg, var(--surface-1), var(--surface-3));
+}
+.content .module-page .module-header {
+    padding: .85rem 1rem;
+    border: 1px solid var(--line-soft);
+}
+.content .module-page :is(.table-card, .invoice-detail-card, .invoice-search-card),
+.modal-card {
+    background: var(--surface-1);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-soft);
+}
+.content .module-page :is(.data-table, .invoice-lines-table) th {
+    background: var(--surface-3);
+    color: var(--brand-blue);
+}
+.content .module-page :is(.primary-action, .secondary-action, .ghost-button),
+.modal-card :is(.primary-action, .secondary-action, .ghost-button) {
+    border-radius: var(--radius-soft);
+}
+.content .module-page :is(.module-header, .section-header) :is(h1, h2, h3),
+.modal-card .modal-header h2 { color: var(--text-strong); }
+.content .dashboard-page :is(.module-header, .section-header) {
+    color: var(--text-strong);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-soft);
+    background: linear-gradient(135deg, var(--surface-1), var(--surface-3));
+    padding: .8rem 1rem;
+}
+.content .dashboard-page :is(.primary-action, .secondary-action, .ghost-button) {
+    border-radius: var(--radius-soft);
+}
 .empty-state,
 .alert-message,
 .status-banner {
@@ -1112,6 +1152,19 @@ code {
 /* Size the shell to the viewport; scrolling must not resize its columns. */
 .page { grid-template-columns: clamp(11.75rem, 14.5vw, 13.5rem) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .page.sidebar-collapsed { grid-template-columns: 4rem minmax(0, 1fr); }
+
+/* Menú compartido: oculto por defecto, se abre sobre el contenido como en el POS. */
+.page, .page.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+.page > .sidebar { display: none; }
+.page.mobile-sidebar-open > .sidebar {
+    display: block; position: fixed; inset: 0 auto 0 0; width: min(86vw, 22rem);
+    max-width: 22rem; height: 100dvh; padding: .85rem; transform: none;
+    visibility: visible; overflow-y: auto; z-index: 19;
+}
+.page.mobile-sidebar-open .mobile-menu-button { display: inline-flex; }
+.page.mobile-sidebar-open > .sidebar-backdrop {
+    display: block; position: fixed; inset: 0; z-index: 18; border: 0; background: rgba(11, 37, 58, .32);
+}
 .sidebar { padding: .65rem 0 .65rem .65rem; overflow: hidden; }
 main { min-height: 0; padding: .65rem clamp(.65rem, 1.4vw, 1.25rem); scrollbar-gutter: stable; }
 .content, .module-page, .table-card { min-width: 0; }
@@ -1178,6 +1231,44 @@ main { min-height: 0; padding: .65rem clamp(.65rem, 1.4vw, 1.25rem); scrollbar-g
 .modal-card :is(.alert-message, .status-banner, .soft-info-message) {
     line-height: 1.5;
     overflow-wrap: anywhere;
+}
+
+/* Adaptación táctil: el contenedor de cada tabla conserva su propio scroll horizontal. */
+@media (max-width: 768px) {
+    html, body, #app { min-width: 0; max-width: 100%; overflow-x: clip; }
+    .page, .page > main, .content, .module-page { min-width: 0; max-width: 100%; }
+    .content { overflow: visible; }
+    .page > main { padding: .65rem; }
+    .top-row, .top-actions { min-width: 0; flex-wrap: wrap; }
+    .top-actions { flex: 1 1 100%; }
+    .company-switch, .company-select { min-width: 0; max-width: 100%; }
+    .form-grid, .form-grid:not(.single), .checkbox-grid { grid-template-columns: minmax(0, 1fr); }
+    .module-page :is(input, select, textarea, .form-control),
+    .modal-card :is(input, select, textarea, .form-control), .company-select {
+        font-size: 16px; min-width: 0; max-width: 100%;
+    }
+    .module-page :is(button, .primary-action, .secondary-action, .ghost-button, .danger-button, select),
+    .modal-card :is(button, select), .mobile-menu-button, .company-select {
+        min-height: 44px;
+    }
+    .module-page .row-actions :is(button, a), .modal-card .icon-button { min-width: 44px; }
+    .table-card, .table-scroll, .table-card .table-responsive { max-width: 100%; overflow-x: auto; }
+    .modal-backdrop { padding: .5rem; }
+    .modal-card, .modal-card.narrow {
+        width: min(100%, 100vw); max-width: 100%; max-height: calc(100dvh - 1rem);
+        overflow: auto; overscroll-behavior: contain; padding: .9rem;
+    }
+    .modal-card .modal-actions { flex-wrap: wrap; }
+}
+@media (max-width: 576px) {
+    .page > main { padding: .5rem; }
+    .top-row .company-switch { flex-basis: 100%; }
+    .module-page :is(.module-header, .section-header, .table-toolbar),
+    .modal-card .modal-header { align-items: stretch; flex-wrap: wrap; }
+    .module-page .row-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+}
+@media (min-width: 360px) and (max-width: 768px) {
+    .page .mobile-menu-button { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .module-page :is(.primary-action, .secondary-action, .ghost-button),

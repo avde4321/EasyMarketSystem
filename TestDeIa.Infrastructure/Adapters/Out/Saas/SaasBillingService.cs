@@ -108,7 +108,7 @@ public sealed partial class SaasBillingService(TestDeIaDbContext db, ISaaSQuotaV
                 ?? throw new SaasBillingException("El plan no está disponible.");
             if (plan.PrecioMensual <= 0)
                 throw new SaasBillingException("Este plan requiere una cotización comercial antes de registrar el pago.");
-            var montoEsperado = plan.PrecioMensual * dto.PeriodoMeses;
+            var montoEsperado = TestDeIa.Shared.Responses.Saas.SaasPlanPricing.Total(plan.PrecioMensual * dto.PeriodoMeses);
             if (dto.Monto != montoEsperado)
                 throw new SaasBillingException($"El monto debe corresponder a {dto.PeriodoMeses} mes(es) del plan seleccionado: USD {montoEsperado:N2}.");
             var now = clock.GetUtcNow();

@@ -27,7 +27,8 @@ public partial class PlanesSuscripcion : IDisposable
     private string? errorMessage, infoMessage, transferError;
     private ElementReference modalElement;
     private bool HasPending => portal?.PagosPendientes.Count > 0;
-    private decimal SelectedTotal => (selectedPlan?.PrecioMensual ?? 0m) * periodMonths;
+    private decimal SelectedBase => (selectedPlan?.PrecioMensual ?? 0m) * periodMonths;
+    private decimal SelectedTotal => SaasPlanPricing.Total(SelectedBase);
     private static DateOnly TodayEcuador => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));
     private static string Money(decimal amount) => "USD $ " + amount.ToString("N2", CultureInfo.GetCultureInfo("en-US"));
     private static string Limit(int amount) => amount == 0 ? "Sin límite" : amount.ToString(CultureInfo.InvariantCulture);

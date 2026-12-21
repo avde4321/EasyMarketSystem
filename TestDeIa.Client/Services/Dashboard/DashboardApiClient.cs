@@ -5,6 +5,8 @@ namespace TestDeIa.Client.Services.Dashboard;
 
 public sealed class DashboardApiClient(HttpClient httpClient)
 {
+    public async Task<DashboardOperativoResponse> GetOperativoAsync() =>
+        await httpClient.GetFromJsonAsync<DashboardOperativoResponse>("api/dashboard/operativo") ?? new();
     public async Task<DashboardOverviewResponse> GetOverviewAsync()
     {
         return await httpClient.GetFromJsonAsync<DashboardOverviewResponse>("api/dashboard/overview")

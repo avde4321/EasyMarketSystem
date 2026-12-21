@@ -5,6 +5,7 @@ namespace TestDeIa.Application.Modules.Dashboard.Ports.Out;
 
 public interface IDashboardAnalyticsRepository
 {
+    Task<DashboardOperativoResponse> GetOperationalSignalsAsync(Guid empresaId, DateTimeOffset desde, DateTimeOffset hasta, CancellationToken cancellationToken = default);
     Task<DashboardResumenFinanciero> GetResumenMensualAsync(DateTimeOffset periodoInicio, DateTimeOffset periodoFin, CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<DashboardTopProducto>> GetTopProductosVendidosAsync(DateTimeOffset periodoInicio, DateTimeOffset periodoFin, int take, CancellationToken cancellationToken = default);
     Task<IReadOnlyCollection<DashboardTopProducto>> GetTopServiciosVendidosAsync(DateTimeOffset periodoInicio, DateTimeOffset periodoFin, int take, CancellationToken cancellationToken = default);

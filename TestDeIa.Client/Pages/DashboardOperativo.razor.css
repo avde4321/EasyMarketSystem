@@ -1,0 +1,18 @@
+.operational-dashboard { display: grid; gap: 1.5rem; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.kpi-card, .dashboard-section { border: 1px solid rgba(73, 98, 117, .12); box-shadow: 0 16px 32px rgba(73, 98, 125, .06); background: rgba(255, 255, 255, .92); }
+.kpi-card { display: grid; gap: .65rem; padding: 1.35rem; border-radius: 20px; }
+.kpi-card strong { color: #124a75; font-size: clamp(1.25rem, 1.6vw, 1.9rem); overflow-wrap: anywhere; }
+.kpi-label, .section-header p, .kpi-card small, .productivity-list small { color: #496275; }
+.dashboard-section { padding: 1.4rem; border-radius: 22px; min-width: 0; }
+.section-header { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; margin-bottom: 1rem; }
+.section-header h2 { margin: 0; color: #124a75; }
+.section-header p { margin: .4rem 0 0; }
+.dashboard-main-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.cash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.cash-grid > div, .productivity-list article { padding: 1rem; border-radius: 18px; border: 1px solid rgba(73, 98, 117, .12); }
+.cash-grid > div, .productivity-list { display: grid; gap: .5rem; }
+.cash-grid strong, .productivity-list span { color: #124a75; font-weight: 800; }
+.productivity-list article { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.productivity-list small { display: block; }
+@media (max-width: 850px) { .dashboard-main-grid { grid-template-columns: 1fr; } .section-header { flex-wrap: wrap; } }

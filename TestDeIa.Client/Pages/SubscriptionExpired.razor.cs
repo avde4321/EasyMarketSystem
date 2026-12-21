@@ -74,7 +74,7 @@ public partial class SubscriptionExpired : IDisposable
         try
         {
             var payment = await Billing.RegisterTransferAsync(new RegistrarTransferenciaSaasDto { SaasPlanId = selectedPlan.Id,
-                Monto = selectedPlan.PrecioMensual, ComprobanteReferencia = transferForm.Referencia, FechaPago = transferForm.FechaPago,
+                Monto = selectedPlan.TotalMensual, ComprobanteReferencia = transferForm.Referencia, FechaPago = transferForm.FechaPago,
                 Observaciones = transferForm.Observaciones }, lifetime.Token);
             portal = new SaasBillingPortalResponse(portal?.SuscripcionActiva ?? false, portal?.EstadoSuscripcion, portal?.FechaVencimiento,
                 payment.EstadoPago == "Pendiente" ? [payment] : [], payment);

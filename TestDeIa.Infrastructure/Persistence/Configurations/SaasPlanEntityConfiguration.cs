@@ -35,7 +35,7 @@ public sealed class SaasPlanEntityConfiguration : IEntityTypeConfiguration<SaasP
                 Nombre = "Básico",
                 LimiteFacturasMensuales = 100,
                 LimiteUsuarios = 3,
-                LimiteSucursales = 1,
+                LimiteSucursales = 3,
                 PermiteModuloSRI = true,
                 PermiteModuloKardexAvanzado = false,
                 PrecioMensual = 29.99m,

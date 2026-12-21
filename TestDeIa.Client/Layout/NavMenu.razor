@@ -13,7 +13,7 @@
                 <small>@(CompanyName is null ? "Systems CRM" : "Sistema de gestión")</small>
             </span>
         </a>
-        <button class="collapse-button" title="@(IsCollapsed ? "Expandir menú" : "Contraer menú")" aria-label="@(IsCollapsed ? "Expandir menú" : "Contraer menú")" aria-expanded="@(!IsCollapsed)" @onclick="OnToggle">
+        <button class="collapse-button" type="button" title="Ocultar menú" aria-label="Ocultar menú" @onclick="OnToggle">
             <span>@(IsCollapsed ? "+" : "-")</span>
         </button>
     </div>
@@ -1008,7 +1008,7 @@
     private string? expandedGroup;
     private bool isPlatformOwner;
     private bool wasCollapsed;
-    private string HomeHref => isPlatformOwner ? "mi-empresa/dashboard" : "dashboard";
+    private string HomeHref => isPlatformOwner ? "saas/dashboard" : "dashboard";
 
     protected override async Task OnInitializedAsync()
     {

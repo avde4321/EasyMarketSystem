@@ -6,9 +6,12 @@
 <AuthorizeView Roles="@SecurityRoleNames.SuperAdministrador">
     <Authorized Context="ownerContext"><SaasDashboard /></Authorized>
     <NotAuthorized Context="tenantContext">
-<AuthorizeView Roles="Administrador,AdministradorSistema,AdministradorEmpresa,Gerente">
+<AuthorizeView Roles="AdministradorSistema,Administrador">
+    <Authorized Context="systemContext"><DashboardGerencial /></Authorized>
+    <NotAuthorized Context="systemDeniedContext">
+<AuthorizeView Roles="AdministradorEmpresa,Gerente">
     <Authorized Context="managerContext">
-        <DashboardGerencial />
+        <DashboardOperativo />
     </Authorized>
     <NotAuthorized Context="managerDeniedContext">
         <AuthorizeView Roles="Cajero,AsesorComercial">
@@ -34,6 +37,8 @@
                 </AuthorizeView>
             </NotAuthorized>
         </AuthorizeView>
+    </NotAuthorized>
+</AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
     </NotAuthorized>

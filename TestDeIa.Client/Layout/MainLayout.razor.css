@@ -152,6 +152,8 @@
     background: #124a75;
 }
 
+.mobile-menu-button { display: inline-flex; flex: 0 0 2.8rem; }
+
 @media (max-width: 920px) {
     .top-row,
     .top-actions {
@@ -251,6 +253,10 @@
 /* One continuous header surface; context is inline rather than nested cards. */
 .top-row {
     width: 100%;
+    background: var(--surface-1);
+    color: var(--text-strong);
+    border: 1px solid var(--line-soft);
+    box-shadow: var(--shadow-soft);
     padding: .55rem .85rem;
     border-radius: .9rem;
     gap: .75rem;

@@ -5302,7 +5302,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             Id = 1,
                             EsActivo = true,
                             LimiteFacturasMensuales = 100,
-                            LimiteSucursales = 1,
+                            LimiteSucursales = 3,
                             LimiteUsuarios = 3,
                             Nombre = "Básico",
                             PermiteModuloKardexAvanzado = false,

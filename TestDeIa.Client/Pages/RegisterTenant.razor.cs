@@ -28,7 +28,7 @@ public partial class RegisterTenant : IDisposable
     private string? plansError;
     private SaasPlanResponse? SelectedPlan => plans.FirstOrDefault(x => x.Id == request.PlanId);
     private static string Limit(int value) => value == 0 ? "Sin límite" : value.ToString();
-    private static string Price(SaasPlanResponse plan) => plan.PrecioMensual == 0 ? "Precio personalizado" : $"USD {plan.PrecioMensual.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}/mes";
+    private static string Price(SaasPlanResponse plan) => plan.PrecioMensual == 0 ? "Precio personalizado" : $"USD {plan.TotalMensual.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("en-US"))}/mes (IVA incluido)";
 
     protected override Task OnInitializedAsync() => LoadPlansAsync();
 

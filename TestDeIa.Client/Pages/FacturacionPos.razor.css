@@ -997,4 +997,173 @@
     }
 }
 
+/* Cabecera fiscal, detalle y liquidación del documento. */
+.pos-invoice-header {
+    padding-bottom: .8rem;
+    border-bottom: 1px solid var(--line-soft, #dcebf3);
+}
+.invoice-context-card {
+    border-radius: var(--radius-lg, 20px);
+    background: var(--surface-1, #f8fcff);
+}
+.context-pill { border-radius: 14px; }
+.invoice-search-card, .invoice-detail-card, .invoice-checkout-panel {
+    border-radius: var(--radius-lg, 20px);
+    background: var(--surface-1, #fff);
+}
+.invoice-detail-card { padding: 1rem; }
+.invoice-lines-table { min-width: 1020px; }
+.invoice-lines-table th, .invoice-lines-table td { padding: .65rem .6rem; }
+.invoice-lines-table th { white-space: nowrap; }
+.line-warehouse {
+    display: inline-block;
+    padding: .4rem .55rem;
+    border: 1px solid var(--line-soft, #dcebf3);
+    border-radius: 10px;
+    color: #124a75;
+    background: #f3f9fc;
+    white-space: nowrap;
+}
+.sri-status-card {
+    display: grid;
+    gap: .25rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--line-soft, #dcebf3);
+    border-radius: 14px;
+    background: #eef8ff;
+    color: #124a75;
+}
+.sri-status-card span { font-size: .75rem; font-weight: 800; text-transform: uppercase; }
+.sri-status-card strong { color: #8b5b10; }
+.sri-status-card small { color: #496275; }
+.invoice-checkout-panel .checkout-button { width: 100%; }
+@media (min-width: 1051px) and (max-width: 1280px) {
+    .pos-invoice-shell { grid-template-columns: minmax(0, 1fr) minmax(18rem, 20rem); }
+    .invoice-checkout-panel { position: sticky; }
+}
+
+/* Mesa de facturación: cabecera y acciones arriba, tarjetas y grilla a la izquierda,
+   liquidación independiente a la derecha. */
+.pos-invoice-page { gap: .85rem; }
+.pos-invoice-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: .75rem;
+    padding: .25rem 0 .85rem;
+    border: 0;
+}
+.pos-invoice-header h1 { margin: .25rem 0 0; font-size: clamp(1.55rem, 2.2vw, 2.15rem); }
+.pos-breadcrumb { color: #496275; font-size: .8rem; }
+.pos-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.pos-header-actions button, .pos-header-actions .network-status-badge { padding: .65rem .9rem; border-radius: 10px; }
+.pos-invoice-shell { grid-template-columns: minmax(0, 1fr) minmax(17rem, 23%); gap: .9rem; }
+.invoice-workspace { gap: .8rem; }
+.invoice-context-card {
+    flex-direction: column;
+    gap: .55rem;
+    padding: .75rem;
+    border-radius: 12px;
+    box-shadow: none;
+    background: transparent;
+    border: 0;
+}
+.invoice-context-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .65rem; }
+.invoice-context-grid > .context-pill { grid-column: span 2; }
+.invoice-context-grid > .context-pill:nth-child(-n+2) { grid-column: span 3; }
+.invoice-context-grid .compact-search-row { display: flex; gap: .4rem; }
+.invoice-context-grid .compact-search-row input { min-width: 0; flex: 1; }
+.invoice-context-grid .context-pill > button { align-self: flex-start; }
+.invoice-context-grid .context-pill {
+    min-width: 0;
+    padding: .8rem .95rem;
+    border: 1px solid var(--line-soft, #dcebf3);
+    border-radius: 12px;
+    background: var(--surface-1, #fff);
+    gap: .25rem;
+}
+.invoice-context-card > button { align-self: flex-start; }
+.invoice-search-card, .invoice-detail-card, .invoice-checkout-panel {
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(18, 74, 117, .05);
+}
+.invoice-search-card { padding: .85rem; gap: .8rem; }
+.invoice-detail-card { padding: .85rem; }
+.cart-section-header { margin: 0 0 .65rem; }
+.invoice-table-wrapper { border-radius: 10px; }
+.invoice-lines-table { min-width: 900px; font-size: .88rem; }
+.invoice-lines-table th { background: #eaf3f8; letter-spacing: 0; }
+.invoice-lines-table .invoice-quantity .soft-quantity-input { width: 6.5rem; min-width: 6.5rem; flex-basis: 6.5rem; }
+.invoice-lines-table .compact-price-input { width: 8rem; min-width: 8rem; }
+.invoice-checkout-panel { position: sticky; top: .75rem; padding: .9rem; gap: .8rem; }
+.invoice-checkout-panel > button.secondary-action { order: 2; }
+.invoice-checkout-panel .totals-card { background: var(--surface-1, #fff); border: 0; padding: 0; }
+.sri-status-card { border-radius: 10px; }
+.pos-preview-dialog { width: min(94vw, 42rem); max-height: 85vh; overflow: auto; }
+@media (max-width: 1050px) {
+    .pos-invoice-shell { grid-template-columns: minmax(0, 1fr); }
+    .invoice-checkout-panel { position: static; }
+}
+@media (max-width: 600px) {
+    .invoice-context-grid, .invoice-search-card { grid-template-columns: 1fr; }
+    .invoice-context-grid > .context-pill, .invoice-context-grid > .context-pill:nth-child(-n+2) { grid-column: auto; }
+    .pos-header-actions { width: 100%; }
+}
+
+/* El layout principal es el único dueño del desplazamiento vertical del POS. */
+.pos-invoice-shell { align-items: start; }
+.invoice-workspace, .invoice-checkout-panel {
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+}
+.invoice-checkout-panel { position: static; top: auto; }
+.invoice-results-list, .client-results-list {
+    max-height: none;
+    overflow: visible;
+}
+
+.pos-mobile-summary { display: none; }
+@media (max-width: 768px) {
+    .pos-invoice-page { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+    .pos-invoice-shell, .invoice-context-grid, .invoice-search-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .invoice-context-grid > .context-pill,
+    .invoice-context-grid > .context-pill:nth-child(-n+2) { grid-column: auto; }
+    .pos-invoice-header, .pos-header-actions { align-items: stretch; }
+    .pos-header-actions { width: 100%; }
+    .pos-header-actions button { flex: 1 1 9rem; }
+    .invoice-table-wrapper { overflow: visible; border: 0; }
+    .invoice-lines-table, .invoice-lines-table tbody, .invoice-lines-table tr,
+    .invoice-lines-table td { display: block; width: 100%; min-width: 0; }
+    .invoice-lines-table thead { display: none; }
+    .invoice-lines-table tbody { display: grid; gap: .8rem; }
+    .invoice-lines-table tr {
+        padding: .8rem; border: 1px solid var(--line-soft);
+        border-radius: var(--radius-soft); background: var(--surface-1);
+    }
+    .invoice-lines-table td, .invoice-lines-table tr:last-child td {
+        padding: .4rem 0; border: 0; overflow-wrap: anywhere;
+    }
+    .invoice-lines-table td::before {
+        content: attr(data-label); display: block; color: var(--brand-blue);
+        font-size: var(--font-size-label); font-weight: 700; margin-bottom: .25rem;
+    }
+    .invoice-lines-table .invoice-quantity { display: flex; align-items: center; gap: .4rem; }
+    .invoice-lines-table .invoice-quantity .soft-quantity-input { flex: 1 1 4rem; min-width: 0; width: auto; }
+    .invoice-lines-table .compact-price-input { width: 100%; min-width: 0; }
+    .invoice-quantity .qty-action, .compact-remove { min-width: 44px; min-height: 44px; }
+    .pos-mobile-summary {
+        display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+        position: fixed; inset: auto 0 0; z-index: 6;
+        padding: .65rem max(.75rem, env(safe-area-inset-right, 0px)) calc(.65rem + env(safe-area-inset-bottom, 0px)) max(.75rem, env(safe-area-inset-left, 0px));
+        background: var(--surface-1); border-top: 1px solid var(--line-strong); box-shadow: var(--shadow-soft);
+    }
+    .pos-mobile-summary > div { display: grid; color: var(--text-strong); }
+    .pos-mobile-summary button { min-height: 44px; }
+}
+
 

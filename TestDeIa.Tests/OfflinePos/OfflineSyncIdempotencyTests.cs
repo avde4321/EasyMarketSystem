@@ -15,6 +15,22 @@ namespace TestDeIa.Tests.OfflinePos;
 
 public sealed class OfflineSyncIdempotencyTests
 {
+    [Fact]
+    public async Task DescuentoSuperiorAlSubtotalNoEmite()
+    {
+        var empresa = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { EmpresaId = empresa };
+        await using var db = new TestDeIaDbContext(new DbContextOptionsBuilder<TestDeIaDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, tenant);
+        var emitter = new RecordingFacturacionUseCase();
+        var service = new OfflineSyncService(db, emitter, tenant, NullLogger<OfflineSyncService>.Instance);
+        var sale = BuildSale(empresa, Guid.NewGuid());
+        sale.Items.Single().Descuento = 11m;
+        var result = await service.SincronizarVentasOfflineAsync([sale]);
+        Assert.False(Assert.Single(result.Resultados).Succeeded);
+        Assert.Null(emitter.LastRequest);
+    }
+
     [Theory]
     [InlineData(10, 100, "PendienteAjuste")]
     [InlineData(12, 1, "PendienteAjuste")]

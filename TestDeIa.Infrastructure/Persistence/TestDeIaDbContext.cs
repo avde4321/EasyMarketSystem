@@ -312,24 +312,20 @@ public sealed class TestDeIaDbContext : DbContext
         modelBuilder.Entity<EmpresaEmisoraEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.IsApiKeyContext && entity.Id == tenantContextAccessor.EmpresaId) ||
-                (tenantContextAccessor.UserId.HasValue && entity.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
-                 && (!tenantContextAccessor.IsPlatformOwner || entity.OwnerUserId == tenantContextAccessor.UserId)));
+                (!tenantContextAccessor.IsPlatformOwner && tenantContextAccessor.IsApiKeyContext && entity.Id == tenantContextAccessor.EmpresaId) ||
+                (!tenantContextAccessor.IsPlatformOwner && tenantContextAccessor.UserId.HasValue && entity.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)));
         modelBuilder.Entity<EmpresaPuntoEmisionEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
-                 && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
+                (!tenantContextAccessor.IsPlatformOwner && tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)));
         modelBuilder.Entity<CertificadoDigitalEmpresaEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
-                 && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
+                (!tenantContextAccessor.IsPlatformOwner && tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)));
         modelBuilder.Entity<EmpresaConfiguracionServiciosEntity>()
             .HasQueryFilter(entity =>
                 tenantContextAccessor.IsSystemContext ||
-                (tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)
-                 && (!tenantContextAccessor.IsPlatformOwner || entity.Empresa.OwnerUserId == tenantContextAccessor.UserId)));
+                (!tenantContextAccessor.IsPlatformOwner && tenantContextAccessor.UserId.HasValue && entity.Empresa.UserAssignments.Any(link => link.SecurityUserId == tenantContextAccessor.UserId.Value && link.IsActive)));
         modelBuilder.Entity<TransaccionPagoDigitalEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<WhatsAppNotificacionLogEntity>()

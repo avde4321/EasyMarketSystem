@@ -18,6 +18,26 @@ public sealed class DashboardUseCase : IDashboardUseCase
         this.inventarioPredictivoService = inventarioPredictivoService;
     }
 
+    public async Task<DashboardOperativoResponse> GetOperativoAsync(Guid empresaId, CancellationToken cancellationToken = default)
+    {
+        if (empresaId == Guid.Empty) throw new ArgumentException("Se requiere una empresa activa.", nameof(empresaId));
+        var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5));
+        var desde = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
+        var hasta = desde.AddMonths(1);
+        var resumen = await dashboardAnalyticsRepository.GetResumenMensualAsync(desde, hasta, cancellationToken);
+        var result = await dashboardAnalyticsRepository.GetOperationalSignalsAsync(empresaId, desde, hasta, cancellationToken);
+        result.Desde = desde;
+        result.Hasta = hasta;
+        result.Resumen = new DashboardFinancialSummaryResponse
+        {
+            TotalVentasFacturadas = resumen.TotalVentasFacturadas, VentasInventario = resumen.VentasInventario,
+            IngresosPorServicios = resumen.IngresosPorServicios, TotalComprasRegistradas = resumen.TotalComprasRegistradas,
+            MargenGananciaEstimado = resumen.MargenGananciaEstimado
+        };
+        result.Productividad = await dashboardAnalyticsRepository.GetProductividadUsuariosAsync(desde, hasta, 8, cancellationToken);
+        return result;
+    }
+
     public async Task<DashboardOverviewResponse> GetOverviewAsync(CancellationToken cancellationToken = default)
     {
         var now = DateTimeOffset.Now;

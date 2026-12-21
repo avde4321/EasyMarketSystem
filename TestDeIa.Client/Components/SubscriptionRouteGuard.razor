@@ -1,7 +1,6 @@
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider Authentication
 @inject TestDeIa.Client.Services.Saas.SaasApiClient Saas
-@inject TestDeIa.Client.Services.Empresa.EmpresaSessionService EmpresaSession
 
 @if (allowed)
 {
@@ -33,6 +32,11 @@ else
             allowed = true;
             return;
         }
+        if (isPlatformOwner && !path.Equals("login", StringComparison.OrdinalIgnoreCase) && !path.Equals("logout", StringComparison.OrdinalIgnoreCase))
+        {
+            Navigation.NavigateTo("/saas/dashboard", replace: true);
+            return;
+        }
         if (!authenticated || string.IsNullOrEmpty(path) || path.Equals("empresa", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("subscription-expired", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("register-tenant", StringComparison.OrdinalIgnoreCase) || path.Equals("registro", StringComparison.OrdinalIgnoreCase) ||
@@ -40,17 +44,6 @@ else
         {
             allowed = true;
             return;
-        }
-        if (isPlatformOwner)
-        {
-            var activeEmpresa = await EmpresaSession.GetEmpresaIdAsync();
-            if (!Guid.TryParse(activeEmpresa, out _))
-            {
-                // Sin tenant propio, dirigir al alta/configuración de la empresa
-                // emisora. No volver al dashboard SaaS como si el módulo hubiera cargado.
-                Navigation.NavigateTo("/empresa?origen=erp", replace: true);
-                return;
-            }
         }
         try
         {
@@ -66,7 +59,7 @@ else
             {
                 // Un 403 del selector de tenant significa que el contexto operativo
                 // no quedó validado; volver a configurar/seleccionar la empresa propia.
-                Navigation.NavigateTo("/empresa?origen=erp", replace: true);
+                Navigation.NavigateTo("/saas/dashboard", replace: true);
             }
             else if (string.IsNullOrEmpty(path) || path.Equals("dashboard", StringComparison.OrdinalIgnoreCase))
                 allowed = true;

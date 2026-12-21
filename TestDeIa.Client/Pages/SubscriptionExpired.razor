@@ -1,4 +1,5 @@
 @page "/subscription-expired"
+@using TestDeIa.Shared.Responses.Saas
 @attribute [Authorize]
 
 <PageTitle>Renueva tu suscripción | EasyMarket Systems</PageTitle>
@@ -52,7 +53,8 @@
                 {
                     <article class="plan-card @(selectedPlan?.Id == plan.Id ? "selected-plan" : "")" @key="plan.Id">
                         <h2>@plan.Nombre</h2>
-                        <div class="plan-price">@(plan.PrecioMensual == 0 ? "Cotización personalizada" : $"{Money(plan.PrecioMensual)} / mes")</div>
+                        <div class="plan-price">@(plan.PrecioMensual == 0 ? "Cotización personalizada" : $"{Money(plan.TotalMensual)} / mes")</div>
+                        @if (plan.PrecioMensual > 0) { <small>IVA incluido (@SaasPlanPricing.IvaPorcentaje%): base @Money(plan.PrecioMensual) + @Money(plan.IvaMensual)</small> }
                         <ul>
                             <li>Facturas mensuales: @Limit(plan.LimiteFacturasMensuales)</li>
                             <li>Usuarios: @Limit(plan.LimiteUsuarios)</li>
@@ -73,7 +75,7 @@
         {
             <section class="payment-methods" aria-label="Métodos de pago">
                 <h2>¿Cómo deseas pagar?</h2>
-                <p><strong>@selectedPlan.Nombre</strong> · @(selectedPlan.PrecioMensual > 0 ? Money(selectedPlan.PrecioMensual) + " por un mes" : "Requiere una cotización del equipo comercial")</p>
+                <p><strong>@selectedPlan.Nombre</strong> · @(selectedPlan.PrecioMensual > 0 ? Money(selectedPlan.TotalMensual) + " por un mes (IVA incluido)" : "Requiere una cotización del equipo comercial")</p>
                 @if (selectedPlan.PrecioMensual > 0)
                 {
                     <div class="method-buttons">
@@ -97,7 +99,7 @@
     <div class="modal-backdrop">
         <section class="modal-card billing-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title" tabindex="-1" @ref="modalElement" @onkeydown="OnModalKeyDown">
             <header class="modal-header">
-                <div><span class="page-kicker">Renovación SaaS</span><h2 id="transfer-title">Registrar transferencia</h2><p>@selectedPlan.Nombre · @Money(selectedPlan.PrecioMensual)</p></div>
+                <div><span class="page-kicker">Renovación SaaS</span><h2 id="transfer-title">Registrar transferencia</h2><p>@selectedPlan.Nombre · @Money(selectedPlan.TotalMensual) (IVA incluido)</p></div>
                 <button class="icon-button" type="button" aria-label="Cerrar formulario" @onclick="CloseTransfer" disabled="@isSending">×</button>
             </header>
             <p>Realiza la transferencia a la cuenta indicada por el equipo administrativo. Si no tienes esos datos, solicítalos antes de pagar. Este formulario no transfiere dinero.</p>

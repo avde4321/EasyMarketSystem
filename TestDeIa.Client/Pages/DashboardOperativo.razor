@@ -1,0 +1,80 @@
+@using TestDeIa.Shared.Responses.Dashboard
+@using TestDeIa.Client.Services.Dashboard
+@inject DashboardApiClient DashboardApi
+
+<section class="dashboard-page operational-dashboard" aria-busy="@loading">
+    <header class="module-header">
+        <div><h1>Panel operativo</h1><p>Seguimiento de la empresa activa · mes en curso</p></div>
+        <button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button>
+    </header>
+    @if (loading)
+    {
+        <div class="empty-state" role="status">Consultando indicadores…</div>
+    }
+    else if (error is not null)
+    {
+        <div class="alert-message" role="alert">@error</div>
+    }
+    else if (data is not null)
+    {
+        <section class="kpi-grid kpi-grid-extended" aria-label="Indicadores del mes">
+            <article class="kpi-card sales-card"><span class="kpi-label">Ventas facturadas</span><strong>@Money(data.Resumen.TotalVentasFacturadas)</strong><small>Incluye comprobantes pendientes y autorizados.</small></article>
+            <article class="kpi-card purchases-card"><span class="kpi-label">Compras registradas</span><strong>@Money(data.Resumen.TotalComprasRegistradas)</strong><small>Documentos de compra del mes; no equivale a pagos.</small></article>
+            <article class="kpi-card margin-card"><span class="kpi-label">Margen estimado</span><strong>@Money(data.Resumen.MargenGananciaEstimado)</strong><small>Ventas menos costo estimado de inventario; no es utilidad contable.</small></article>
+            <article class="kpi-card alerts-card"><span class="kpi-label">Alertas de stock</span><strong>@data.AlertasStockTotal</strong><small>Productos por bodega en o bajo su mínimo configurado.</small></article>
+        </section>
+        <section class="dashboard-section">
+            <header class="section-header"><div><h2>Entradas y salidas manuales de caja</h2><p>Movimientos manuales del mes; no incluye cobros automáticos ni transferencias bancarias.</p></div></header>
+            <div class="cash-grid">
+                <div><span>Ingresos manuales</span><strong>@Money(data.IngresosManualesCaja)</strong></div>
+                <div><span>Gastos de caja</span><strong>@Money(data.GastosCaja)</strong></div>
+                <div><span>Retiros de seguridad</span><strong>@Money(data.RetirosCaja)</strong></div>
+            </div>
+        </section>
+        <div class="dashboard-main-grid">
+            <section class="dashboard-section">
+                <header class="section-header"><div><h2>Productividad comercial</h2><p>Ventas y comprobantes por operador durante el mes.</p></div></header>
+                @if (data.Productividad.Count == 0) { <div class="empty-state">Sin actividad comercial registrada.</div> }
+                else
+                {
+                    <div class="productivity-list">
+                        @foreach (var item in data.Productividad)
+                        {
+                            <article><div><strong>@item.Usuario</strong><small>@item.Comprobantes comprobantes</small></div><span>@Money(item.TotalVentas)</span></article>
+                        }
+                    </div>
+                }
+            </section>
+            <section class="dashboard-section">
+                <header class="section-header"><div><h2>Stock por revisar</h2><p>Mostrando hasta 20 de @data.AlertasStockTotal alertas por bodega.</p></div><a class="secondary-action" href="inventario/stock">Ver existencias</a></header>
+                @if (data.StockMinimo.Count == 0) { <div class="empty-state">No hay existencias bajo el mínimo configurado.</div> }
+                else
+                {
+                    <div class="productivity-list">
+                        @foreach (var item in data.StockMinimo)
+                        {
+                            <article><div><strong>@item.Producto</strong><small>@item.Bodega · mínimo @item.Minimo.ToString("0.##")</small></div><span>Actual: @item.Actual.ToString("0.##")</span></article>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+        <small>Período Ecuador: @data.Desde.ToString("dd/MM/yyyy") a @data.Hasta.AddDays(-1).ToString("dd/MM/yyyy").</small>
+    }
+</section>
+
+@code {
+    private DashboardOperativoResponse? data;
+    private bool loading;
+    private string? error;
+    protected override Task OnInitializedAsync() => LoadAsync();
+    private async Task LoadAsync()
+    {
+        if (loading) return;
+        loading = true; error = null; data = null;
+        try { data = await DashboardApi.GetOperativoAsync(); }
+        catch (HttpRequestException) { error = "No se pudo consultar el panel de la empresa activa. Intenta actualizar."; }
+        finally { loading = false; }
+    }
+    private static string Money(decimal value) => $"$ {value:N2}";
+}

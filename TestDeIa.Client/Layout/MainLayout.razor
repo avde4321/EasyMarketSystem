@@ -10,20 +10,20 @@
 @inject NavigationManager NavigationManager
 @inject ILogger<MainLayout> Logger
 
-<div class="page @(isSidebarCollapsed ? "sidebar-collapsed" : string.Empty) @(isMobileSidebarOpen ? "mobile-sidebar-open" : string.Empty)">
+<div class="page @(isMobileSidebarOpen ? "mobile-sidebar-open" : string.Empty)">
     @if (isMobileSidebarOpen)
     {
         <button class="sidebar-backdrop" type="button" @onclick="CloseMobileSidebar" aria-label="Cerrar menu lateral"></button>
     }
 
-    <aside class="sidebar">
-        <NavMenu IsCollapsed="isSidebarCollapsed" OnToggle="ToggleSidebar" AllowOperationalNavigation="true" CompanyLogoDataUrl="@selectedCompanyLogoDataUrl" CompanyName="@selectedCompanyDisplayName" />
+    <aside class="sidebar" id="app-sidebar">
+        <NavMenu IsCollapsed="false" OnToggle="CloseMobileSidebar" AllowOperationalNavigation="@(!isPlatformOwner)" CompanyLogoDataUrl="@selectedCompanyLogoDataUrl" CompanyName="@selectedCompanyDisplayName" />
     </aside>
 
     <main>
         <header class="top-row">
             <div class="top-brand">
-                <button class="mobile-menu-button" type="button" @onclick="ToggleMobileSidebar" aria-label="Abrir menu">
+                <button class="mobile-menu-button" type="button" @onclick="ToggleMobileSidebar" aria-label="Abrir menú" aria-expanded="@isMobileSidebarOpen" aria-controls="app-sidebar">
                     <span></span>
                     <span></span>
                     <span></span>
@@ -45,8 +45,10 @@
                     <strong>@loggedInUserName</strong>
                     <small>@loggedInIdentification</small>
                 </div>
+                @if (!isPlatformOwner)
+                {
                 <div class="company-switch">
-                    <label for="empresa-global">@(isPlatformOwner ? "Mi empresa operativa" : "Empresa")</label>
+                    <label for="empresa-global">Empresa</label>
                     <select id="empresa-global" class="company-select" @bind="selectedEmpresaId" @bind:after="OnEmpresaChangedAsync" disabled="@isCompanyLoading">
                         @if (isCompanyLoading && empresas.Count == 0)
                         {
@@ -65,6 +67,7 @@
                         }
                     </select>
                 </div>
+                }
             </div>
         </header>
 
@@ -73,19 +76,6 @@
             <div class="status-banner" role="status">
                 No se pudo verificar la lista de empresas después de los reintentos automáticos. Se conservó la empresa guardada.
             </div>
-        }
-
-        @if (isPlatformOwner && empresas.Count == 0 && !empresaLoadFailed && !IsCompanySetupPage)
-        {
-            <section class="owner-company-setup" role="status">
-                <div>
-                    <strong>@(empresaLoadFailed ? "No se pudo cargar tu empresa operativa" : "Configura la empresa con la que operarás el ERP")</strong>
-                    <p>@(empresaLoadFailed
-                        ? "Vuelve a consultar la configuración de tu empresa. El ERP no abrirá módulos con un contexto incompleto."
-                        : "El portal SaaS administra solicitudes y consumo; para usar POS, caja e inventario necesitas una empresa propia. Aquí solo se mostrarán tus empresas, nunca las de tus clientes.")</p>
-                </div>
-                <a class="primary-action" href="empresa?origen=erp">@(empresaLoadFailed ? "Revisar empresa" : "Configurar empresa propia")</a>
-            </section>
         }
 
         <article class="content">
@@ -98,7 +88,6 @@
 </div>
 
 @code {
-    private bool isSidebarCollapsed;
     private bool isPlatformOwner;
     private bool empresaLoadFailed;
     private bool isCompanyLoading;
@@ -177,11 +166,19 @@
             companyListUserId = authenticatedUserId;
         }
 
+        if (isPlatformOwner)
+        {
+            empresas.Clear();
+            selectedEmpresaId = selectedCompanyLogoDataUrl = selectedCompanyDisplayName = null;
+            empresaLoadFailed = false;
+            await EmpresaSessionService.ClearEmpresaIdAsync();
+            return;
+        }
         await LoadEmpresasAsync();
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
-        => _ = InvokeAsync(StateHasChanged);
+        => _ = InvokeAsync(() => { isMobileSidebarOpen = false; StateHasChanged(); });
 
     private void OnBrandingChanged()
         => _ = InvokeAsync(async () => { await LoadSelectedCompanyBrandingAsync(); StateHasChanged(); });
@@ -191,11 +188,6 @@
         NavigationManager.LocationChanged -= OnLocationChanged;
         EmpresaSessionService.BrandingChanged -= OnBrandingChanged;
         AuthenticationStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
-    }
-
-    private void ToggleSidebar()
-    {
-        isSidebarCollapsed = !isSidebarCollapsed;
     }
 
     private void ToggleMobileSidebar()

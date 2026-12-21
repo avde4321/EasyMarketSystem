@@ -7,6 +7,11 @@ window.easyMarketPosOffline = (() => {
         clientesCache: "clientesCache"
     };
 
+    function validCompanyId(id) {
+        return typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+            && id !== "00000000-0000-0000-0000-000000000000";
+    }
+
     function openDb() {
         return new Promise((resolve, reject) => {
             const request = indexedDB.open(dbName, version);
@@ -55,7 +60,8 @@ window.easyMarketPosOffline = (() => {
         isOnline: () => navigator.onLine,
         saveCatalogo: async (catalogo, empresaId) => {
             const cacheEmpresaId = catalogo?.empresaId || empresaId;
-            if (!cacheEmpresaId) throw new Error("No se puede guardar caché POS sin empresa activa.");
+            if (!validCompanyId(cacheEmpresaId) || (empresaId && cacheEmpresaId.toLowerCase() !== empresaId.toLowerCase()))
+                throw new Error("No se puede guardar caché POS sin una empresa válida y coincidente.");
             const db = await openDb();
             await new Promise((resolve, reject) => {
                 const transaction = db.transaction([stores.catalogoCache, stores.clientesCache], "readwrite");
@@ -71,25 +77,30 @@ window.easyMarketPosOffline = (() => {
             });
         },
         getClientes: async (empresaId) => {
+            if (!validCompanyId(empresaId)) return [];
             const db = await openDb();
             const transaction = db.transaction(stores.clientesCache, "readonly");
             const clients = await requestToPromise(transaction.objectStore(stores.clientesCache).getAll());
-            return clients.filter((item) => item.empresaId === empresaId);
+            return clients.filter((item) => item.empresaId?.toLowerCase() === empresaId.toLowerCase());
         },
         getCatalogo: async (empresaId) => {
+            if (!validCompanyId(empresaId)) return [];
             const db = await openDb();
             const transaction = db.transaction(stores.catalogoCache, "readonly");
             const products = await requestToPromise(transaction.objectStore(stores.catalogoCache).getAll());
-            return products.filter((item) => !empresaId || item.empresaId === empresaId);
+            return products.filter((item) => item.empresaId?.toLowerCase() === empresaId.toLowerCase());
         },
         enqueueVenta: async (venta) => {
+            if (!validCompanyId(venta?.empresaId)) throw new Error("Venta sin empresa válida.");
             await withStore(stores.ventasCola, "readwrite", (store) => store.put(venta));
         },
-        getVentasPendientes: async () => {
+        getVentasPendientes: async (empresaId) => {
+            if (!validCompanyId(empresaId)) return [];
             const db = await openDb();
             const transaction = db.transaction(stores.ventasCola, "readonly");
             const ventas = await requestToPromise(transaction.objectStore(stores.ventasCola).getAll());
-            return ventas.sort((a, b) => String(a.fechaHoraLocal).localeCompare(String(b.fechaHoraLocal)));
+            return ventas.filter((item) => item.empresaId?.toLowerCase() === empresaId.toLowerCase())
+                .sort((a, b) => String(a.fechaHoraLocal).localeCompare(String(b.fechaHoraLocal)));
         },
         removeVenta: async (localQueueId) => {
             await withStore(stores.ventasCola, "readwrite", (store) => store.delete(localQueueId));

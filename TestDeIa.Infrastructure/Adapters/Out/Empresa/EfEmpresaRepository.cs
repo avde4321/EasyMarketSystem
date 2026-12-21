@@ -307,16 +307,16 @@ public sealed class EfEmpresaRepository : IEmpresaRepository
         // Solo para administración: los Includes deben leer la bodega de cada empresa autorizada,
         // aunque no sea la activa. La autorización se aplica explícitamente en la consulta raíz.
         var userId = tenantContextAccessor.UserId;
+        if (tenantContextAccessor.IsPlatformOwner) return dbContext.EmpresasEmisoras.Where(_ => false);
         return dbContext.EmpresasEmisoras
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(company => userId.HasValue &&
-                (company.OwnerUserId == userId.Value ||
-                 (!dbContext.SecurityUserRoles.IgnoreQueryFilters()
+                !dbContext.SecurityUserRoles.IgnoreQueryFilters()
                       .Any(role => role.UserId == userId.Value && role.Role.IsActive &&
                                    role.Role.Name == TestDeIa.Shared.Security.SecurityRoleNames.SuperAdministrador) &&
-                  dbContext.SecurityUserEmpresas.IgnoreQueryFilters()
-                      .Any(access => access.EmpresaId == company.Id && access.SecurityUserId == userId.Value))));
+                (company.OwnerUserId == userId.Value || dbContext.SecurityUserEmpresas.IgnoreQueryFilters()
+                      .Any(access => access.EmpresaId == company.Id && access.SecurityUserId == userId.Value)));
     }
 
     private static EmpresaEmisora Map(EmpresaEmisoraEntity entity)

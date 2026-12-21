@@ -15,29 +15,31 @@ public sealed class PlatformOwnerBoundaryMiddleware(RequestDelegate next)
                 && x.Role.IsActive && x.User.IsActive, context.RequestAborted))
         {
             var path = context.Request.Path.Value?.TrimEnd('/') ?? "";
-            var platformRoute = path.Equals("/api/v1/saas/billing/admin/payments", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/v1/saas/billing/admin/consumption", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/v1/saas/billing/admin/dashboard", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/v1/saas/billing/confirm-payment", StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith("/api/empresa", StringComparison.OrdinalIgnoreCase)
-                || path.Equals("/api/security/logout", StringComparison.OrdinalIgnoreCase);
-            platformRoute |= HttpMethods.IsGet(context.Request.Method) &&
-                (path.StartsWith("/api/geografia/", StringComparison.OrdinalIgnoreCase)
-                 || path.StartsWith("/api/catalogos/", StringComparison.OrdinalIgnoreCase)
-                 || path.Equals("/api/saas/plans", StringComparison.OrdinalIgnoreCase)
-                 || path.Equals("/api/v1/saas/plans", StringComparison.OrdinalIgnoreCase));
-            if (!platformRoute && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase)
-                && !tenant.EmpresaId.HasValue)
+            var platformRoute = IsPlatformRoute(context.Request.Method, path);
+            if (!platformRoute && path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 await context.Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
                 {
-                    Status = 403, Title = "Selecciona tu empresa operativa",
-                    Detail = "La administración SaaS no permite consultar información comercial de las empresas clientes."
+                    Status = 403, Title = "Acceso operativo no permitido",
+                    Detail = "La cuenta SaaS no puede consultar datos operativos de ninguna empresa. Usa una cuenta de empresa independiente."
                 }, context.RequestAborted);
                 return;
             }
         }
         await next(context);
+    }
+
+    public static bool IsPlatformRoute(string method, string path)
+    {
+        if (HttpMethods.IsPost(method))
+            return path.Equals("/api/v1/saas/billing/confirm-payment", StringComparison.OrdinalIgnoreCase)
+                || path.Equals("/api/security/logout", StringComparison.OrdinalIgnoreCase);
+        if (!HttpMethods.IsGet(method)) return false;
+        return new[] { "/api/v1/saas/billing/admin/payments", "/api/v1/saas/billing/admin/consumption",
+            "/api/v1/saas/billing/admin/dashboard", "/api/saas/plans", "/api/v1/saas/plans" }
+            .Contains(path, StringComparer.OrdinalIgnoreCase)
+            || path.StartsWith("/api/geografia/", StringComparison.OrdinalIgnoreCase)
+            || System.Text.RegularExpressions.Regex.IsMatch(path, @"^/api/catalogos/[a-zA-Z0-9_-]+/items$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 }

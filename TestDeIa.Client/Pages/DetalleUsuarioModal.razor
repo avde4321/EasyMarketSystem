@@ -47,6 +47,15 @@
                 </header>
 
                 <div class="role-switch-grid">
+                    @if (ReadOnly)
+                    {
+                        @foreach (var role in User.Roles)
+                        {
+                            <span class="permission-chip">@role</span>
+                        }
+                    }
+                    else
+                    {
                     @foreach (var role in Roles)
                     {
                         <label class="role-switch-card">
@@ -62,8 +71,9 @@
                             </span>
                         </label>
                     }
+                    }
                 </div>
-                @if (Roles.Any(role => SelectedRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase) && role.Permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones)))
+                @if (!ReadOnly && Roles.Any(role => SelectedRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase) && role.Permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones)))
                 {
                     <SupervisorPinField Value="SupervisorPin" ValueChanged="SupervisorPinChanged" />
                 }
@@ -72,7 +82,7 @@
             <section class="permission-preview">
                 <h3>Permisos efectivos</h3>
                 <div class="permission-chip-grid">
-                    @foreach (var permission in SelectedPermissions)
+                    @foreach (var permission in (ReadOnly ? User.Permissions : SelectedPermissions))
                     {
                         <span class="permission-chip">@permission</span>
                     }
@@ -80,6 +90,8 @@
             </section>
 
             <footer class="modal-actions detail-actions">
+                @if (!ReadOnly)
+                {
                 <div class="detail-state-actions">
                     @if (User.Estado == SecurityUserEstados.Bloqueado)
                     {
@@ -99,12 +111,16 @@
                         <button class="ghost-button" type="button" @onclick="() => OnChangeEstado.InvokeAsync(SecurityUserEstados.Inactivo)">Inactivar</button>
                     }
                 </div>
+                }
 
                 <div class="detail-primary-actions">
                     <button class="secondary-action" type="button" @onclick="OnClose">Cerrar</button>
+                    @if (!ReadOnly)
+                    {
                     <button class="primary-action" type="button" @onclick="OnSave" disabled="@IsSaving">
                         @(IsSaving ? "Guardando..." : "Guardar perfil")
                     </button>
+                    }
                 </div>
             </footer>
         </section>
@@ -114,6 +130,8 @@
 @code {
     [Parameter]
     public SecurityUserResponse? User { get; set; }
+
+    [Parameter] public bool ReadOnly { get; set; }
 
     [Parameter]
     public IReadOnlyCollection<SecurityRoleResponse> Roles { get; set; } = Array.Empty<SecurityRoleResponse>();
