@@ -31,18 +31,18 @@
     min-height: 2.6rem;
 }
 
-.status-pill.warning,
-.status-pill.notice {
+::deep .status-pill.warning,
+::deep .status-pill.notice {
     background: #fff3cd;
     color: #9a6816;
 }
 
-.status-pill.danger {
+::deep .status-pill.danger {
     background: #ffe0df;
     color: #9f2b2b;
 }
 
-.status-pill.neutral {
+::deep .status-pill.neutral {
     background: #eef5fb;
     color: var(--brand-blue);
 }

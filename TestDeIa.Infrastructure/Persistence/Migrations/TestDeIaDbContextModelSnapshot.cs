@@ -2235,6 +2235,55 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.ToTable("ConteosInventario", (string)null);
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ContextualPinEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PinHash")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("State")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SupervisorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientId");
+
+                    b.HasIndex("SupervisorId");
+
+                    b.HasIndex("EmpresaId", "RecipientId", "Purpose", "State");
+
+                    b.ToTable("ContextualPins", (string)null);
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CuentaBancariaEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3016,6 +3065,38 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                             SectorCodigo = "GUAYAQUIL_NORTE",
                             TipoEmision = "1"
                         });
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaOnboardingEntity", b =>
+                {
+                    b.Property<Guid>("EmpresaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Completado")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("FechaCompletado")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("FechaOmitido")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("OmitidoTemporalmente")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UltimoPasoVisto")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("UsuarioActualizacionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("EmpresaId");
+
+                    b.ToTable("EmpresaOnboarding", (string)null);
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaPuntoEmisionEntity", b =>
@@ -7368,6 +7449,7 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(250)");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetimeoffset");
 
                     b.HasKey("Id");
@@ -7824,6 +7906,27 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.Navigation("Bodega");
                 });
 
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.ContextualPinEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.SecurityUserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("SupervisorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.CuentaBancariaEntity", b =>
                 {
                     b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.CuentaContableEntity", "CuentaContable")
@@ -7928,6 +8031,15 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Empresa");
+                });
+
+            modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaOnboardingEntity", b =>
+                {
+                    b.HasOne("TestDeIa.Infrastructure.Persistence.Entities.EmpresaEmisoraEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TestDeIa.Infrastructure.Persistence.Entities.EmpresaPuntoEmisionEntity", b =>

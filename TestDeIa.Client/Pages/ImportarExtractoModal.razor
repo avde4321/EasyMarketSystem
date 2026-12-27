@@ -23,18 +23,18 @@
             <div class="form-grid">
                 <div class="form-field">
                     <label>Banco origen</label>
-                    <InputSelect class="form-control" @bind-Value="bancoNombre">
+                    <EmFormSelect class="form-control" @bind-Value="bancoNombre">
                         <option>Banco Pichincha</option>
                         <option>Banco Guayaquil</option>
                         <option>Banco del Pacífico</option>
                         <option>Produbanco</option>
                         <option>Banco Internacional</option>
                         <option>Otro banco</option>
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field">
                     <label>Archivo CSV / XLS / XLSX</label>
-                    <InputFile class="form-control file-input" OnChange="HandleFileSelected" accept=".csv,.txt,.xls,.xlsx" />
+                    <EmFile class="form-control file-input" OnChange="HandleFileSelected" accept=".csv,.txt,.xls,.xlsx" />
                 </div>
             </div>
 
@@ -46,7 +46,7 @@
             @if (previewRows.Any())
             {
                 <div class="preview-table">
-                    <table class="data-table responsive-table">
+                    <div class="em-table-scroll"><table class="data-table responsive-table">
                         <thead>
                             <tr>
                                 <th>Fecha</th>
@@ -66,7 +66,7 @@
                                 </tr>
                             }
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
             }
 

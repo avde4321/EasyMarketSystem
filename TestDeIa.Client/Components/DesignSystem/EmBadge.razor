@@ -1,0 +1,7 @@
+<span class="em-badge em-badge--@Tone @Class">@if (Icon is not null) { <EmIcon Name="@Icon" /> }@ChildContent</span>
+@code {
+    [Parameter] public string Tone { get; set; } = "neutral";
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

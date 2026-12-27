@@ -17,29 +17,30 @@
             <p>Consulta por cuenta aceptable con saldo inicial, movimientos y saldo final.</p>
         </div>
         <button class="primary-action rounded-xl-button" type="button" @onclick="LoadMayorAsync" disabled="@isLoading">
-            @(isLoading ? "Consultando..." : "Consultar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Consultar</span> }
         </button>
     </header>
 
-    <section class="form-card financial-filters">
+    <EmFilterDrawer ActiveCount="@((!Equals(desde, new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) ? 1 : 0) + (!Equals(hasta, DateTime.Today) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="form-card financial-filters">
         <label>
             Cuenta contable
-            <select class="soft-input" @bind="cuentaSeleccionadaId">
+            <EmSelect class="soft-input" @bind-Value="cuentaSeleccionadaId">
                 @foreach (var cuenta in cuentas)
                 {
                     <option value="@cuenta.Id">@cuenta.Codigo - @cuenta.Nombre</option>
                 }
-            </select>
+            </EmSelect>
         </label>
         <label>
             Desde
-            <InputDate class="soft-input" @bind-Value="desde" />
+            <EmDate class="soft-input" @bind-Value="desde" />
         </label>
         <label>
             Hasta
-            <InputDate class="soft-input" @bind-Value="hasta" />
+            <EmDate class="soft-input" @bind-Value="hasta" />
         </label>
-    </section>
+            <EmTemporalRange Start="@desde" End="@hasta" Policy="Contabilidad.GetLibroMayor" />
+    </section></EmFilterDrawer>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -48,12 +49,12 @@
 
     @if (mayor is not null)
     {
-        <section class="summary-grid">
-            <article class="summary-card"><span>Saldo inicial</span><strong>@mayor.SaldoInicial.ToString("N2")</strong></article>
-            <article class="summary-card"><span>Total debe</span><strong>@mayor.TotalDebe.ToString("N2")</strong></article>
-            <article class="summary-card"><span>Total haber</span><strong>@mayor.TotalHaber.ToString("N2")</strong></article>
-            <article class="summary-card"><span>Saldo final</span><strong>@mayor.SaldoFinal.ToString("N2")</strong></article>
-        </section>
+        <EmSectionCollapse Id="LibroMayor-1960" Title="Indicadores y resumen"><section class="summary-grid">
+            <article class="summary-card"><span>Saldo inicial</span><strong>@EmMoney.Format(mayor.SaldoInicial)</strong></article>
+            <article class="summary-card"><span>Total debe</span><strong>@EmMoney.Format(mayor.TotalDebe)</strong></article>
+            <article class="summary-card"><span>Total haber</span><strong>@EmMoney.Format(mayor.TotalHaber)</strong></article>
+            <article class="summary-card"><span>Saldo final</span><strong>@EmMoney.Format(mayor.SaldoFinal)</strong></article>
+        </section></EmSectionCollapse>
     }
 
     <section class="table-card">
@@ -86,21 +87,21 @@
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="9" class="empty-state">Cargando libro mayor...</td></tr>
+                        <tr><td colspan="9" class="empty-state"><EmSkeleton Kind="table" /></td></tr>
                     }
                     else if (mayor?.Movimientos.Count > 0)
                     {
                         @foreach (var movimiento in mayor.Movimientos)
                         {
                             <tr>
-                                <td><input type="checkbox" aria-label="Seleccionar asiento @movimiento.NumeroAsiento" checked="@selectedAsientoIds.Contains(movimiento.AsientoId)" @onchange="() => ToggleAsiento(movimiento.AsientoId)" /></td>
+                                <td><EmInput TValue="object" type="checkbox" aria-label="@($"Seleccionar asiento {movimiento.NumeroAsiento}")" checked="@selectedAsientoIds.Contains(movimiento.AsientoId)" @onchange="() => ToggleAsiento(movimiento.AsientoId)" /></td>
                                 <td>@movimiento.FechaContable.ToString("dd/MM/yyyy")</td>
                                 <td>@movimiento.NumeroAsiento</td>
                                 <td>@movimiento.Concepto</td>
                                 <td>@(movimiento.DocumentoSoporte ?? "—")</td>
-                                <td class="amount-cell">@movimiento.Debe.ToString("N2")</td>
-                                <td class="amount-cell">@movimiento.Haber.ToString("N2")</td>
-                                <td class="amount-cell">@movimiento.SaldoAcumulado.ToString("N2")</td>
+                                <td class="amount-cell">@EmMoney.Format(movimiento.Debe)</td>
+                                <td class="amount-cell">@EmMoney.Format(movimiento.Haber)</td>
+                                <td class="amount-cell">@EmMoney.Format(movimiento.SaldoAcumulado)</td>
                                 <td><button class="ghost-button" type="button" title="Exportar el movimiento de esta cuenta" @onclick="() => ExportAsientoAsync(movimiento.AsientoId)">TXT movimiento</button></td>
                             </tr>
                         }
@@ -192,5 +193,14 @@
         var selected = source.ToArray();
         if (selected.Length == 0 || mayor is null) return;
         await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName(name), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromLibroMayor(mayor.CuentaCodigo, mayor.CuentaNombre, selected)));
+    }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        hasta = DateTime.Today;
+        await LoadMayorAsync();
     }
 }

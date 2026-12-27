@@ -20,16 +20,16 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por RUC, pasaporte, razon social, correo, telefono o codigos de retencion..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por RUC, pasaporte, razon social, correo, telefono o codigos de retencion..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         <div class="soft-info-message compact-message">
             El proveedor reutiliza la persona existente y solo agrega sus atributos comerciales de compras y retenciones.
         </div>
         @if (isLoading)
         {
-            <p><em>Cargando proveedores...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (totalCount == 0)
         {
@@ -67,7 +67,7 @@
                                 <td data-label="Ret. renta">@proveedor.CodigoRetencionRentaDefault</td>
                                 <td data-label="Credito">@(proveedor.PermiteCredito ? $"{proveedor.DiasCredito} dias" : "No")</td>
                                 <td data-label="Roles">@string.Join(", ", proveedor.RolesPersona)</td>
-                                <td data-label="Estado"><span class="status-pill">@proveedor.EstadoProveedor</span></td>
+                                <td data-label="Estado"><EmBadge Class="status-pill">@proveedor.EstadoProveedor</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <button class="ghost-button" @onclick="() => OpenEditModal(proveedor)">Editar</button>
                                     <button class="danger-button" @onclick="() => DeleteProveedorAsync(proveedor.Id)">Eliminar</button>
@@ -112,12 +112,12 @@
                     </div>
 
                     <div class="role-search-row">
-                        <input class="form-control search-control"
+                        <EmInput TValue="string" class="form-control search-control"
                                value="@personaSearchTerm"
                                @oninput="OnPersonaSearchChangedAsync"
                                placeholder="Buscar persona por identificacion, nombres, correo o telefono..." />
                         <button class="secondary-action" type="button" @onclick="BuscarPersonasCoincidentesAsync" disabled="@(!HasPersonaSearchTerm || isSearchingPersonas)">
-                            @(isSearchingPersonas ? "Buscando..." : "Buscar")
+                            @if (isSearchingPersonas) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                         </button>
                     </div>
 
@@ -203,21 +203,21 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label for="tipoIdentificacion">Tipo identificacion</label>
-                        <InputSelect id="tipoIdentificacion" class="form-control" @bind-Value="proveedorRequest.TipoIdentificacion">
+                        <EmFormSelect id="tipoIdentificacion" class="form-control" @bind-Value="proveedorRequest.TipoIdentificacion">
                             @foreach (var item in tiposIdentificacion)
                             {
                                 <option value="@item.Codigo">@item.Nombre</option>
                             }
-                        </InputSelect>
+                        </EmFormSelect>
                         <ValidationMessage For="@(() => proveedorRequest.TipoIdentificacion)" />
                     </div>
 
                     <div class="form-field">
                         <label for="identificacion">Identificacion</label>
                         <div class="input-action-row">
-                            <InputText id="identificacion" class="form-control" @bind-Value="proveedorRequest.Identificacion" />
+                            <EmText id="identificacion" class="form-control" @bind-Value="proveedorRequest.Identificacion" />
                             <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@isSearchingPersona">
-                                @(isSearchingPersona ? "Buscando..." : "Buscar")
+                                @if (isSearchingPersona) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                             </button>
                         </div>
                         <ValidationMessage For="@(() => proveedorRequest.Identificacion)" />
@@ -226,25 +226,25 @@
 
                     <div class="form-field full">
                         <label for="razonSocial">Razon social / nombres completos</label>
-                        <InputText id="razonSocial" class="form-control" @bind-Value="proveedorRequest.RazonSocialONombresCompletos" />
+                        <EmText id="razonSocial" class="form-control" @bind-Value="proveedorRequest.RazonSocialONombresCompletos" />
                         <ValidationMessage For="@(() => proveedorRequest.RazonSocialONombresCompletos)" />
                     </div>
 
                     <div class="form-field">
                         <label for="nombreComercial">Nombre comercial</label>
-                        <InputText id="nombreComercial" class="form-control" @bind-Value="proveedorRequest.NombreComercial" />
+                        <EmText id="nombreComercial" class="form-control" @bind-Value="proveedorRequest.NombreComercial" />
                         <ValidationMessage For="@(() => proveedorRequest.NombreComercial)" />
                     </div>
 
                     <div class="form-field">
                         <label for="email">Correo principal</label>
-                        <InputText id="email" class="form-control" @bind-Value="proveedorRequest.CorreoElectronicoPrincipal" />
+                        <EmText id="email" class="form-control" @bind-Value="proveedorRequest.CorreoElectronicoPrincipal" />
                         <ValidationMessage For="@(() => proveedorRequest.CorreoElectronicoPrincipal)" />
                     </div>
 
                     <div class="form-field">
                         <label for="telefono">Celular</label>
-                        <InputText id="telefono" class="form-control" @bind-Value="proveedorRequest.TelefonoCelular" />
+                        <EmText id="telefono" class="form-control" @bind-Value="proveedorRequest.TelefonoCelular" />
                         <ValidationMessage For="@(() => proveedorRequest.TelefonoCelular)" />
                     </div>
 
@@ -258,7 +258,7 @@
 
                     <div class="form-field">
                         <label for="direccion">Direccion exacta / referencia</label>
-                        <InputTextArea id="direccion" class="form-control" @bind-Value="proveedorRequest.DireccionPrincipal" />
+                        <EmTextArea id="direccion" class="form-control" @bind-Value="proveedorRequest.DireccionPrincipal" />
                         <ValidationMessage For="@(() => proveedorRequest.DireccionPrincipal)" />
                     </div>
                 </div>
@@ -267,40 +267,40 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label for="retIva">Codigo retencion IVA</label>
-                        <InputText id="retIva" class="form-control" placeholder="Opcional · ej. 3430, 3440 o 3450" @bind-Value="proveedorRequest.CodigoRetencionIvaDefault" />
+                        <EmText id="retIva" class="form-control" placeholder="Opcional · ej. 3430, 3440 o 3450" @bind-Value="proveedorRequest.CodigoRetencionIvaDefault" />
                         <small>Déjalo vacío si normalmente no aplica. Se usa solo como sugerencia automática y debe validarse para cada compra.</small>
                         <ValidationMessage For="@(() => proveedorRequest.CodigoRetencionIvaDefault)" />
                     </div>
 
                     <div class="form-field">
                         <label for="retRenta">Codigo retencion renta</label>
-                        <InputText id="retRenta" class="form-control" placeholder="Opcional · ej. 312 o 343" @bind-Value="proveedorRequest.CodigoRetencionRentaDefault" />
+                        <EmText id="retRenta" class="form-control" placeholder="Opcional · ej. 312 o 343" @bind-Value="proveedorRequest.CodigoRetencionRentaDefault" />
                         <small>Déjalo vacío si normalmente no aplica. El código y porcentaje dependen del concepto y del caso tributario.</small>
                         <ValidationMessage For="@(() => proveedorRequest.CodigoRetencionRentaDefault)" />
                     </div>
 
                     <label class="form-check soft-check">
-                        <InputCheckbox class="form-check-input" @bind-Value="proveedorRequest.PermiteCredito" />
+                        <EmCheckbox class="form-check-input" @bind-Value="proveedorRequest.PermiteCredito" />
                         <span class="form-check-label">Permite credito</span>
                     </label>
 
                     <div class="form-field">
                         <label for="diasCredito">Dias credito</label>
-                        <InputNumber id="diasCredito" class="form-control" @bind-Value="proveedorRequest.DiasCredito" />
+                        <EmNumber id="diasCredito" class="form-control" @bind-Value="proveedorRequest.DiasCredito" />
                         <ValidationMessage For="@(() => proveedorRequest.DiasCredito)" />
                     </div>
 
                     <div class="form-field">
                         <label for="estadoProveedor">Estado proveedor</label>
-                        <InputSelect id="estadoProveedor" class="form-control" @bind-Value="proveedorRequest.EstadoProveedor">
+                        <EmFormSelect id="estadoProveedor" class="form-control" @bind-Value="proveedorRequest.EstadoProveedor">
                             <option value="Activo">Activo</option>
                             <option value="Inactivo">Inactivo</option>
-                        </InputSelect>
+                        </EmFormSelect>
                     </div>
                 </div>
 
                 <label class="form-check soft-check">
-                    <InputCheckbox class="form-check-input" @bind-Value="proveedorRequest.IsActive" />
+                    <EmCheckbox class="form-check-input" @bind-Value="proveedorRequest.IsActive" />
                     <span class="form-check-label">Proveedor activo</span>
                 </label>
 
@@ -311,7 +311,7 @@
                         <button class="secondary-action" type="button" @onclick="VolverAConsultaPersonasProveedor">Volver a personas</button>
                     }
                     <button class="primary-action" type="submit" disabled="@isSaving">
-                        @(isSaving ? "Guardando..." : "Guardar")
+                        @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }
                     </button>
                 </footer>
             </EditForm>
@@ -319,4 +319,12 @@
             }
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

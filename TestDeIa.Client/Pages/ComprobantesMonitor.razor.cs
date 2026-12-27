@@ -38,6 +38,7 @@ public partial class ComprobantesMonitor : IAsyncDisposable
     private string estadoSriFiltro = string.Empty;
     private DateTime fechaDesde;
     private DateTime fechaHasta;
+    private DateTime fechaDesdeInicial, fechaHastaInicial;
     private bool showNotaCreditoModal;
     private bool showWhatsAppModal;
     private bool showWhatsAppReminderModal;
@@ -118,6 +119,8 @@ public partial class ComprobantesMonitor : IAsyncDisposable
         var now = DateTime.Now;
         fechaDesde = new DateTime(now.Year, now.Month, 1, 0, 0, 0);
         fechaHasta = now;
+        fechaDesdeInicial = fechaDesde;
+        fechaHastaInicial = fechaHasta;
         cancellationTokenSource = new CancellationTokenSource();
         timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
 

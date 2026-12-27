@@ -16,7 +16,7 @@
             <p>Ingresos, costos, gastos y utilidad o pérdida neta antes de participación e impuestos.</p>
         </div>
         <button class="primary-action rounded-xl-button" type="button" @onclick="LoadAsync" disabled="@isLoading">
-            @(isLoading ? "Actualizando..." : "Actualizar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Actualizando" /> } else { <span>Actualizar</span> }
         </button>
     </header>
 
@@ -25,14 +25,14 @@
         <div class="alert-message">@errorMessage</div>
     }
 
-    <section class="summary-grid">
-        <article class="summary-card"><span>Ingresos</span><strong>@estado.TotalIngresos.ToString("N2")</strong></article>
-        <article class="summary-card"><span>Costos</span><strong>@estado.TotalCostos.ToString("N2")</strong></article>
-        <article class="summary-card"><span>Gastos</span><strong>@estado.TotalGastos.ToString("N2")</strong></article>
-        <article class="summary-card"><span>Utilidad / pérdida</span><strong>@estado.UtilidadOPerdida.ToString("N2")</strong></article>
-    </section>
+    <EmSectionCollapse Id="EstadoResultados-1083" Title="Indicadores y resumen"><section class="summary-grid">
+        <article class="summary-card"><span>Ingresos</span><strong>@EmMoney.Format(estado.TotalIngresos)</strong></article>
+        <article class="summary-card"><span>Costos</span><strong>@EmMoney.Format(estado.TotalCostos)</strong></article>
+        <article class="summary-card"><span>Gastos</span><strong>@EmMoney.Format(estado.TotalGastos)</strong></article>
+        <article class="summary-card"><span>Utilidad / pérdida</span><strong>@EmMoney.Format(estado.UtilidadOPerdida)</strong></article>
+    </section></EmSectionCollapse>
 
-    <section class="table-card">
+    <EmSectionCollapse Id="EstadoResultados-1642" Title="Resultado del ejercicio"><section class="table-card">
         <header class="section-header compact-section-header">
             <div>
                 <h2>Resultado del ejercicio</h2>
@@ -52,7 +52,7 @@
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="3" class="empty-state">Cargando estado de resultados...</td></tr>
+                        <tr><td colspan="3" class="empty-state"><EmSkeleton Kind="table" /></td></tr>
                     }
                     else
                     {
@@ -63,7 +63,7 @@
                 </tbody>
             </table>
         </div>
-    </section>
+    </section></EmSectionCollapse>
 </section>
 
 @code {
@@ -99,7 +99,7 @@
     private RenderFragment RenderGroup(string title, IReadOnlyCollection<EstadoFinancieroCuentaResponse> cuentas, decimal total) => @<text>
         <tr class="financial-group-title">
             <td colspan="2">@title</td>
-            <td class="amount-cell">@total.ToString("N2")</td>
+            <td class="amount-cell">@EmMoney.Format(total)</td>
         </tr>
         @if (cuentas.Count == 0)
         {

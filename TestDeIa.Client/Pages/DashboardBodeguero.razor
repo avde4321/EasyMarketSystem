@@ -8,12 +8,12 @@
     else if (isLoading)
     {
         <section class="dashboard-section">
-            <div class="empty-state">Cargando estatus de bodegas...</div>
+            <EmSkeleton Kind="card" />
         </section>
     }
     else
     {
-        <section class="warehouse-kpi-grid">
+        <EmSectionCollapse Id="DashboardBodeguero-423" Title="Indicadores y resumen"><section class="warehouse-kpi-grid">
             <article class="warehouse-kpi-card">
                 <span>Entradas del día</span>
                 <strong>@overview.EntradasDia.ToString("0.####")</strong>
@@ -31,12 +31,12 @@
             </article>
             <article class="warehouse-kpi-card accent">
                 <span>Valor inventario</span>
-                <strong>@overview.ValorInventario.ToString("C2")</strong>
+                <strong>@EmMoney.Format(overview.ValorInventario)</strong>
                 <small>@overview.BodegasActivas bodegas activas · @overview.ItemsCriticos ítems críticos.</small>
             </article>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="dashboard-section">
+        <EmSectionCollapse Id="DashboardBodeguero-1599" Title="Estatus por bodega"><section class="dashboard-section">
             <header class="section-header">
                 <div>
                     <h2>Estatus por bodega</h2>
@@ -80,7 +80,7 @@
                                 </div>
                                 <div>
                                     <small>Valor</small>
-                                    <strong>@bodega.ValorInventario.ToString("C2")</strong>
+                                    <strong>@EmMoney.Format(bodega.ValorInventario)</strong>
                                 </div>
                             </div>
 
@@ -104,9 +104,9 @@
                     }
                 </div>
             }
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="dashboard-section">
+        <EmSectionCollapse Id="DashboardBodeguero-5054" Title="Mercadería movilizada por ítem"><section class="dashboard-section">
             <header class="section-header">
                 <div>
                     <h2>Mercadería movilizada por ítem</h2>
@@ -153,6 +153,6 @@
                     </table>
                 </div>
             }
-        </section>
+        </section></EmSectionCollapse>
     }
 </section>

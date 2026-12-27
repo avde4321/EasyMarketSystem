@@ -22,14 +22,14 @@
             <p>Bloquea meses declarados ante el SRI y ejecuta ajustes contables de inventario.</p>
         </div>
         <button class="primary-action rounded-xl-button" type="button" @onclick="LoadAsync" disabled="@isLoading">
-            @(isLoading ? "Actualizando..." : "Actualizar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Actualizando" /> } else { <span>Actualizar</span> }
         </button>
     </header>
 
     <section class="form-card cierre-toolbar">
         <label>
             Año fiscal
-            <InputNumber class="soft-input" @bind-Value="anio" />
+            <EmNumber class="soft-input" @bind-Value="anio" />
         </label>
         <button class="secondary-action rounded-xl-button" type="button" @onclick="ReconciliarInventarioAsync" disabled="@isSaving">
             Reconciliar inventario
@@ -41,12 +41,12 @@
 
     @if (ajuste is not null)
     {
-        <section class="summary-grid">
-            <article class="summary-card"><span>Valor Kardex</span><strong>@ajuste.ValorKardex.ToString("N2")</strong></article>
-            <article class="summary-card"><span>Cuenta inventario</span><strong>@ajuste.SaldoCuentaInventario.ToString("N2")</strong></article>
-            <article class="summary-card @(GetDifferenceClass(ajuste.Diferencia))"><span>Diferencia</span><strong>@ajuste.Diferencia.ToString("N2")</strong></article>
+        <EmSectionCollapse Id="CierrePeriodo-1845" Title="Indicadores y resumen"><section class="summary-grid">
+            <article class="summary-card"><span>Valor Kardex</span><strong>@EmMoney.Format(ajuste.ValorKardex)</strong></article>
+            <article class="summary-card"><span>Cuenta inventario</span><strong>@EmMoney.Format(ajuste.SaldoCuentaInventario)</strong></article>
+            <article class="summary-card @(GetDifferenceClass(ajuste.Diferencia))"><span>Diferencia</span><strong>@EmMoney.Format(ajuste.Diferencia)</strong></article>
             <article class="summary-card"><span>Asiento</span><strong>@(ajuste.AsientoGenerado ? ajuste.NumeroAsiento : "No generado")</strong></article>
-        </section>
+        </section></EmSectionCollapse>
     }
 
     <section class="period-grid">
@@ -58,7 +58,7 @@
                     <h2>@periodo.Mes.ToString("00") / @periodo.Anio</h2>
                     <p>@(periodo.EstaCerrado ? $"Cerrado {periodo.FechaCierre?.ToLocalTime():dd/MM/yyyy HH:mm}" : "Abierto para registros contables")</p>
                 </div>
-                <span class="status-badge">@(periodo.EstaCerrado ? "Cerrado" : "Abierto")</span>
+                <EmBadge Class="status-badge">@(periodo.EstaCerrado ? "Cerrado" : "Abierto")</EmBadge>
                 <button class="primary-action rounded-xl-button danger"
                         type="button"
                         disabled="@(periodo.EstaCerrado || isSaving)"

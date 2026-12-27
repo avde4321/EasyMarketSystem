@@ -20,16 +20,16 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, razon social, correo, telefono o tipo de cliente..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, razon social, correo, telefono o tipo de cliente..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         <div class="soft-info-message compact-message">
             La busqueda respeta la empresa activa y reutiliza la persona centralizada cuando ya existe.
         </div>
         @if (isLoading)
         {
-            <p><em>Cargando clientes...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (totalCount == 0)
         {
@@ -69,7 +69,7 @@
                                 <td data-label="Tipo cliente">@cliente.TipoCliente</td>
                                 <td data-label="Credito">@(cliente.PermiteCredito ? $"{cliente.LimiteCredito:n2} / {cliente.DiasCreditoMaximo} dias" : "No")</td>
                                 <td data-label="Roles">@string.Join(", ", cliente.RolesPersona)</td>
-                                <td data-label="Estado"><span class="status-pill">@((cliente.IsActive ? "Activo" : "Inactivo"))</span></td>
+                                <td data-label="Estado"><EmBadge Class="status-pill">@((cliente.IsActive ? "Activo" : "Inactivo"))</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <button class="ghost-button" @onclick="() => OpenEditModal(cliente)">Editar</button>
                                     <button class="danger-button" @onclick="() => DeleteClienteAsync(cliente.Id)">Eliminar</button>
@@ -119,12 +119,12 @@
                     </div>
 
                     <div class="lookup-search-row">
-                        <input class="form-control search-control"
+                        <EmInput TValue="string" class="form-control search-control"
                                value="@personaSearchTerm"
                                @oninput="OnPersonaSearchChangedAsync"
                                placeholder="Buscar persona por identificacion, nombres, correo o telefono..." />
                         <button class="secondary-action" type="button" @onclick="BuscarPersonasCoincidentesAsync" disabled="@(!HasPersonaSearchTerm || isSearchingPersonas)">
-                            @(isSearchingPersonas ? "Buscando..." : "Buscar")
+                            @if (isSearchingPersonas) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                         </button>
                     </div>
 
@@ -205,32 +205,32 @@
                     <div class="form-grid">
                         <div class="form-field full">
                             <label for="tipoCliente">Tipo de cliente</label>
-                            <InputSelect id="tipoCliente" class="form-control" @bind-Value="clienteRequest.TipoCliente" @bind-Value:after="OnTipoClienteChanged" disabled="@isSaving">
+                            <EmFormSelect id="tipoCliente" class="form-control" @bind-Value="clienteRequest.TipoCliente" @bind-Value:after="OnTipoClienteChanged" disabled="@isSaving">
                                 <option value="Natural">Persona natural</option>
                                 <option value="Juridico">Empresa / persona jurídica</option>
-                            </InputSelect>
+                            </EmFormSelect>
                             <ValidationMessage For="@(() => clienteRequest.TipoCliente)" />
                             <small class="file-hint">@(EsClienteJuridico ? "Registra el RUC y la razón social de la empresa." : "Una persona natural puede tener cédula o RUC; tener RUC no la convierte en persona jurídica.")</small>
                         </div>
                         <div class="form-field">
                             <label for="tipoIdentificacion">Tipo de identificación</label>
-                            <InputSelect id="tipoIdentificacion" class="form-control" @bind-Value="clienteRequest.TipoIdentificacion" @bind-Value:after="OnTipoIdentificacionChanged">
+                            <EmFormSelect id="tipoIdentificacion" class="form-control" @bind-Value="clienteRequest.TipoIdentificacion" @bind-Value:after="OnTipoIdentificacionChanged">
                                 @foreach (var item in tiposIdentificacion) { <option value="@item.Codigo" disabled="@(EsClienteJuridico && item.Codigo != "04")">@item.Nombre</option> }
-                            </InputSelect>
+                            </EmFormSelect>
                             <ValidationMessage For="@(() => clienteRequest.TipoIdentificacion)" />
                         </div>
                         <div class="form-field">
                             <label for="identificacion">Identificación</label>
                             <div class="input-action-row">
-                                <InputText id="identificacion" class="form-control" @bind-Value="clienteRequest.Identificacion" readonly="@EsConsumidorFinal" maxlength="30" />
-                                <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@isSearchingPersona">@(isSearchingPersona ? "Buscando..." : "Buscar")</button>
+                                <EmText id="identificacion" class="form-control" @bind-Value="clienteRequest.Identificacion" readonly="@EsConsumidorFinal" maxlength="30" />
+                                <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@isSearchingPersona">@if (isSearchingPersona) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }</button>
                             </div>
                             <ValidationMessage For="@(() => clienteRequest.Identificacion)" />
                             @if (clienteRequest.TipoIdentificacion == "07") { <small class="file-hint">Consumidor final debe usar 9999999999999.</small> }
                         </div>
                         <div class="form-field full">
                             <label for="razonSocial">@(EsConsumidorFinal ? "Denominación" : EsClienteJuridico ? "Razón social" : "Nombres y apellidos completos") *</label>
-                            <InputText id="razonSocial" class="form-control" @bind-Value="clienteRequest.RazonSocialONombresCompletos" readonly="@EsConsumidorFinal" maxlength="180" />
+                            <EmText id="razonSocial" class="form-control" @bind-Value="clienteRequest.RazonSocialONombresCompletos" readonly="@EsConsumidorFinal" maxlength="180" />
                             <ValidationMessage For="@(() => clienteRequest.RazonSocialONombresCompletos)" />
                         </div>
                     </div>
@@ -245,35 +245,35 @@
                     <div class="form-grid">
                         @if (MostrarNombreComercial)
                         {
-                            <div class="form-field"><label for="nombreComercial">Nombre comercial (opcional)</label><InputText id="nombreComercial" class="form-control" @bind-Value="clienteRequest.NombreComercial" /><ValidationMessage For="@(() => clienteRequest.NombreComercial)" /></div>
+                            <div class="form-field"><label for="nombreComercial">Nombre comercial (opcional)</label><EmText id="nombreComercial" class="form-control" @bind-Value="clienteRequest.NombreComercial" /><ValidationMessage For="@(() => clienteRequest.NombreComercial)" /></div>
                         }
-                        <div class="form-field"><label for="email">Correo principal (opcional)</label><InputText id="email" type="email" class="form-control" @bind-Value="clienteRequest.CorreoElectronicoPrincipal" maxlength="180" /><ValidationMessage For="@(() => clienteRequest.CorreoElectronicoPrincipal)" /></div>
-                        <div class="form-field"><label for="telefono">Teléfono de contacto (opcional)</label><InputText id="telefono" type="tel" class="form-control" @bind-Value="clienteRequest.TelefonoCelular" maxlength="40" /><ValidationMessage For="@(() => clienteRequest.TelefonoCelular)" /></div>
+                        <div class="form-field"><label for="email">Correo principal (opcional)</label><EmText id="email" type="email" class="form-control" @bind-Value="clienteRequest.CorreoElectronicoPrincipal" maxlength="180" /><ValidationMessage For="@(() => clienteRequest.CorreoElectronicoPrincipal)" /></div>
+                        <div class="form-field"><label for="telefono">Teléfono de contacto (opcional)</label><EmText id="telefono" type="tel" class="form-control" @bind-Value="clienteRequest.TelefonoCelular" maxlength="40" /><ValidationMessage For="@(() => clienteRequest.TelefonoCelular)" /></div>
                         @if (MostrarDatosPersonales)
                         {
-                            <div class="form-field"><label for="genero">Género (opcional)</label><InputText id="genero" class="form-control" @bind-Value="clienteRequest.Genero" maxlength="30" /><ValidationMessage For="@(() => clienteRequest.Genero)" /></div>
-                            <div class="form-field"><label for="fechaNacimiento">Fecha de nacimiento (opcional)</label><InputDate id="fechaNacimiento" class="form-control" @bind-Value="clienteRequest.FechaNacimiento" /><ValidationMessage For="@(() => clienteRequest.FechaNacimiento)" /></div>
+                            <div class="form-field"><label for="genero">Género (opcional)</label><EmText id="genero" class="form-control" @bind-Value="clienteRequest.Genero" maxlength="30" /><ValidationMessage For="@(() => clienteRequest.Genero)" /></div>
+                            <div class="form-field"><label for="fechaNacimiento">Fecha de nacimiento (opcional)</label><EmDate id="fechaNacimiento" class="form-control" @bind-Value="clienteRequest.FechaNacimiento" /><ValidationMessage For="@(() => clienteRequest.FechaNacimiento)" /></div>
                         }
                         <div class="form-field full"><label>Ubicación</label><GeoAddressPicker @bind-RegionCodigo="clienteRequest.RegionCodigo" @bind-ProvinciaCodigo="clienteRequest.ProvinciaCodigo" @bind-CiudadCodigo="clienteRequest.CiudadCodigo" @bind-SectorCodigo="clienteRequest.SectorCodigo" /></div>
-                        <div class="form-field full"><label for="direccion">Dirección exacta / referencia *</label><InputTextArea id="direccion" class="form-control" @bind-Value="clienteRequest.DireccionPrincipal" /><ValidationMessage For="@(() => clienteRequest.DireccionPrincipal)" /><small class="file-hint">Si el cliente ya existe como persona, estos datos se sincronizan.</small></div>
+                        <div class="form-field full"><label for="direccion">Dirección exacta / referencia *</label><EmTextArea id="direccion" class="form-control" @bind-Value="clienteRequest.DireccionPrincipal" /><ValidationMessage For="@(() => clienteRequest.DireccionPrincipal)" /><small class="file-hint">Si el cliente ya existe como persona, estos datos se sincronizan.</small></div>
                     </div>
                 }
                 else
                 {
                     <div class="client-form-divider"><span>Facturación y condiciones comerciales</span></div>
                     <div class="form-grid">
-                        <div class="form-field full"><label for="correoFacturacion">Correo para comprobantes (opcional)</label><InputText id="correoFacturacion" type="email" class="form-control" @bind-Value="clienteRequest.CorreoFacturacionElectronica" maxlength="180" /><ValidationMessage For="@(() => clienteRequest.CorreoFacturacionElectronica)" /><small class="file-hint">Si se deja vacío se utiliza el correo principal. No cambia el correo de la persona.</small></div>
+                        <div class="form-field full"><label for="correoFacturacion">Correo para comprobantes (opcional)</label><EmText id="correoFacturacion" type="email" class="form-control" @bind-Value="clienteRequest.CorreoFacturacionElectronica" maxlength="180" /><ValidationMessage For="@(() => clienteRequest.CorreoFacturacionElectronica)" /><small class="file-hint">Si se deja vacío se utiliza el correo principal. No cambia el correo de la persona.</small></div>
                         @if (MostrarDatosTributarios)
                         {
-                            <label class="form-check soft-check"><InputCheckbox class="form-check-input" @bind-Value="clienteRequest.ObligadoContabilidad" /><span class="form-check-label">Obligado a llevar contabilidad</span></label>
-                            <label class="form-check soft-check"><InputCheckbox class="form-check-input" @bind-Value="clienteRequest.EsContribuyenteEspecial" /><span class="form-check-label">Contribuyente especial</span></label>
+                            <label class="form-check soft-check"><EmCheckbox class="form-check-input" @bind-Value="clienteRequest.ObligadoContabilidad" /><span class="form-check-label">Obligado a llevar contabilidad</span></label>
+                            <label class="form-check soft-check"><EmCheckbox class="form-check-input" @bind-Value="clienteRequest.EsContribuyenteEspecial" /><span class="form-check-label">Contribuyente especial</span></label>
                         }
-                        <label class="form-check soft-check"><InputCheckbox class="form-check-input" @bind-Value="clienteRequest.PermiteCredito" disabled="@EsConsumidorFinal" /><span class="form-check-label">Permite crédito</span></label>
-                        <div class="form-field"><label for="limiteCredito">Límite de crédito</label><InputNumber id="limiteCredito" class="form-control" @bind-Value="clienteRequest.LimiteCredito" disabled="@(!clienteRequest.PermiteCredito)" min="0" /><ValidationMessage For="@(() => clienteRequest.LimiteCredito)" /></div>
-                        <div class="form-field"><label for="diasCredito">Días de crédito máximo</label><InputNumber id="diasCredito" class="form-control" @bind-Value="clienteRequest.DiasCreditoMaximo" disabled="@(!clienteRequest.PermiteCredito)" min="0" max="3650" /><ValidationMessage For="@(() => clienteRequest.DiasCreditoMaximo)" /></div>
-                        <div class="form-field"><label for="estadoCredito">Estado de crédito</label><InputSelect id="estadoCredito" class="form-control" @bind-Value="clienteRequest.EstadoCredito" disabled="@(!clienteRequest.PermiteCredito)"><option value="AlDia">Al día</option><option value="Suspendido">Suspendido</option><option value="Bloqueado">Bloqueado</option></InputSelect><ValidationMessage For="@(() => clienteRequest.EstadoCredito)" /></div>
+                        <label class="form-check soft-check"><EmCheckbox class="form-check-input" @bind-Value="clienteRequest.PermiteCredito" disabled="@EsConsumidorFinal" /><span class="form-check-label">Permite crédito</span></label>
+                        <div class="form-field"><label for="limiteCredito">Límite de crédito</label><EmNumber id="limiteCredito" class="form-control" @bind-Value="clienteRequest.LimiteCredito" disabled="@(!clienteRequest.PermiteCredito)" min="0" /><ValidationMessage For="@(() => clienteRequest.LimiteCredito)" /></div>
+                        <div class="form-field"><label for="diasCredito">Días de crédito máximo</label><EmNumber id="diasCredito" class="form-control" @bind-Value="clienteRequest.DiasCreditoMaximo" disabled="@(!clienteRequest.PermiteCredito)" min="0" max="3650" /><ValidationMessage For="@(() => clienteRequest.DiasCreditoMaximo)" /></div>
+                        <div class="form-field"><label for="estadoCredito">Estado de crédito</label><EmFormSelect id="estadoCredito" class="form-control" @bind-Value="clienteRequest.EstadoCredito" disabled="@(!clienteRequest.PermiteCredito)"><option value="AlDia">Al día</option><option value="Suspendido">Suspendido</option><option value="Bloqueado">Bloqueado</option></EmFormSelect><ValidationMessage For="@(() => clienteRequest.EstadoCredito)" /></div>
                     </div>
-                    <label class="form-check soft-check"><InputCheckbox class="form-check-input" @bind-Value="clienteRequest.IsActive" /><span class="form-check-label">Cliente activo</span></label>
+                    <label class="form-check soft-check"><EmCheckbox class="form-check-input" @bind-Value="clienteRequest.IsActive" /><span class="form-check-label">Cliente activo</span></label>
                 }
                 </div>
 
@@ -295,7 +295,7 @@
                         <button class="secondary-action" type="button" @onclick="VolverAConsultaPersonasCliente" disabled="@isSaving">Volver a personas</button>
                     }
                     <button class="primary-action" type="submit" disabled="@isSaving">
-                        @if (isSaving) { <span class="inline-spinner" aria-hidden="true"></span><span>Guardando...</span> } else { <span>Guardar</span> }
+                        @if (isSaving) { <EmSkeleton Kind="inline" /> } else { <span>Guardar</span> }
                     </button>
                 </footer>
             </EditForm>
@@ -303,4 +303,12 @@
             }
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

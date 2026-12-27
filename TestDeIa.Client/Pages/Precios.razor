@@ -18,23 +18,23 @@
             {
                 <EditForm Model="list" OnValidSubmit="SaveListAsync"><DataAnnotationsValidator />
                     <div class="form-grid">
-                        <label class="form-field"><span>Nombre</span><InputText class="form-control" @bind-Value="list.Nombre" /></label>
-                        <label class="form-field"><span>Segmento cliente (opcional)</span><InputText class="form-control" @bind-Value="list.SegmentoCliente" placeholder="Mayorista, frecuente..." /></label>
-                        <label class="form-field"><span>Prioridad</span><InputNumber class="form-control" @bind-Value="list.Prioridad" /></label>
-                        <label class="form-field"><span>Vigente desde</span><InputDate class="form-control" @bind-Value="listStart" /></label>
-                        <label class="form-field"><span>Vigente hasta (opcional)</span><InputDate class="form-control" @bind-Value="listEnd" /></label>
+                        <label class="form-field"><span>Nombre</span><EmText class="form-control" @bind-Value="list.Nombre" /></label>
+                        <label class="form-field"><span>Segmento cliente (opcional)</span><EmText class="form-control" @bind-Value="list.SegmentoCliente" placeholder="Mayorista, frecuente..." /></label>
+                        <label class="form-field"><span>Prioridad</span><EmNumber class="form-control" @bind-Value="list.Prioridad" /></label>
+                        <label class="form-field"><span>Vigente desde</span><EmDate class="form-control" @bind-Value="listStart" /></label>
+                        <label class="form-field"><span>Vigente hasta (opcional)</span><EmDate class="form-control" @bind-Value="listEnd" /></label>
                     </div>
                     <div class="pricing-product-picker">
-                        <InputText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
+                        <EmText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
                         <button type="button" class="secondary-action" @onclick="SearchProductsAsync">Buscar</button>
-                        <select class="form-control" @bind="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</select>
-                        <label class="form-field"><span>Cantidad mínima</span><InputNumber class="form-control" @bind-Value="minimumQuantity" min="0.0001" step="0.01" /></label>
-                        <label class="form-field"><span>Precio unitario</span><InputNumber class="form-control" @bind-Value="tierPrice" min="0" step="0.01" /></label>
+                        <EmSelect class="form-control" @bind-Value="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</EmSelect>
+                        <label class="form-field"><span>Cantidad mínima</span><EmNumber class="form-control" @bind-Value="minimumQuantity" min="0.0001" step="0.01" /></label>
+                        <label class="form-field"><span>Precio unitario</span><EmNumber class="form-control" @bind-Value="tierPrice" min="0" step="0.01" /></label>
                         <button type="button" class="secondary-action" @onclick="AddListRule">Agregar escala</button>
                     </div>
                     <p class="field-hint">Ingresa cantidad mínima y precio unitario. Puedes agregar varias escalas del mismo producto.</p>
-                    <div class="pricing-rule-list">@foreach (var rule in list.Reglas) { <div class="pricing-rule-row"><span>@ProductName(rule.ProductoId)</span><span>Desde @rule.CantidadMinima unidades</span><strong>$ @rule.PrecioUnitario.ToString("0.00")</strong><button type="button" class="remove-action" @onclick="() => list.Reglas.Remove(rule)">Quitar</button></div> }</div>
-                    <label class="inline-check"><InputCheckbox @bind-Value="list.IsActive" /> Habilitada</label>
+                    <div class="pricing-rule-list">@foreach (var rule in list.Reglas) { <div class="pricing-rule-row"><span>@ProductName(rule.ProductoId)</span><span>Desde @rule.CantidadMinima unidades</span><strong>@EmMoney.Format(rule.PrecioUnitario)</strong><button type="button" class="remove-action" @onclick="() => list.Reglas.Remove(rule)">Quitar</button></div> }</div>
+                    <label class="inline-check"><EmCheckbox @bind-Value="list.IsActive" /> Habilitada</label>
                     <div class="form-actions"><button type="button" class="secondary-action" @onclick="CloseEditors">Cancelar</button><button class="primary-action" type="submit" disabled="@saving">Guardar lista</button></div>
                 </EditForm>
             }
@@ -51,23 +51,23 @@
             {
                 <EditForm Model="promotion" OnValidSubmit="SavePromotionAsync"><DataAnnotationsValidator />
                     <div class="form-grid">
-                        <label class="form-field"><span>Nombre</span><InputText class="form-control" @bind-Value="promotion.Nombre" /></label>
-                        <label class="form-field"><span>Segmento (opcional)</span><InputText class="form-control" @bind-Value="promotion.SegmentoCliente" /></label>
-                        <label class="form-field"><span>Vigente desde</span><InputDate class="form-control" @bind-Value="promoStart" /></label>
-                        <label class="form-field"><span>Vigente hasta</span><InputDate class="form-control" @bind-Value="promoEnd" /></label>
-                        <label class="form-field"><span>Beneficio</span><InputSelect class="form-control" @bind-Value="promotion.TipoBeneficio"><option>Porcentaje</option><option>MontoFijo</option></InputSelect></label>
-                        <label class="form-field"><span>Valor</span><InputNumber class="form-control" @bind-Value="promotion.ValorBeneficio" min="0.01" step="0.01" /></label>
+                        <label class="form-field"><span>Nombre</span><EmText class="form-control" @bind-Value="promotion.Nombre" /></label>
+                        <label class="form-field"><span>Segmento (opcional)</span><EmText class="form-control" @bind-Value="promotion.SegmentoCliente" /></label>
+                        <label class="form-field"><span>Vigente desde</span><EmDate class="form-control" @bind-Value="promoStart" /></label>
+                        <label class="form-field"><span>Vigente hasta</span><EmDate class="form-control" @bind-Value="promoEnd" /></label>
+                        <label class="form-field"><span>Beneficio</span><EmFormSelect class="form-control" @bind-Value="promotion.TipoBeneficio"><option>Porcentaje</option><option>MontoFijo</option></EmFormSelect></label>
+                        <label class="form-field"><span>Valor</span><EmNumber class="form-control" @bind-Value="promotion.ValorBeneficio" min="0.01" step="0.01" /></label>
                     </div>
                     <div class="pricing-product-picker">
-                        <InputText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
+                        <EmText class="form-control" @bind-Value="productTerm" placeholder="Buscar producto por código o nombre" />
                         <button type="button" class="secondary-action" @onclick="SearchProductsAsync">Buscar</button>
-                        <select class="form-control" @bind="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</select>
-                        <label class="form-field"><span>Cantidad requerida</span><InputNumber class="form-control" @bind-Value="requiredQuantity" min="0.0001" step="0.01" /></label>
+                        <EmSelect class="form-control" @bind-Value="selectedProductId"><option value="">Selecciona producto</option>@foreach (var product in products) { <option value="@product.ProductoId">@product.Codigo · @product.Nombre</option> }</EmSelect>
+                        <label class="form-field"><span>Cantidad requerida</span><EmNumber class="form-control" @bind-Value="requiredQuantity" min="0.0001" step="0.01" /></label>
                         <button type="button" class="secondary-action" @onclick="AddPromotionProduct">Agregar componente</button>
                     </div>
                     <p class="field-hint">La promoción se activa cuando se cumplen las cantidades mínimas de todos sus componentes.</p>
                     <div class="pricing-rule-list">@foreach (var line in promotion.Productos) { <div class="pricing-rule-row"><span>@ProductName(line.ProductoId)</span><span>Cantidad requerida: @line.CantidadRequerida</span><button type="button" class="remove-action" @onclick="() => promotion.Productos.Remove(line)">Quitar</button></div> }</div>
-                    <label class="inline-check"><InputCheckbox @bind-Value="promotion.IsActive" /> Habilitada</label>
+                    <label class="inline-check"><EmCheckbox @bind-Value="promotion.IsActive" /> Habilitada</label>
                     <div class="form-actions"><button type="button" class="secondary-action" @onclick="CloseEditors">Cancelar</button><button class="primary-action" type="submit" disabled="@saving">Guardar promoción</button></div>
                 </EditForm>
             }

@@ -1,0 +1,21 @@
+@implements IDisposable
+<div class="em-view-section" hidden="@(!(Workspace?.IsVisible(Id) ?? true))">@ChildContent</div>
+@code {
+    [CascadingParameter] public EmViewWorkspace? Workspace { get; set; }
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    protected override void OnInitialized()
+    {
+        if (Workspace is null) return;
+        Workspace.VisibilityChanged += Changed;
+        Workspace.Register(Id, Title);
+    }
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose()
+    {
+        if (Workspace is null) return;
+        Workspace.VisibilityChanged -= Changed;
+        Workspace.Unregister(Id);
+    }
+}

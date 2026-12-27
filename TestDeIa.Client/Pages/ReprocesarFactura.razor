@@ -19,7 +19,7 @@
             <button class="primary-action" disabled="@(busy || !PuedeProcesar)" @onclick="Procesar">@(busy ? "Procesando, espera…" : "Reprocesar ahora")</button>
             <button class="secondary-action" disabled="@busy" @onclick="Cargar">Actualizar estado</button>
         }
-        else if (busy) { <p>Cargando documento…</p> }
+        else if (busy) { <EmSkeleton Kind="form" /> }
     </section>
 </section>
 @code {

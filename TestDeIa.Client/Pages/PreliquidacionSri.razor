@@ -20,28 +20,28 @@
         <button class="secondary-action" type="button" @onclick="ExportCsvAsync" disabled="@(summary is null || isLoading)">Exportar borrador CSV</button>
     </header>
 
-    <section class="filter-card">
+    <EmFilterDrawer ActiveCount="@((!Equals(month, DateTime.Now.Month) ? 1 : 0) + (!Equals(year, DateTime.Now.Year) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="filter-card">
         <label class="form-field">
             Mes
-            <InputSelect class="form-control" @bind-Value="month">
+            <EmFormSelect class="form-control" @bind-Value="month">
                 @foreach (var item in months) { <option value="@item.Number">@item.Name</option> }
-            </InputSelect>
+            </EmFormSelect>
         </label>
         <label class="form-field">
             Año
-            <InputSelect class="form-control" @bind-Value="year">
+            <EmFormSelect class="form-control" @bind-Value="year">
                 @foreach (var item in years) { <option value="@item">@item</option> }
-            </InputSelect>
+            </EmFormSelect>
         </label>
         <button class="primary-action" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Calculando..." : "Calcular borrador")</button>
-    </section>
+    </section></EmFilterDrawer>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage)) { <div class="alert-message">@errorMessage</div> }
     @if (summary is not null)
     {
         <div class="alert-message">@summary.Advertencia · Form. 103 agrupa impuesto a la renta retenido por esta empresa; las retenciones de IVA recibidas se muestran en el borrador del Form. 104.</div>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="PreliquidacionSri-2196" Title="Formulario 104 · IVA"><section class="table-card">
             <header class="section-header"><div><h2>Formulario 104 · IVA</h2><p>Operaciones autorizadas y registradas del período @month.ToString("00")/@year.</p></div></header>
             <div class="iva-summary-list">
                 @RenderVatRows("Ventas autorizadas", summary.Formulario104.Ventas)
@@ -49,14 +49,14 @@
                 @RenderVatRows("Compras registradas", summary.Formulario104.Compras)
             </div>
             <div class="result-grid">
-                <div class="result-box"><span>Débito IVA estimado</span><strong>@summary.Formulario104.DebitoIvaEstimado.ToString("C2")</strong></div>
-                <div class="result-box"><span>Crédito IVA compras estimado</span><strong>@summary.Formulario104.CreditoIvaComprasEstimado.ToString("C2")</strong></div>
-                <div class="result-box"><span>IVA retenido a la empresa por clientes</span><strong>@summary.Formulario104.RetencionesIvaRecibidas.ToString("C2")</strong></div>
-                <div class="result-box result-box-accent"><span>Saldo neto estimado</span><strong>@summary.Formulario104.NetoEstimado.ToString("C2")</strong></div>
+                <div class="result-box"><span>Débito IVA estimado</span><strong>@EmMoney.Format(summary.Formulario104.DebitoIvaEstimado)</strong></div>
+                <div class="result-box"><span>Crédito IVA compras estimado</span><strong>@EmMoney.Format(summary.Formulario104.CreditoIvaComprasEstimado)</strong></div>
+                <div class="result-box"><span>IVA retenido a la empresa por clientes</span><strong>@EmMoney.Format(summary.Formulario104.RetencionesIvaRecibidas)</strong></div>
+                <div class="result-box result-box-accent"><span>Saldo neto estimado</span><strong>@EmMoney.Format(summary.Formulario104.NetoEstimado)</strong></div>
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="PreliquidacionSri-3504" Title="Formulario 103 · Retenciones en la fuente de renta"><section class="table-card">
             <header class="section-header"><div><h2>Formulario 103 · Retenciones en la fuente de renta</h2><p>Comprobantes de retención emitidos por esta empresa y autorizados por el SRI, agrupados por código.</p></div></header>
             <div class="table-responsive">
                 <table class="data-table">
@@ -64,22 +64,22 @@
                     <tbody>
                         @foreach (var item in summary.Formulario103.Casilleros)
                         {
-                            <tr><td>@item.CodigoRetencion</td><td>@item.BaseImponible.ToString("C2")</td><td>@item.ValorRetenido.ToString("C2")</td></tr>
+                            <tr><td>@item.CodigoRetencion</td><td>@EmMoney.Format(item.BaseImponible)</td><td>@EmMoney.Format(item.ValorRetenido)</td></tr>
                         }
                         @if (summary.Formulario103.Casilleros.Count == 0) { <tr><td colspan="3"><div class="empty-state">No hay retenciones de renta autorizadas en el período.</div></td></tr> }
                     </tbody>
-                    <tfoot><tr><th>Total</th><th>@summary.Formulario103.TotalBaseRetenida.ToString("C2")</th><th>@summary.Formulario103.TotalImpuestoRetenido.ToString("C2")</th></tr></tfoot>
+                    <tfoot><tr><th>Total</th><th>@EmMoney.Format(summary.Formulario103.TotalBaseRetenida)</th><th>@EmMoney.Format(summary.Formulario103.TotalImpuestoRetenido)</th></tr></tfoot>
                 </table>
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="PreliquidacionSri-4788" Title="Retenciones recibidas conciliadas"><section class="table-card">
             <header class="section-header"><div><h2>Retenciones recibidas conciliadas</h2><p>Las retenciones de renta recibidas son una referencia de crédito para la declaración anual de renta; no se mezclan con el Formulario 103.</p></div></header>
             <div class="result-grid">
-                <div class="result-box"><span>Impuesto a la renta recibido</span><strong>@summary.RetencionesRecibidas.Renta.ToString("C2")</strong></div>
-                <div class="result-box"><span>IVA recibido (incluido en Formulario 104)</span><strong>@summary.RetencionesRecibidas.Iva.ToString("C2")</strong></div>
+                <div class="result-box"><span>Impuesto a la renta recibido</span><strong>@EmMoney.Format(summary.RetencionesRecibidas.Renta)</strong></div>
+                <div class="result-box"><span>IVA recibido (incluido en Formulario 104)</span><strong>@EmMoney.Format(summary.RetencionesRecibidas.Iva)</strong></div>
             </div>
-        </section>
+        </section></EmSectionCollapse>
     }
 </section>
 
@@ -106,13 +106,13 @@
 
     private RenderFragment RenderVatRows(string title, PreliquidacionIvaRubrosResponse data) => @<div class="iva-row">
         <strong>@title</strong>
-        <span>0%: @data.Base0.ToString("C2")</span>
-        <span>5%: @data.Base5.ToString("C2") / IVA @data.Iva5.ToString("C2")</span>
-        <span>8%: @data.Base8.ToString("C2") / IVA @data.Iva8.ToString("C2")</span>
-        <span>15%: @data.Base15.ToString("C2") / IVA @data.Iva15.ToString("C2")</span>
+        <span>0%: @EmMoney.Format(data.Base0)</span>
+        <span>5%: @EmMoney.Format(data.Base5) / IVA @EmMoney.Format(data.Iva5)</span>
+        <span>8%: @EmMoney.Format(data.Base8) / IVA @EmMoney.Format(data.Iva8)</span>
+        <span>15%: @EmMoney.Format(data.Base15) / IVA @EmMoney.Format(data.Iva15)</span>
         @foreach (var other in data.TarifasAdicionales)
         {
-            <span>Tarifa @other.Tarifa.ToString("0.##")%: @other.Base.ToString("C2") / IVA @other.Iva.ToString("C2")</span>
+            <span>Tarifa @other.Tarifa.ToString("0.##")%: @EmMoney.Format(other.Base) / IVA @EmMoney.Format(other.Iva)</span>
         }
     </div>;
 
@@ -136,5 +136,14 @@
         rows.AddRange(summary.Formulario103.Casilleros.Select(item => $"103;Retención renta;{item.CodigoRetencion};{item.BaseImponible:0.00};{item.ValorRetenido:0.00}"));
         var csv = "\uFEFF" + string.Join(Environment.NewLine, rows);
         await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", $"preliquidacion_sri_{year}_{month:00}.csv", "text/csv;charset=utf-8", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(csv)));
+    }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        month = DateTime.Now.Month;
+        year = DateTime.Now.Year;
+        await LoadAsync();
     }
 }

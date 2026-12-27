@@ -1,0 +1,5 @@
+<div class="em-security-alert" role="alert"><EmIcon Name="shield" /><div><strong>@Title</strong><div>@ChildContent</div></div></div>
+@code {
+    [Parameter] public string Title { get; set; } = "Aviso de seguridad";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

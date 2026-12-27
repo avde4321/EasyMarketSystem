@@ -50,7 +50,7 @@
 }
 
 .iva-row-label {
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 700;
 }
 
@@ -85,7 +85,7 @@
 }
 
 .result-box strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1.3rem;
     overflow-wrap: anywhere;
 }
@@ -112,7 +112,7 @@
     border-radius: 999px;
     background: linear-gradient(145deg, rgba(73, 194, 211, 0.16), rgba(255, 240, 208, 0.46));
     border: 1px solid rgba(73, 194, 211, 0.2);
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 700;
 }
 

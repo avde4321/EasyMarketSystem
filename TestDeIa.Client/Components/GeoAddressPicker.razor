@@ -3,46 +3,46 @@
 <div class="geo-address-grid">
     <div class="form-field">
         <label>@RegionLabel</label>
-        <select class="form-control" value="@RegionCodigo" @onchange="OnRegionChangedAsync">
+        <EmSelect TValue="string" class="form-control" value="@RegionCodigo" @onchange="OnRegionChangedAsync">
             <option value="">Selecciona region</option>
             @foreach (var item in regiones)
             {
                 <option value="@item.Codigo">@item.Nombre</option>
             }
-        </select>
+        </EmSelect>
     </div>
 
     <div class="form-field">
         <label>@ProvinciaLabel</label>
-        <select class="form-control" value="@ProvinciaCodigo" @onchange="OnProvinciaChangedAsync" disabled="@string.IsNullOrWhiteSpace(RegionCodigo)">
+        <EmSelect TValue="string" class="form-control" value="@ProvinciaCodigo" @onchange="OnProvinciaChangedAsync" disabled="@string.IsNullOrWhiteSpace(RegionCodigo)">
             <option value="">Selecciona provincia</option>
             @foreach (var item in ProvinciasFiltradas)
             {
                 <option value="@item.Codigo">@item.Nombre</option>
             }
-        </select>
+        </EmSelect>
     </div>
 
     <div class="form-field">
         <label>@CiudadLabel</label>
-        <select class="form-control" value="@CiudadCodigo" @onchange="OnCiudadChangedAsync" disabled="@string.IsNullOrWhiteSpace(ProvinciaCodigo)">
+        <EmSelect TValue="string" class="form-control" value="@CiudadCodigo" @onchange="OnCiudadChangedAsync" disabled="@string.IsNullOrWhiteSpace(ProvinciaCodigo)">
             <option value="">Selecciona ciudad/canton</option>
             @foreach (var item in CiudadesFiltradas)
             {
                 <option value="@item.Codigo">@item.Nombre</option>
             }
-        </select>
+        </EmSelect>
     </div>
 
     <div class="form-field">
         <label>@SectorLabel</label>
-        <select class="form-control" value="@SectorCodigo" @onchange="OnSectorChangedAsync" disabled="@string.IsNullOrWhiteSpace(CiudadCodigo)">
+        <EmSelect TValue="string" class="form-control" value="@SectorCodigo" @onchange="OnSectorChangedAsync" disabled="@string.IsNullOrWhiteSpace(CiudadCodigo)">
             <option value="">Selecciona sector</option>
             @foreach (var item in SectoresFiltrados)
             {
                 <option value="@item.Codigo">@item.Nombre</option>
             }
-        </select>
+        </EmSelect>
     </div>
 </div>
 

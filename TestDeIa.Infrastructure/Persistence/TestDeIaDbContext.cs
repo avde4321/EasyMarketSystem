@@ -63,6 +63,7 @@ public sealed class TestDeIaDbContext : DbContext
 
     public DbSet<SecurityUserEmpresaEntity> SecurityUserEmpresas => Set<SecurityUserEmpresaEntity>();
     public DbSet<EmpresaSupervisorPinEntity> EmpresaSupervisorPins => Set<EmpresaSupervisorPinEntity>();
+    public DbSet<ContextualPinEntity> ContextualPins => Set<ContextualPinEntity>();
     public DbSet<EmpresaAuditoriaConfiguracionEntity> EmpresaAuditoriaConfiguraciones => Set<EmpresaAuditoriaConfiguracionEntity>();
     public DbSet<AuditoriaForenseEntity> AuditoriaForense => Set<AuditoriaForenseEntity>();
     public DbSet<ApiKeyEntity> ApiKeys => Set<ApiKeyEntity>();
@@ -153,6 +154,8 @@ public sealed class TestDeIaDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(TestDeIaDbContext).Assembly);
+        modelBuilder.Entity<EmpresaOnboardingEntity>()
+            .HasQueryFilter(x => x.EmpresaId == tenantContextAccessor.EmpresaId);
         var protection = certificateProtection;
         modelBuilder.Entity<CertificadoDigitalEmpresaEntity>().Property(x => x.Clave)
             .HasMaxLength(1024).HasConversion(v => protection.ProtectPassword(v), v => protection.ReadPassword(v));
@@ -297,6 +300,8 @@ public sealed class TestDeIaDbContext : DbContext
                 entity.EmpresaId == tenantContextAccessor.EmpresaId ||
                 (tenantContextAccessor.UserId.HasValue && entity.SecurityUserId == tenantContextAccessor.UserId.Value));
         modelBuilder.Entity<EmpresaSupervisorPinEntity>()
+            .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
+        modelBuilder.Entity<ContextualPinEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);
         modelBuilder.Entity<EmpresaAuditoriaConfiguracionEntity>()
             .HasQueryFilter(entity => tenantContextAccessor.IsSystemContext || entity.EmpresaId == tenantContextAccessor.EmpresaId);

@@ -1,0 +1,97 @@
+/* EasyMarket design tokens. Legacy tokens are aliases so isolated component CSS follows the theme. */
+:root, html[data-theme="light"] {
+    color-scheme: light;
+    --em-brand: #1f9691; --em-blue: #124a75; --em-orange: #f18000;
+    --em-surface-0: #edf6f8; --em-surface-1: #fff; --em-surface-2: #f5fbff; --em-surface-3: #e3f0f6;
+    --em-text: #14324c; --em-text-body: #49657f; --em-muted: #64798c;
+    --em-line: rgba(18,74,117,.18); --em-danger: #b24449;
+    --em-space-1: .25rem; --em-space-2: .5rem; --em-space-3: .75rem; --em-space-4: 1rem; --em-space-5: 1.25rem;
+    --em-radius-sm: .5rem; --em-radius-md: 1rem; --em-radius-lg: 1.25rem;
+}
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --em-brand: #55c9c1; --em-blue: #a7d8f5; --em-orange: #ffad54;
+    --em-surface-0: #101f2b; --em-surface-1: #192e3d; --em-surface-2: #203847; --em-surface-3: #294657;
+    --em-text: #eff8ff; --em-text-body: #d2e4ef; --em-muted: #a9c0ce;
+    --em-line: #496576; --em-danger: #ffb3b6;
+    --brand-teal: var(--em-brand); --brand-blue: var(--em-blue); --brand-orange: var(--em-orange);
+    --surface-0: var(--em-surface-0); --surface-1: var(--em-surface-1); --surface-2: var(--em-surface-2); --surface-3: var(--em-surface-3);
+    --text-strong: var(--em-text); --text-body: var(--em-text-body); --text-muted: var(--em-muted); --text-error: var(--em-danger);
+    --line-soft: var(--em-line); --line-strong: var(--em-line);
+    --shadow-soft: 0 12px 30px #0004; --shadow-card: 0 18px 45px #0005;
+}
+.em-icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: middle; }
+.em-card, .em-security-alert { border: 1px solid var(--em-line); border-radius: var(--em-radius-lg); padding: var(--em-space-4); background: var(--em-surface-1); color: var(--em-text); }
+.em-badge { display: inline-flex; align-items: center; gap: var(--em-space-1); padding: var(--em-space-1) var(--em-space-3); border: 1px solid var(--em-line); border-radius: 999px; background: var(--em-surface-3); color: var(--em-text); font-weight: 700; }
+.em-badge--success { color: var(--em-brand); }
+.em-badge.status-pill, .em-badge.status-badge, .em-badge.network-status-badge, .em-badge.health-badge, .em-badge.item-type-badge { border-color: var(--em-line); }
+.em-security-alert { display: flex; align-items: start; gap: var(--em-space-3); border-color: var(--em-danger); }
+.em-security-alert > .em-icon { color: var(--em-danger); }
+.em-theme-switch { min-height: 44px; padding: var(--em-space-2) var(--em-space-3); border: 1px solid var(--em-line); border-radius: var(--em-radius-md); color: var(--em-text); background: var(--em-surface-2); font-weight: 700; }
+.em-splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--em-space-5); background: var(--em-surface-0); }
+.em-splash img { width: min(75vw, 260px); }
+.em-splash-line { width: 160px; height: 4px; overflow: hidden; border-radius: 999px; background: var(--em-surface-3); }
+.em-splash-line::after { content: ''; display: block; width: 40%; height: 100%; background: var(--em-brand); animation: em-slide 1.2s ease-in-out infinite alternate; }
+.em-skeleton { display: grid; gap: var(--em-space-3); padding: var(--em-space-4); width: 100%; }
+.em-skeleton span { display: block; height: 1rem; border-radius: var(--em-radius-sm); background: var(--em-surface-3); animation: em-pulse 1.4s ease-in-out infinite alternate; }
+.em-skeleton span:nth-child(2n) { width: 78%; }
+.em-skeleton--kpi span:first-child { height: 2rem; width: 55%; }
+.em-skeleton--form span { height: 2.75rem; }
+.em-skeleton--table span { width: 100% !important; height: 2rem; }
+.em-skeleton-inline { display: inline-block; width: 1.15em; height: 1.15em; border-radius: var(--em-radius-sm); background: currentColor; opacity: .45; animation: em-pulse 1s ease-in-out infinite alternate; }
+@keyframes em-pulse { to { opacity: .45; } }
+@keyframes em-slide { to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .em-skeleton span, .em-splash-line::after { animation: none; } }
+html[data-theme="dark"] body { color: var(--em-text-body); background: var(--em-surface-0); }
+html[data-theme="dark"] .login-shell { --ink: var(--em-text); --body: var(--em-text-body); --blue: var(--em-blue); --teal: var(--em-brand); background: var(--em-surface-0) !important; }
+html[data-theme="dark"] :is(.login-panel,.feature-card,.input-box,.feature-icon) { background: var(--em-surface-1) !important; border-color: var(--em-line) !important; color: var(--em-text-body) !important; }
+html[data-theme="dark"] .login-register-button { color: var(--em-brand) !important; background: var(--em-surface-1) !important; border-color: var(--em-brand) !important; }
+html[data-theme="dark"] .input-box input::placeholder { color: var(--em-muted); opacity: 1; }
+html[data-theme="dark"] .em-badge { background-color: var(--em-surface-3) !important; color: var(--em-text) !important; }
+/* Components with legacy literal light fills must not trap dark-theme text on white. */
+html[data-theme="dark"] :is(.modal-card,.table-card,.dashboard-section,.kpi-card,.chart-card,.form-card,.empty-state,.module-card,.panel-card,.treasury-card,.guide-step,.onboarding-guide,.top-row,.sidebar,.card,.modal-content,.data-table,.data-table th,.data-table td) {
+    background-color: var(--em-surface-1) !important; color: var(--em-text-body) !important; border-color: var(--em-line) !important;
+}
+html[data-theme="dark"] :is(input,select,textarea,.form-control,.form-select,.input-control,.soft-input,.rounded-control) {
+    background-color: var(--em-surface-2) !important; color: var(--em-text) !important; border-color: var(--em-line) !important;
+}
+html[data-theme="dark"] :is(h1,h2,h3,h4,h5,h6,th,strong,label,.nav-text,.kpi-label,.summary-label) { color: var(--em-text) !important; }
+html[data-theme="dark"] :is(.secondary-action,.ghost-button,.secondary-link,.nav-link) { background-color: var(--em-surface-2); color: var(--em-blue); border-color: var(--em-line); }
+html[data-theme="dark"] :is(.primary-action,.checkout-button) { background-color: #176f6b; color: #fff; }
+@media (max-width: 768px) {
+    html, body { max-width: 100%; }
+    :is(button, .primary-action, .secondary-action, .ghost-button, select, input:not([type=hidden]), textarea) { min-height: 44px; }
+    :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px !important; max-width: 100%; }
+    :is(input[type=checkbox],input[type=radio]) { min-width: 44px; min-height: 44px; }
+    .em-theme-switch { min-width: 44px; }
+}
+@media (max-width: 576px) { .em-card, .em-security-alert { padding: var(--em-space-3); } }
+
+.em-filter-drawer, .em-view-options { min-width: 0; border: 1px solid var(--em-line); border-radius: var(--em-radius-md); background: var(--em-surface-1); color: var(--em-text); padding: var(--em-space-3); margin-block: var(--em-space-3); }
+.em-filter-heading { display: flex; gap: var(--em-space-2); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.em-filter-toggle, .em-view-options summary { min-height: 44px; display: flex; align-items: center; gap: var(--em-space-2); cursor: pointer; color: var(--em-text); font-weight: 700; }
+.em-filter-toggle { background: transparent; border: 0; }
+.em-filter-content { padding-top: var(--em-space-3); min-width: 0; }
+.em-filter-content[hidden], .em-view-section[hidden] { display: none !important; }
+.em-view-section:not([hidden]) { display: contents; }
+.em-view-options { position: relative; }
+.em-view-options summary { list-style: revert; }
+.em-view-menu { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); gap: var(--em-space-2); padding: var(--em-space-2); }
+.em-view-menu label { display: flex; align-items: center; gap: var(--em-space-2); min-height: 44px; }
+/* Keep wide data inside its own viewport, rather than widening the page. */
+.content, .module-page, .table-card, .form-card, .table-scroll, .table-responsive, .em-filter-content { min-width: 0; max-width: 100%; }
+.table-scroll, .table-responsive, .em-table-scroll { min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.em-table-scroll > table { width: 100%; }
+@media (max-width: 768px) {
+    .em-filter-heading > button, .em-view-menu button { min-height: 44px; }
+    .em-filter-content :is(.table-toolbar,.form-grid,.financial-filters,.stock-branch-filters,.predictive-filters,.consumption-filters,.admin-payment-filters) { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--em-space-3); }
+    .em-filter-content :is(label,input,select,textarea) { min-width: 0; max-width: 100%; }
+    .modal-card { max-width: calc(100vw - 1rem); max-height: 95dvh; overflow-y: auto; }
+}
+@media (max-width: 576px) {
+    .em-filter-heading { align-items: stretch; }
+    .em-filter-heading > button { flex: 1 1 auto; }
+    :is(.module-page,.modal-card) :is(.form-grid,.filter-grid,.financial-filters) { grid-template-columns: minmax(0, 1fr); }
+    :is(.module-page,.modal-card) :is(.form-field,.context-field) { min-width: 0; }
+    .em-table-scroll > table:not(.responsive-table) { min-width: 34rem; }
+}

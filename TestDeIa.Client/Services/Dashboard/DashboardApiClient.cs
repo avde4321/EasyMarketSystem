@@ -5,6 +5,10 @@ namespace TestDeIa.Client.Services.Dashboard;
 
 public sealed class DashboardApiClient(HttpClient httpClient)
 {
+    public async Task<DashboardFinancialSummaryResponse> GetResumenAsync() =>
+        await httpClient.GetFromJsonAsync<DashboardFinancialSummaryResponse>("api/dashboard/resumen") ?? new();
+    public async Task<DashboardOverviewResponse> GetInsightsAsync() =>
+        await httpClient.GetFromJsonAsync<DashboardOverviewResponse>("api/dashboard/insights") ?? new();
     public async Task<DashboardOperativoResponse> GetOperativoAsync() =>
         await httpClient.GetFromJsonAsync<DashboardOperativoResponse>("api/dashboard/operativo") ?? new();
     public async Task<DashboardOverviewResponse> GetOverviewAsync()

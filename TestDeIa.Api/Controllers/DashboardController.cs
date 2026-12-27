@@ -26,6 +26,18 @@ public sealed class DashboardController : ControllerBase
         return Ok(await dashboardUseCase.GetOverviewAsync(cancellationToken));
     }
 
+    [HttpGet("resumen")]
+    [Authorize(Roles = "AdministradorSistema,Administrador")]
+    public async Task<IActionResult> GetResumen([FromServices] ITenantContextAccessor tenant, CancellationToken ct) =>
+        !tenant.IsPlatformOwner && tenant.EmpresaId is Guid id && id != Guid.Empty
+            ? Ok(await dashboardUseCase.GetResumenAsync(ct)) : Forbid();
+
+    [HttpGet("insights")]
+    [Authorize(Roles = "AdministradorSistema,Administrador")]
+    public async Task<IActionResult> GetInsights([FromServices] ITenantContextAccessor tenant, CancellationToken ct) =>
+        !tenant.IsPlatformOwner && tenant.EmpresaId is Guid id && id != Guid.Empty
+            ? Ok(await dashboardUseCase.GetInsightsAsync(ct)) : Forbid();
+
     [HttpGet("operativo")]
     [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetOperativo([FromServices] ITenantContextAccessor tenant, CancellationToken cancellationToken)

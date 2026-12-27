@@ -24,15 +24,15 @@
     else if (isLoading)
     {
         <section class="dashboard-section">
-            <div class="empty-state">Cargando tu dashboard operativo...</div>
+            <EmSkeleton Kind="card" />
         </section>
     }
     else
     {
-        <section class="kpi-grid cashier-kpi-grid">
+        <EmSectionCollapse Id="DashboardCajero-1058" Title="Indicadores y resumen"><section class="kpi-grid cashier-kpi-grid">
             <article class="kpi-card sales-card">
                 <span class="kpi-label">Ventas del dia</span>
-                <strong>@overview.VentasDia.ToString("C2")</strong>
+                <strong>@EmMoney.Format(overview.VentasDia)</strong>
                 <small>Total facturado por mi usuario durante hoy.</small>
             </article>
 
@@ -47,9 +47,9 @@
                 <strong>@overview.FormaPagoMasUsada</strong>
                 <small>Calculada con tus ventas del dia.</small>
             </article>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="dashboard-section">
+        <EmSectionCollapse Id="DashboardCajero-1988" Title="Ultimas ventas emitidas por mi"><section class="dashboard-section">
             <header class="section-header">
                 <div>
                     <h2>Ultimas ventas emitidas por mi</h2>
@@ -83,14 +83,14 @@
                                     <td data-label="Hora">@venta.FechaEmision.ToLocalTime().ToString("HH:mm")</td>
                                     <td data-label="Cliente">@venta.ClienteNombre</td>
                                     <td data-label="Forma de pago">@venta.FormaPago</td>
-                                    <td data-label="Total">@venta.Total.ToString("C2")</td>
-                                    <td data-label="Estado"><span class="status-pill">@venta.Estado</span></td>
+                                    <td data-label="Total">@EmMoney.Format(venta.Total)</td>
+                                    <td data-label="Estado"><EmBadge Class="status-pill">@venta.Estado</EmBadge></td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
             }
-        </section>
+        </section></EmSectionCollapse>
     }
 </section>

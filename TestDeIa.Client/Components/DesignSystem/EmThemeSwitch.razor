@@ -1,0 +1,13 @@
+@inject IJSRuntime JS
+<button type="button" class="em-theme-switch" @onclick="ToggleAsync" aria-label="Cambiar tema" aria-pressed="@(dark)">
+    @(dark ? "Tema claro" : "Tema oscuro")
+</button>
+@code {
+    private bool dark;
+    protected override async Task OnInitializedAsync() => dark = await JS.InvokeAsync<string>("emTheme.get") == "dark";
+    private async Task ToggleAsync()
+    {
+        dark = !dark;
+        await JS.InvokeVoidAsync("emTheme.set", dark ? "dark" : "light");
+    }
+}

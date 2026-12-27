@@ -29,13 +29,13 @@
 
     <section class="filter-card smtp-company-picker">
         <label for="smtp-company">Empresa</label>
-        <select id="smtp-company" class="form-control" value="@selectedEmpresaId" @onchange="OnEmpresaChangedAsync" disabled="@(isLoading || isSaving || isTesting || empresas.Count == 0)">
+        <EmSelect TValue="string" id="smtp-company" class="form-control" value="@selectedEmpresaId" @onchange="OnEmpresaChangedAsync" disabled="@(isLoading || isSaving || isTesting || empresas.Count == 0)">
             <option value="">Selecciona la empresa que deseas configurar</option>
             @foreach (var empresa in empresas)
             {
                 <option value="@empresa.Id">@empresa.RazonSocial - @empresa.Ruc</option>
             }
-        </select>
+        </EmSelect>
         @if (!isLoading && empresas.Count == 0)
         {
             <p class="smtp-help">No hay empresas disponibles para tu usuario.</p>
@@ -82,7 +82,7 @@
                                 <td>@(configuracion.UsarSsl ? "SSL/TLS" : "Sin SSL/TLS")</td>
                                 <td><strong>@configuracion.NombreRemitente</strong><small>@configuracion.CorreoRemitente</small></td>
                                 <td>@(configuracion.RequiereAutenticacion ? $"Sí · {configuracion.Usuario}" : "No requiere")<small>@(configuracion.ContrasenaConfigurada ? "Contraseña protegida guardada" : "Sin contraseña guardada")</small></td>
-                                <td><span class="status-pill @(configuracion.Habilitado ? "success" : "neutral")">@(configuracion.Habilitado ? "Habilitado" : "Deshabilitado")</span></td>
+                                <td><EmBadge Class="@("status-pill " + (configuracion.Habilitado ? "success" : "neutral"))">@(configuracion.Habilitado ? "Habilitado" : "Deshabilitado")</EmBadge></td>
                                 <td>@(configuracion.Actualizado?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</td>
                                 <td class="table-actions">
                                     <button class="secondary-action compact" type="button" @onclick="AbrirActualizacion" disabled="@(isLoading || isSaving || isTesting)">Actualizar</button>
@@ -101,7 +101,7 @@
                     <h2>Probar envío</h2>
                     <p>Envía un correo de prueba usando la configuración guardada de esta empresa.</p>
                 </div>
-                <InputText class="form-control" @bind-Value="destinatarioPrueba" type="email" placeholder="correo destinatario" disabled="@(isTesting || isSaving)" />
+                <EmText class="form-control" @bind-Value="destinatarioPrueba" type="email" placeholder="correo destinatario" disabled="@(isTesting || isSaving)" />
                 <button class="secondary-action" type="button" @onclick="ProbarAsync" disabled="@(isTesting || isSaving || string.IsNullOrWhiteSpace(destinatarioPrueba))">
                     @(isTesting ? "Probando y enviando…" : "Probar conexión y enviar correo de prueba")
                 </button>
@@ -118,7 +118,7 @@
 {
     <div class="modal-backdrop">
         <section class="modal-card smtp-modal" role="dialog" aria-modal="true" aria-labelledby="smtp-modal-title">
-            <button type="button" class="modal-close" @onclick="CerrarModal" disabled="@isSaving" aria-label="Cerrar">×</button>
+            <button type="button" class="modal-close" @onclick="CerrarModal" disabled="@isSaving" aria-label="Cerrar"><EmIcon Name="close" /></button>
             <header class="smtp-modal-header">
                 <span class="eyebrow">Correo de la empresa</span>
                 <h2 id="smtp-modal-title">@(isEditing ? "Actualizar configuración SMTP" : "Registrar configuración SMTP")</h2>
@@ -129,16 +129,16 @@
                 <DataAnnotationsValidator />
                 <ValidationSummary />
                 <div class="form-grid smtp-form-grid">
-                    <label class="form-field"><span>Servidor SMTP</span><InputText class="form-control" @bind-Value="form.Host" placeholder="smtp.ejemplo.com" disabled="@isSaving" /><ValidationMessage For="() => form.Host" /></label>
-                    <label class="form-field"><span>Puerto</span><InputNumber class="form-control" @bind-Value="form.Puerto" min="1" max="65535" disabled="@isSaving" /><ValidationMessage For="() => form.Puerto" /></label>
-                    <label class="form-field"><span>Correo remitente</span><InputText class="form-control" @bind-Value="form.CorreoRemitente" type="email" placeholder="facturacion@empresa.com" disabled="@isSaving" /><ValidationMessage For="() => form.CorreoRemitente" /></label>
-                    <label class="form-field"><span>Nombre remitente</span><InputText class="form-control" @bind-Value="form.NombreRemitente" placeholder="Nombre de la empresa" disabled="@isSaving" /><ValidationMessage For="() => form.NombreRemitente" /></label>
-                    <label class="soft-check"><InputCheckbox @bind-Value="form.UsarSsl" disabled="@isSaving" /><span>Usar conexión segura (SSL/TLS · STARTTLS)</span></label>
+                    <label class="form-field"><span>Servidor SMTP</span><EmText class="form-control" @bind-Value="form.Host" placeholder="smtp.ejemplo.com" disabled="@isSaving" /><ValidationMessage For="() => form.Host" /></label>
+                    <label class="form-field"><span>Puerto</span><EmNumber class="form-control" @bind-Value="form.Puerto" min="1" max="65535" disabled="@isSaving" /><ValidationMessage For="() => form.Puerto" /></label>
+                    <label class="form-field"><span>Correo remitente</span><EmText class="form-control" @bind-Value="form.CorreoRemitente" type="email" placeholder="facturacion@empresa.com" disabled="@isSaving" /><ValidationMessage For="() => form.CorreoRemitente" /></label>
+                    <label class="form-field"><span>Nombre remitente</span><EmText class="form-control" @bind-Value="form.NombreRemitente" placeholder="Nombre de la empresa" disabled="@isSaving" /><ValidationMessage For="() => form.NombreRemitente" /></label>
+                    <label class="soft-check"><EmCheckbox @bind-Value="form.UsarSsl" disabled="@isSaving" /><span>Usar conexión segura (SSL/TLS · STARTTLS)</span></label>
                     <small class="smtp-security-hint">Con SSL/TLS activo: el puerto 587 negocia STARTTLS y el 465 usa TLS implícito. Para Gmail usa smtp.gmail.com, puerto 587, contraseña de aplicación y el mismo correo como usuario y remitente.</small>
-                    <label class="soft-check"><InputCheckbox @bind-Value="form.RequiereAutenticacion" disabled="@isSaving" /><span>El servidor requiere autenticación</span></label>
-                    <label class="form-field"><span>Usuario SMTP</span><InputText class="form-control" @bind-Value="form.Usuario" autocomplete="username" placeholder="usuario@empresa.com" disabled="@isSaving" /></label>
-                    <label class="form-field"><span>Contraseña SMTP</span><InputText class="form-control" @bind-Value="form.Contrasena" type="password" autocomplete="new-password" placeholder="@(contrasenaConfigurada ? "•••••••• (Dejar vacío para conservar la actual)" : "Contraseña SMTP")" disabled="@isSaving" /><small>@(contrasenaConfigurada ? "Ingresa una nueva solo si deseas reemplazarla." : "Se almacena cifrada en el servidor.")</small></label>
-                    <label class="soft-check smtp-form-enabled"><InputCheckbox @bind-Value="form.Habilitado" disabled="@isSaving" /><span>Habilitar el envío automático de documentos electrónicos</span></label>
+                    <label class="soft-check"><EmCheckbox @bind-Value="form.RequiereAutenticacion" disabled="@isSaving" /><span>El servidor requiere autenticación</span></label>
+                    <label class="form-field"><span>Usuario SMTP</span><EmText class="form-control" @bind-Value="form.Usuario" autocomplete="username" placeholder="usuario@empresa.com" disabled="@isSaving" /></label>
+                    <label class="form-field"><span>Contraseña SMTP</span><EmText class="form-control" @bind-Value="form.Contrasena" type="password" autocomplete="new-password" placeholder="@(contrasenaConfigurada ? "•••••••• (Dejar vacío para conservar la actual)" : "Contraseña SMTP")" disabled="@isSaving" /><small>@(contrasenaConfigurada ? "Ingresa una nueva solo si deseas reemplazarla." : "Se almacena cifrada en el servidor.")</small></label>
+                    <label class="soft-check smtp-form-enabled"><EmCheckbox @bind-Value="form.Habilitado" disabled="@isSaving" /><span>Habilitar el envío automático de documentos electrónicos</span></label>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(modalError))

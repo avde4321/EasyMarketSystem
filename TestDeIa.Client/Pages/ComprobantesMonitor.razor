@@ -23,36 +23,37 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por numero, cliente, identificacion, pago o estado..." />
-            <InputSelect class="form-control document-filter" @bind-Value="tipoDocumentoFiltro">
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0) + (!string.IsNullOrWhiteSpace(tipoDocumentoFiltro) ? 1 : 0) + (!string.IsNullOrWhiteSpace(estadoSriFiltro) ? 1 : 0) + (fechaDesde != fechaDesdeInicial ? 1 : 0) + (fechaHasta != fechaHastaInicial ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por numero, cliente, identificacion, pago o estado..." />
+            <EmFormSelect class="form-control document-filter" @bind-Value="tipoDocumentoFiltro">
                 <option value="">Todos</option>
                 <option value="01">Facturas</option>
                 <option value="04">Notas de crédito</option>
-            </InputSelect>
-            <InputSelect class="form-control document-filter" @bind-Value="estadoSriFiltro">
+            </EmFormSelect>
+            <EmFormSelect class="form-control document-filter" @bind-Value="estadoSriFiltro">
                 <option value="">Todos los estados</option>
                 <option value="GENERADO">Generado/Firmado</option>
                 <option value="EN_PROCESO">En proceso</option>
                 <option value="AUTORIZADO">Autorizado</option>
                 <option value="NO_AUTORIZADO">Devuelta/No autorizado</option>
-            </InputSelect>
+            </EmFormSelect>
             <label class="date-filter">
                 <span>Desde</span>
-                <input class="form-control" type="datetime-local" @bind="fechaDesde" />
+                <EmInput class="form-control" type="datetime-local" @bind-Value="fechaDesde" />
             </label>
             <label class="date-filter">
                 <span>Hasta</span>
-                <input class="form-control" type="datetime-local" @bind="fechaHasta" />
+                <EmInput class="form-control" type="datetime-local" @bind-Value="fechaHasta" />
             </label>
-            <InputSelect class="form-control page-size-filter" @bind-Value="pageSize" @bind-Value:after="SearchAsync">
+            <EmFormSelect class="form-control page-size-filter" @bind-Value="pageSize" @bind-Value:after="SearchAsync">
                 <option value="10">10</option>
                 <option value="20">20</option>
                 <option value="50">50</option>
-            </InputSelect>
+            </EmFormSelect>
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
             <button class="ghost-button" type="button" @onclick="() => LoadMonitorAsync()">Refrescar lista</button>
-        </div>
+            <EmTemporalRange Start="@fechaDesde" End="@fechaHasta" Policy="Facturacion.GetMonitor" IncludeTime="true" />
+        </div></EmFilterDrawer>
         <div class="monitor-summary">
             <span class="summary-chip">Total: @totalCount</span>
             <span class="summary-chip summary-pending">Pendientes (página): @facturas.Count(factura => new[] { "PENDIENTE", "GENERADO", "NO_FIRMADO", "FIRMADO", "EN_PROCESO", "EN PROCESO" }.Contains(factura.Estado.ToUpperInvariant()))</span>
@@ -95,7 +96,7 @@
                             <tr>
                                 <td data-label="Numero">@factura.NumeroComprobante</td>
                                 <td data-label="Tipo">
-                                    <span class="status-pill doc-type-@factura.TipoDocumentoId">@factura.TipoDocumentoNombre</span>
+                                    <EmBadge Class="@("status-pill doc-type-" + factura.TipoDocumentoId)">@factura.TipoDocumentoNombre</EmBadge>
                                 </td>
                                 <td data-label="Cliente">
                                     <strong>@factura.ClienteNombre</strong>
@@ -103,7 +104,7 @@
                                     <small>@factura.ClienteIdentificacion</small>
                                 </td>
                                 <td data-label="Pago">@factura.FormaPago</td>
-                                <td data-label="Estado"><span class="status-pill @GetEstadoCssClass(factura.Estado)">@GetEstadoLabel(factura.Estado)</span></td>
+                                <td data-label="Estado"><EmBadge Class="@("status-pill " + GetEstadoCssClass(factura.Estado))">@GetEstadoLabel(factura.Estado)</EmBadge></td>
                                 <td data-label="Total">
                                     <strong>@FormatMoney(factura.Total)</strong>
                                     <small>Sub: @FormatMoney(factura.Subtotal) | IVA: @FormatMoney(factura.IvaTotal)</small>
@@ -161,7 +162,7 @@
                         <h2 id="documentActionsTitle">Acciones del comprobante</h2>
                         <p>@documentActionsFactura.NumeroComprobante · @documentActionsFactura.ClienteNombre</p>
                     </div>
-                    <button class="icon-button" type="button" aria-label="Cerrar opciones" @onclick="CloseDocumentActions">×</button>
+                    <button class="icon-button" type="button" aria-label="Cerrar opciones" @onclick="CloseDocumentActions"><EmIcon Name="close" /></button>
                 </header>
                 <div class="document-actions-popup-list">
                     @if (documentActionsFactura.TipoDocumentoId == "01" && string.IsNullOrWhiteSpace(documentActionsFactura.NumeroAutorizacion))
@@ -238,7 +239,7 @@
 
                 @if (isLoadingNotaCreditoOrigen)
                 {
-                    <p><em>Cargando detalle de factura...</em></p>
+                    <EmSkeleton Kind="form" />
                 }
                 else if (notaCreditoOrigen is not null)
                 {
@@ -253,12 +254,12 @@
                         </div>
                         <div>
                             <small>Total</small>
-                            <strong>$ @notaCreditoOrigen.Total.ToString("0.00")</strong>
+                            <strong>@EmMoney.Format(notaCreditoOrigen.Total)</strong>
                         </div>
                     </section>
 
                     <label class="form-label" for="motivoNotaCredito">Motivo de modificación</label>
-                    <InputTextArea id="motivoNotaCredito"
+                    <EmTextArea id="motivoNotaCredito"
                                    class="form-control"
                                    @bind-Value="notaCreditoMotivo"
                                    placeholder="Ej: Devolución parcial de mercadería por solicitud del cliente" />
@@ -284,9 +285,9 @@
                                         </td>
                                         <td data-label="Facturado">@detalle.CantidadFacturada.ToString("0.####")</td>
                                         <td data-label="Devuelto">@detalle.CantidadDevuelta.ToString("0.####")</td>
-                                        <td data-label="Disponible"><span class="status-pill">@detalle.CantidadDisponible.ToString("0.####")</span></td>
+                                        <td data-label="Disponible"><EmBadge Class="status-pill">@detalle.CantidadDisponible.ToString("0.####")</EmBadge></td>
                                         <td data-label="Cantidad NC">
-                                            <input class="form-control note-quantity"
+                                            <EmInput TValue="object" class="form-control note-quantity"
                                                    type="number"
                                                    min="0"
                                                    max="@detalle.CantidadDisponible"
@@ -307,7 +308,7 @@
                                 type="button"
                                 @onclick="CrearNotaCreditoAsync"
                                 disabled="@isGeneratingNotaCredito">
-                            @(isGeneratingNotaCredito ? "Generando..." : "Generar nota de crédito")
+                            @if (isGeneratingNotaCredito) { <EmSkeleton Kind="inline" Label="Generando" /> } else { <span>Generar nota de crédito</span> }
                         </button>
                     </footer>
                 }
@@ -340,3 +341,15 @@
     </section>
 </ErrorContent>
 </ErrorBoundary>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        tipoDocumentoFiltro = string.Empty;
+        estadoSriFiltro = string.Empty;
+        fechaDesde = fechaDesdeInicial;
+        fechaHasta = fechaHastaInicial;
+        await SearchAsync();
+    }
+}

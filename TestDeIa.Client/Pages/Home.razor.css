@@ -32,7 +32,7 @@
 
 .dashboard-hero h1 {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
     font-size: clamp(2rem, 4vw, 3rem);
     line-height: 1.04;
 }
@@ -69,7 +69,7 @@
 }
 
 .hero-link.secondary {
-    color: #124a75;
+    color: var(--em-blue);
     background: rgba(255, 255, 255, 0.88);
     border: 1px solid rgba(73, 98, 117, 0.12);
     box-shadow: none;
@@ -90,7 +90,7 @@
     gap: 0.65rem;
     padding: 1.35rem;
     border-radius: 20px;
-    background: #ffffff;
+    background: var(--em-surface-1);
     border: 1px solid rgba(73, 98, 117, 0.08);
     box-shadow: 0 14px 32px rgba(73, 98, 125, 0.07);
 }
@@ -102,7 +102,7 @@
 }
 
 .kpi-card strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: clamp(1.35rem, 1.7vw, 2rem);
     line-height: 1.1;
     overflow-wrap: anywhere;
@@ -186,7 +186,7 @@
 }
 
 .service-bar-head strong {
-    color: #124a75;
+    color: var(--em-blue);
     overflow-wrap: anywhere;
 }
 
@@ -196,7 +196,7 @@
 }
 
 .service-bar-head span {
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 800;
     white-space: nowrap;
 }
@@ -248,7 +248,7 @@
 
 .risk-pill {
     background: rgba(18, 74, 117, 0.08);
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .prediction-bodega {
@@ -257,7 +257,7 @@
 }
 
 .prediction-card strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1rem;
 }
 
@@ -287,7 +287,7 @@
 
 .prediction-stats dd {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1rem;
     font-weight: 800;
 }

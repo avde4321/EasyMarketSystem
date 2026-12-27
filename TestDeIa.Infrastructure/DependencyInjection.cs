@@ -111,13 +111,15 @@ public static class DependencyInjection
         services.AddScoped<IReporteComprasConsolidadoService, ReporteComprasConsolidadoService>();
         services.AddScoped<IEstudioMercadoRepository, EfEstudioMercadoRepository>();
         services.AddScoped<ICuentaPorPagarRepository, EfCuentaPorPagarRepository>();
-        services.AddScoped<IDashboardAnalyticsRepository, EfDashboardAnalyticsRepository>();
+        services.AddScoped<EfDashboardAnalyticsRepository>();
+        services.AddScoped<IDashboardAnalyticsRepository, ScopedDashboardAnalyticsRepository>();
         services.AddSingleton<ICompraBackgroundQueue, CompraBackgroundQueue>();
         services.AddSingleton<IInventarioPredictivoService, InventarioPredictivoService>();
         services.AddSingleton<IEstudioMercadoAnaliticoService, EstudioMercadoAnaliticoService>();
         services.AddScoped<IProveedorRepository, EfProveedorRepository>();
         services.AddScoped<IEmpleadoRepository, EfEmpleadoRepository>();
         services.AddScoped<IEmpresaRepository, EfEmpresaRepository>();
+        services.AddScoped<TestDeIa.Application.Modules.Onboarding.IOnboardingRepository, TestDeIa.Infrastructure.Adapters.Out.Empresa.EfOnboardingRepository>();
         services.AddScoped<IApplicationTransactionRunner, ApplicationTransactionRunner>();
         services.AddScoped<TestDeIa.Application.Modules.Saas.Ports.In.ITenantOnboardingService, TestDeIa.Infrastructure.Adapters.Out.Saas.TenantOnboardingService>();
         services.AddScoped<TestDeIa.Application.Modules.Saas.Ports.In.ISaasBillingService, TestDeIa.Infrastructure.Adapters.Out.Saas.SaasBillingService>();

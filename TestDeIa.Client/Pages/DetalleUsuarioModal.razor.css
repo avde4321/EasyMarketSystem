@@ -108,7 +108,7 @@
     flex: 0 0 auto;
 }
 
-.role-switch input {
+.role-switch ::deep input {
     opacity: 0;
     width: 0;
     height: 0;
@@ -130,7 +130,7 @@
     left: 4px;
     top: 4px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--em-surface-1);
     box-shadow: 0 3px 8px rgba(20, 56, 93, 0.18);
     transition: 160ms ease;
 }

@@ -16,7 +16,7 @@
             <h1>Nueva factura · Bienes y servicios</h1>
         </div>
         <div class="pos-header-actions">
-            <span class="network-status-badge @(isOnline ? "is-online" : "is-offline")">@(isOnline ? "En línea" : "Contingencia offline")</span>
+            <EmBadge Class="@("network-status-badge " + (isOnline ? "is-online" : "is-offline"))">@(isOnline ? "En línea" : "Contingencia offline")</EmBadge>
             <button class="secondary-action" type="button" @onclick="FocusPaymentAsync" disabled="@(cartItems.Count == 0)">Ir a liquidación</button>
             <button class="primary-action" type="button" @onclick="RequestNewInvoice" disabled="@isSubmitting">Nueva factura</button>
             <button class="secondary-action" type="button" @onclick="() => showDocumentPreview = true" disabled="@(cartItems.Count == 0)">Vista previa</button>
@@ -30,7 +30,7 @@
             <div class="context-pill context-pill-primary">
                 <span>Cliente</span>
                 <div class="search-row compact-search-row">
-                    <InputText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cédula, RUC o nombre" disabled="@isFromProforma" />
+                    <EmText class="form-control rounded-control" @bind-Value="clienteSearchTerm" placeholder="Cédula, RUC o nombre" disabled="@isFromProforma" />
                     <button class="secondary-action rounded-xl-button" type="button" @onclick="SearchClientesAsync" disabled="@(!CanOperateSearch || isFromProforma)">Buscar</button>
                 </div>
                 <strong>@(selectedCliente?.NombreCompleto ?? "Sin cliente seleccionado")</strong>
@@ -171,9 +171,9 @@
                 <div class="invoice-search-column">
                     <span class="eyebrow-label">Producto / escaner</span>
                     <form class="search-row compact-search-row" @onsubmit="SubmitProductSearchAsync" @onsubmit:preventDefault="true">
-                        <input class="form-control rounded-control" @bind="productoSearchTerm" @bind:event="oninput" @ref="productSearchInput" placeholder="Codigo de barra, SKU, servicio o nombre" aria-label="Buscar producto o servicio" disabled="@isFromProforma" />
+                        <EmInput class="form-control rounded-control" @bind-Value="productoSearchTerm" UpdateOnInput="true" ElementCapture="@(element => productSearchInput = element)" placeholder="Codigo de barra, SKU, servicio o nombre" aria-label="Buscar producto o servicio" disabled="@isFromProforma" />
                         <button class="primary-action rounded-xl-button" type="submit" disabled="@(!CanOperateSearch || isSearchingProducts || isFromProforma)">
-                            @if (isSearchingProducts) { <span class="inline-spinner" aria-hidden="true"></span><span>Buscando...</span> } else { <span>Buscar</span> }
+                            @if (isSearchingProducts) { <EmSkeleton Kind="inline" Label="Buscando productos" /> } else { <span>Buscar</span> }
                         </button>
                     </form>
 
@@ -198,7 +198,7 @@
                                     </div>
                                     <div class="quick-product-meta">
                                         <small>@(producto.ControlaStock ? (producto.StockActual > 0 ? $"Disponible en bodega: {producto.StockActual:0.##}" : "Sin existencias en esta bodega") : "Servicio")</small>
-                                        <b>$ @producto.PrecioVenta.ToString("0.00")</b>
+                                        <b>@EmMoney.Format(producto.PrecioVenta)</b>
                                         <span class="quick-product-action">@(producto.ControlaStock && producto.StockActual <= 0 ? "No disponible" : "＋ Agregar a la factura")</span>
                                     </div>
                                 </button>
@@ -206,7 +206,7 @@
                         </div>
 
                         <div class="quick-products-desktop">
-                            <table class="table compact-product-table">
+                            <div class="em-table-scroll"><table class="table compact-product-table">
                                 <thead>
                                     <tr>
                                         <th>Producto / servicio</th>
@@ -225,14 +225,14 @@
                                                 <small class="product-table-code">@producto.Codigo</small>
                                             </td>
                                             <td>@(producto.ControlaStock ? (producto.StockActual > 0 ? $"Disponible: {producto.StockActual:0.##}" : "Sin existencias") : "Servicio")</td>
-                                            <td class="product-table-price">$ @producto.PrecioVenta.ToString("0.00")</td>
+                                            <td class="product-table-price">@EmMoney.Format(producto.PrecioVenta)</td>
                                             <td class="product-table-action">
                                                 <button class="secondary-action rounded-xl-button" type="button" @onclick="() => AddProducto(producto)" disabled="@(isResolvingPrices || isFromProforma || !productoDisponible)">Agregar</button>
                                             </td>
                                         </tr>
                                     }
                                 </tbody>
-                            </table>
+                            </table></div>
                         </div>
 
                         <div class="inline-pager">
@@ -289,13 +289,13 @@
                                             {
                                                 <label class="service-operator-inline">
                                                     Operador
-                                                    <InputSelect class="form-control rounded-control operator-select" @bind-Value="item.UsuarioIdOperador">
+                                                    <EmFormSelect class="form-control rounded-control operator-select" @bind-Value="item.UsuarioIdOperador">
                                                         <option value="">Selecciona un operador</option>
                                                         @foreach (var operador in operadores)
                                                         {
                                                             <option value="@operador.UsuarioId">@operador.NombreCompleto</option>
                                                         }
-                                                    </InputSelect>
+                                                    </EmFormSelect>
                                                     @if (!string.IsNullOrWhiteSpace(operadoresErrorMessage))
                                                     {
                                                         <small class="field-error" role="alert">@operadoresErrorMessage</small>
@@ -311,28 +311,28 @@
                                         <td data-label="Cantidad">
                                             <div class="cart-quantity-block invoice-quantity">
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => DecrementQuantity(item)" disabled="@isFromProforma">-</button>
-                                                <InputNumber class="quantity-input soft-quantity-input" aria-label="Cantidad" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
+                                                <EmNumber class="quantity-input soft-quantity-input" aria-label="Cantidad" @bind-Value="item.Cantidad" @bind-Value:after="StateHasChanged" disabled="@isFromProforma" />
                                                 <button class="qty-action qty-soft" type="button" @onclick="() => IncrementQuantity(item)" disabled="@isFromProforma">+</button>
                                             </div>
                                         </td>
                                         <td data-label="Precio">
                                             @if (item.IsService && canEditServicePrice)
                                             {
-                                                <InputNumber class="form-control compact-price-input" aria-label="Precio unitario" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
+                                                <EmNumber class="form-control compact-price-input" aria-label="Precio unitario" @bind-Value="item.PrecioVenta" @bind-Value:after="StateHasChanged" disabled="@(isFromProforma || !isOnline)" />
                                             }
                                             else
                                             {
-                                                <span>$ @item.PrecioVenta.ToString("0.00")</span>
+                                                <span>@EmMoney.Format(item.PrecioVenta)</span>
                                             }
                                             @if (!string.IsNullOrWhiteSpace(item.PrecioListaNombre) || item.DescuentoPromocion > 0)
                                             {
-                                                <small class="field-hint">@item.PrecioListaNombre @if (item.DescuentoPromocion > 0) { <span>· Promo: −$ @item.DescuentoPromocion.ToString("0.00")</span> }</small>
+                                                <small class="field-hint">@item.PrecioListaNombre @if (item.DescuentoPromocion > 0) { <span>· Promo: −@EmMoney.Format(item.DescuentoPromocion)</span> }</small>
                                             }
                                         </td>
-                                        <td data-label="Descuento">$ @((item.Descuento + item.DescuentoPromocion).ToString("0.00"))</td>
-                                        <td data-label="Subtotal">$ @item.Subtotal.ToString("0.00")</td>
+                                        <td data-label="Descuento">@EmMoney.Format(item.Descuento + item.DescuentoPromocion)</td>
+                                        <td data-label="Subtotal">@EmMoney.Format(item.Subtotal)</td>
                                         <td data-label="IVA">@item.PorcentajeIva.ToString("0.##")%</td>
-                                        <td data-label="Total"><strong>$ @item.Total.ToString("0.00")</strong></td>
+                                        <td data-label="Total"><strong>@EmMoney.Format(item.Total)</strong></td>
                                         <td data-label="Acciones"><button class="remove-action compact-remove" type="button" @onclick="() => RemoveProducto(item.RowId)" disabled="@isFromProforma">Quitar</button></td>
                                     </tr>
                                 }
@@ -344,30 +344,32 @@
         </div>
 
         <aside class="invoice-checkout-panel" tabindex="-1" @ref="liquidationPanel">
-            <section class="sri-status-card" aria-label="Estado del documento SRI">
+            <EmSectionCollapse Id="pos-sri-detail" Title="Detalle del estado SRI"><section class="sri-status-card" aria-label="Estado del documento SRI">
                 <span>Estado SRI</span>
                 <strong>Pendiente de emisión</strong>
                 <small>La autorización se consulta después de emitir.</small>
-            </section>
+            </section></EmSectionCollapse>
             <button type="button" class="secondary-action rounded-xl-button" @onclick="ConfigurePrinterAgentAsync">Configurar impresora / gaveta local</button>
             <section class="checkout-block">
                 <span class="eyebrow-label">Totales</span>
                 <div class="totals-card invoice-totals-card">
-                    <div class="totals-line"><span>Subtotal</span><strong>$ @GetCartSubtotal().ToString("0.00")</strong></div>
-                    <div class="totals-line subtle-line"><span>Base 0%</span><strong>$ @GetCartSubtotalByRate(0m).ToString("0.00")</strong></div>
-                    <div class="totals-line subtle-line"><span>Base 5%</span><strong>$ @GetCartSubtotalByRate(5m).ToString("0.00")</strong></div>
-                    <div class="totals-line subtle-line"><span>Base 8%</span><strong>$ @GetCartSubtotalByRate(8m).ToString("0.00")</strong></div>
-                    <div class="totals-line subtle-line"><span>Base 15%</span><strong>$ @GetCartSubtotalByRate(15m).ToString("0.00")</strong></div>
-                    <div class="totals-line"><span>IVA</span><strong>$ @GetCartIva().ToString("0.00")</strong></div>
-                    @if (GetCartPromotionSavings() > 0) { <div class="totals-line"><span>Ahorro en promociones</span><strong>−$ @GetCartPromotionSavings().ToString("0.00")</strong></div> }
-                    <div class="totals-line total-highlight"><span>Total factura</span><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
+                    <div class="totals-line"><span>Subtotal</span><strong>@EmMoney.Format(GetCartSubtotal())</strong></div>
+                    <EmSectionCollapse Id="pos-tax-bases" Title="Desglose de bases IVA">
+                    <div class="totals-line subtle-line"><span>Base 0%</span><strong>@EmMoney.Format(GetCartSubtotalByRate(0m))</strong></div>
+                    <div class="totals-line subtle-line"><span>Base 5%</span><strong>@EmMoney.Format(GetCartSubtotalByRate(5m))</strong></div>
+                    <div class="totals-line subtle-line"><span>Base 8%</span><strong>@EmMoney.Format(GetCartSubtotalByRate(8m))</strong></div>
+                    <div class="totals-line subtle-line"><span>Base 15%</span><strong>@EmMoney.Format(GetCartSubtotalByRate(15m))</strong></div>
+                    </EmSectionCollapse>
+                    <div class="totals-line"><span>IVA</span><strong>@EmMoney.Format(GetCartIva())</strong></div>
+                    @if (GetCartPromotionSavings() > 0) { <div class="totals-line"><span>Ahorro en promociones</span><strong>−@EmMoney.Format(GetCartPromotionSavings())</strong></div> }
+                    <div class="totals-line total-highlight"><span>Total factura</span><strong>@EmMoney.Format(GetCartTotal())</strong></div>
                 </div>
             </section>
 
             <section class="checkout-block">
                 <span class="eyebrow-label">Pagos combinados</span>
                 <div class="totals-line"><span>Medios asignados</span><strong>@pagos.Count</strong></div>
-                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @PaymentPending.ToString("0.00")</strong></div>
+                <div class="totals-line"><span>Pendiente por asignar</span><strong>@EmMoney.Format(PaymentPending)</strong></div>
                 <button type="button" class="secondary-action rounded-xl-button" @onclick="() => showCombinedPayments = true" disabled="@isSubmitting">Configurar pagos combinados</button>
             </section>
 
@@ -381,23 +383,23 @@
                     <div class="checkout-block">
                         <label class="form-field">
                             <span>Medio de pago</span>
-                            <select class="form-control rounded-control" @bind="payment.FormaPago">
+                            <EmSelect class="form-control rounded-control" @bind-Value="payment.FormaPago">
                                 @foreach (var item in formasPago) { <option value="@item.Codigo">@item.Nombre</option> }
-                            </select>
+                            </EmSelect>
                         </label>
                         <label class="form-field"><span>Importe aplicado</span>
-                            <input class="form-control rounded-control" type="number" min="0" step="0.01" @bind="payment.Monto" @bind:event="oninput" />
+                            <EmInput class="form-control rounded-control" type="number" min="0" step="0.01" @bind-Value="payment.Monto" UpdateOnInput="true" />
                         </label>
-                        <label class="form-field"><span><input type="checkbox" @bind="payment.EsCredito" @bind:after="() => SetCreditPayment(payment)" /> Registrar este importe a crédito</span></label>
+                        <label class="form-field"><span><EmInput type="checkbox" @bind-Value="payment.EsCredito" @bind-Value:after="() => SetCreditPayment(payment)" /> Registrar este importe a crédito</span></label>
                         @if (payment.FormaPago is "16" or "18" or "19" or "20")
                         {
-                            <label class="form-field"><span>Referencia / voucher</span><input class="form-control rounded-control" @bind="payment.NumeroReferencia" maxlength="120" /></label>
-                            <label class="form-field"><span>Banco</span><input class="form-control rounded-control" @bind="payment.BancoNombre" maxlength="120" /></label>
+                            <label class="form-field"><span>Referencia / voucher</span><EmInput class="form-control rounded-control" @bind-Value="payment.NumeroReferencia" maxlength="120" /></label>
+                            <label class="form-field"><span>Banco</span><EmInput class="form-control rounded-control" @bind-Value="payment.BancoNombre" maxlength="120" /></label>
                         }
                         @if (pagos.Count > 1) { <button type="button" class="secondary-action rounded-xl-button" @onclick="() => RemovePaymentLine(payment)">Quitar medio</button> }
                     </div>
                 }
-                <div class="totals-line"><span>Pendiente por asignar</span><strong>$ @((Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto))).ToString("0.00"))</strong></div>
+                <div class="totals-line"><span>Pendiente por asignar</span><strong>@EmMoney.Format(Math.Max(0m, MontoPorCobrar - pagos.Sum(item => item.Monto)))</strong></div>
                 <button type="button" class="secondary-action rounded-xl-button" @onclick="AddPaymentLine">Agregar medio de pago</button>
                 <button type="button" class="primary-action" @onclick="() => showCombinedPayments = false">Listo</button>
             </section>
@@ -408,11 +410,11 @@
             {
                 <section class="checkout-block wallet-settlement-card">
                     <span class="eyebrow-label">Saldo a favor</span>
-                    <div class="totals-line"><span>Disponible</span><strong>$ @saldoFavorDisponible.ToString("0.00")</strong></div>
+                    <div class="totals-line"><span>Disponible</span><strong>@EmMoney.Format(saldoFavorDisponible)</strong></div>
                     <label class="form-field">
                         <span>Agregar saldo a favor como medio</span>
-                        <input class="form-control rounded-control" type="number" min="0" max="@Math.Min(saldoFavorDisponible, GetCartTotal())" step="0.01"
-                               @bind="saldoFavorAplicado" @bind:event="oninput" disabled="@(!isOnline)" />
+                        <EmInput class="form-control rounded-control" type="number" min="0" max="@Math.Min(saldoFavorDisponible, GetCartTotal())" step="0.01"
+                               @bind-Value="saldoFavorAplicado" UpdateOnInput="true" disabled="@(!isOnline)" />
                     </label>
                     <small class="cash-note">El saldo se valida nuevamente y se descuenta de forma atómica al emitir la factura.</small>
                 </section>
@@ -424,7 +426,7 @@
                     <span class="eyebrow-label">Cuadre de efectivo</span>
                     <label class="form-field">
                         <span>Efectivo recibido</span>
-                        <input @ref="paymentAmountInput" class="form-control rounded-control cash-input" type="number" min="0" step="0.01" @bind="efectivoRecibido" @bind:event="oninput" @onkeydown="HandlePaymentKeyDownAsync" aria-label="Efectivo recibido" />
+                        <EmInput ElementCapture="@(element => paymentAmountInput = element)" class="form-control rounded-control cash-input" type="number" min="0" step="0.01" @bind-Value="efectivoRecibido" UpdateOnInput="true" @onkeydown="HandlePaymentKeyDownAsync" aria-label="Efectivo recibido" />
                     </label>
                     <div class="cash-denominations">
                         <button type="button" class="ghost-button" @onclick="() => AddCashDenomination(5m)">$5</button>
@@ -439,7 +441,7 @@
                     </div>
                     <div class="change-display @(IsCashPaymentCovered ? "is-covered" : "is-pending")">
                         <span>@(IsCashPaymentCovered ? "Vuelto a entregar" : "Pendiente por recibir")</span>
-                        <strong>$ @((IsCashPaymentCovered ? VueltoCalculado : MontoPendienteEfectivo).ToString("0.00"))</strong>
+                        <strong>@EmMoney.Format(IsCashPaymentCovered ? VueltoCalculado : MontoPendienteEfectivo)</strong>
                     </div>
                     <small class="cash-note">El efectivo recibido y el vuelto se validan contra el importe asignado a efectivo.</small>
                 </section>
@@ -447,7 +449,7 @@
 
             <section class="checkout-block">
                 <span class="eyebrow-label">Observacion</span>
-                <InputText class="form-control rounded-control" @bind-Value="observacion" placeholder="Comentario interno opcional" />
+                <EmText class="form-control rounded-control" @bind-Value="observacion" placeholder="Comentario interno opcional" />
             </section>
 
             @if (isFromProforma && !canConvertProformas)
@@ -459,7 +461,7 @@
             <button @ref="checkoutButton" class="checkout-button" type="button" @onclick="CobrarAsync" disabled="@isSubmitting">
                 @if (isSubmitting)
                 {
-                    <span class="inline-spinner" aria-hidden="true"></span><span>@(isOnline ? "Registrando factura..." : "Guardando venta offline...")</span>
+                    <EmSkeleton Kind="inline" Label="Registrando factura" />
                 }
                 else
                 {
@@ -484,7 +486,7 @@
         </aside>
     </section>
     <div class="pos-mobile-summary" aria-label="Resumen de factura">
-        <div><small>Total factura</small><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
+        <div><small>Total factura</small><strong>@EmMoney.Format(GetCartTotal())</strong></div>
         <button class="primary-action" type="button" @onclick="FocusPaymentAsync">Ver liquidación</button>
     </div>
 </section>
@@ -507,7 +509,7 @@
              OnPagoAprobado="OnPagoDigitalAprobadoAsync"
              OnClose="ClosePagoQrModal" />
 
-<SupervisorPinModal IsOpen="showSupervisorPinModal" Description="El descuento aplicado supera el umbral de aprobación de esta empresa."
+<SupervisorPinModal IsOpen="showSupervisorPinModal" Purpose="@ContextualPinPurpose.DescuentoAlto" Description="El descuento aplicado supera el umbral de aprobación de esta empresa."
                      OnAuthorized="AuthorizeHighDiscountAsync" OnCancel="CloseSupervisorPinModal" />
 
 @if (showDocumentPreview)
@@ -519,11 +521,11 @@
             <p>Punto: @(selectedPuntoEmision?.DisplayName ?? "Sin seleccionar")</p>
             @foreach (var item in cartItems)
             {
-                <div class="totals-line"><span>@item.Nombre · @item.Cantidad</span><strong>$ @item.Total.ToString("0.00")</strong></div>
+                <div class="totals-line"><span>@item.Nombre · @item.Cantidad</span><strong>@EmMoney.Format(item.Total)</strong></div>
             }
-            <div class="totals-line"><span>Subtotal</span><strong>$ @GetCartSubtotal().ToString("0.00")</strong></div>
-            <div class="totals-line"><span>IVA</span><strong>$ @GetCartIva().ToString("0.00")</strong></div>
-            <div class="totals-line total-highlight"><span>Total</span><strong>$ @GetCartTotal().ToString("0.00")</strong></div>
+            <div class="totals-line"><span>Subtotal</span><strong>@EmMoney.Format(GetCartSubtotal())</strong></div>
+            <div class="totals-line"><span>IVA</span><strong>@EmMoney.Format(GetCartIva())</strong></div>
+            <div class="totals-line total-highlight"><span>Total</span><strong>@EmMoney.Format(GetCartTotal())</strong></div>
             <p>Esta vista no es un RIDE autorizado por el SRI.</p>
             <button class="secondary-action" type="button" @onclick="() => showDocumentPreview = false">Cerrar</button>
         </section>
@@ -557,7 +559,7 @@
             </header>
 
             <footer class="modal-actions pos-context-actions">
-                <button class="primary-action" type="button" @onclick="ClosePosInfoModal">Cerrar</button>
+                <button class="primary-action" type="button" @onclick="ClosePosInfoModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
             </footer>
         </section>
     </div>
@@ -633,7 +635,7 @@
             }
 
             <footer class="modal-actions pos-context-actions">
-                <button class="secondary-action" type="button" @onclick="CloseOperationalContextModal" disabled="@(!HasOperationalContext)">Cerrar</button>
+                <button class="secondary-action" type="button" @onclick="CloseOperationalContextModal" disabled="@(!HasOperationalContext)" aria-label="Cerrar"><EmIcon Name="close" /></button>
                 <button class="primary-action" type="button" @onclick="CloseOperationalContextModal" disabled="@(!HasOperationalContext)">Usar este punto</button>
             </footer>
         </section>

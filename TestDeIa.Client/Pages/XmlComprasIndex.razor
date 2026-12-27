@@ -21,7 +21,7 @@
         </div>
         <div class="pos-summary pastel-summary">
             <span>Total acumulado</span>
-            <strong>@TotalAcumulado.ToString("C2")</strong>
+            <strong>@EmMoney.Format(TotalAcumulado)</strong>
         </div>
     </header>
 
@@ -33,17 +33,17 @@
         </div>
         <label class="primary-action">
             Seleccionar archivos
-            <InputFile multiple class="hidden-file-input" OnChange="OnFilesSelectedAsync" accept=".xml,.zip" />
+            <EmFile multiple class="hidden-file-input" OnChange="OnFilesSelectedAsync" accept=".xml,.zip" />
         </label>
     </section>
 
-    <section class="filter-card">
-        <input class="input-control" placeholder="Filtrar por RUC, razon social, clave o estado..." @bind="filter" @bind:event="oninput" />
+    <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(filter) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="filter-card">
+        <EmInput class="input-control" placeholder="Filtrar por RUC, razon social, clave o estado..." @bind-Value="filter" UpdateOnInput="true" />
         <button class="ghost-button" type="button" @onclick="LoadAsync">Actualizar</button>
-    </section>
+    </section></EmFilterDrawer>
 
     <section class="table-card">
-        <table class="data-table">
+        <div class="em-table-scroll"><table class="data-table">
             <thead>
                 <tr>
                     <th>Fecha</th>
@@ -63,8 +63,8 @@
                         <td><strong>@item.RazonSocialEmisor</strong><br /><small>@item.RucEmisor</small></td>
                         <td class="access-key">@item.ClaveAcceso</td>
                         <td>@item.EstabPuntoEmiSecuencial</td>
-                        <td>@item.ImporteTotal.ToString("C2")</td>
-                        <td><span class="status-badge @GetStatusClass(item.EstadoProcesamiento)">@item.EstadoProcesamientoNombre</span></td>
+                        <td>@EmMoney.Format(item.ImporteTotal)</td>
+                        <td><EmBadge Class="@("status-badge " + GetStatusClass(item.EstadoProcesamiento))">@item.EstadoProcesamientoNombre</EmBadge></td>
                         <td class="row-actions">
                             <button class="primary-action compact" type="button" @onclick="() => OpenMapeoAsync(item)" disabled="@(item.EstadoProcesamiento != 0)">Procesar como compra</button>
                             <button class="ghost-button compact" type="button" @onclick="() => DownloadPlaceholderXmlAsync(item)">XML original</button>
@@ -72,7 +72,7 @@
                     </tr>
                 }
             </tbody>
-        </table>
+        </table></div>
         <div class="pager">
             <button class="ghost-button" type="button" @onclick="PreviousAsync" disabled="@(skip == 0)">Anterior</button>
             <span>Mostrando @logs.Items.Count de @logs.TotalCount</span>
@@ -222,4 +222,12 @@
         3 => "danger",
         _ => "neutral"
     };
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        filter = string.Empty;
+        await LoadAsync();
+    }
 }

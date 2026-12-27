@@ -25,14 +25,14 @@
 
             @if (isLoading)
             {
-                <div class="empty-state">Cargando estado de caja...</div>
+                <EmSkeleton Kind="card" />
             }
             else if (cajaActiva is null)
             {
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Monto de apertura</label>
-                        <InputNumber class="form-control" @bind-Value="montoApertura" />
+                        <EmNumber class="form-control" @bind-Value="montoApertura" />
                     </div>
                 </div>
 
@@ -53,27 +53,27 @@
                         @foreach (var item in cashDenominations)
                         {
                             <div class="form-field">
-                                <label>$ @item.Denominacion.ToString("0.00")</label>
-                                <InputNumber class="form-control" @bind-Value="item.Cantidad" min="0" />
-                                <small>Importe: $ @((item.Denominacion * item.Cantidad).ToString("0.00"))</small>
+                                <label>@EmMoney.Format(item.Denominacion)</label>
+                                <EmNumber class="form-control" @bind-Value="item.Cantidad" min="0" />
+                                <small>Importe: @EmMoney.Format(item.Denominacion * item.Cantidad)</small>
                             </div>
                         }
                     </div>
-                    <strong>Total contado en efectivo: $ @TotalEfectivoContado.ToString("0.00")</strong>
+                    <strong>Total contado en efectivo: @EmMoney.Format(TotalEfectivoContado)</strong>
                 </div>
 
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Total vouchers de tarjeta</label>
-                        <InputNumber class="form-control" @bind-Value="montoFisicoTarjetaReal" />
+                        <EmNumber class="form-control" @bind-Value="montoFisicoTarjetaReal" />
                         <small>Suma los comprobantes del turno; no se muestra el esperado antes de cerrar.</small>
                     </div>
                     <div class="form-field">
                         <label>Total transferencias</label>
-                        <InputNumber class="form-control" @bind-Value="montoFisicoTransferenciaReal" />
+                        <EmNumber class="form-control" @bind-Value="montoFisicoTransferenciaReal" />
                         <small>Suma los comprobantes bancarios recibidos.</small>
                     </div>
-                    <div class="form-field"><label>Otros medios declarados</label><InputNumber class="form-control" @bind-Value="montoFisicoOtrosReal" /></div>
+                    <div class="form-field"><label>Otros medios declarados</label><EmNumber class="form-control" @bind-Value="montoFisicoOtrosReal" /></div>
                 </div>
 
                 <div class="modal-actions">
@@ -86,18 +86,18 @@
 
             @if (ultimoCierre is not null)
             {
-                <section class="summary-grid">
-                    <article class="summary-card accent"><span>Esperado por sistema</span><strong>$ @ultimoCierre.MontoCalculadoTotal.ToString("0.00")</strong></article>
-                    <article class="summary-card"><span>Declarado</span><strong>$ @((ultimoCierre.MontoDeclaradoTotal ?? 0m).ToString("0.00"))</strong></article>
-                    <article class="summary-card @(GetDifferenceClass(ultimoCierre.DiferenciaMonto))"><span>Diferencia</span><strong>$ @ultimoCierre.DiferenciaMonto.ToString("0.00")</strong></article>
-                </section>
+                <EmSectionCollapse Id="ControlCaja-4285" Title="Indicadores y resumen"><section class="summary-grid">
+                    <article class="summary-card accent"><span>Esperado por sistema</span><strong>@EmMoney.Format(ultimoCierre.MontoCalculadoTotal)</strong></article>
+                    <article class="summary-card"><span>Declarado</span><strong>@EmMoney.Format(ultimoCierre.MontoDeclaradoTotal ?? 0m)</strong></article>
+                    <article class="summary-card @(GetDifferenceClass(ultimoCierre.DiferenciaMonto))"><span>Diferencia</span><strong>@EmMoney.Format(ultimoCierre.DiferenciaMonto)</strong></article>
+                </section></EmSectionCollapse>
                 @if (ultimoCierre.DetallesCierre.Count > 0)
                 {
                     <div class="audit-note"><strong>Desglose del arqueo confirmado</strong></div>
                     <div class="form-grid">
                         @foreach (var detalle in ultimoCierre.DetallesCierre)
                         {
-                            <div class="summary-card"><span>@GetPaymentMethodName(detalle.CodigoMedioPago) @if (detalle.Denominacion > 0) { <text>· $@detalle.Denominacion.ToString("0.00") × @detalle.Cantidad</text> }</span><strong>$ @detalle.MontoDeclarado.ToString("0.00")</strong></div>
+                            <div class="summary-card"><span>@GetPaymentMethodName(detalle.CodigoMedioPago) @if (detalle.Denominacion > 0) { <text>· @EmMoney.Format(detalle.Denominacion) × @detalle.Cantidad</text> }</span><strong>@EmMoney.Format(detalle.MontoDeclarado)</strong></div>
                         }
                     </div>
                 }

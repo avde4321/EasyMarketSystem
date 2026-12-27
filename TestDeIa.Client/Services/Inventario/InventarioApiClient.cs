@@ -90,9 +90,13 @@ public sealed class InventarioApiClient
             cancellationToken) ?? new InventarioConsultaResumenResponse();
     }
 
-    public async Task<IReadOnlyCollection<KardexMovimientoResponse>> GetKardexAsync(Guid productoId, Guid? bodegaId = null)
+    public async Task<IReadOnlyCollection<KardexMovimientoResponse>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, DateTime? desde = null, DateTime? hasta = null)
     {
-        var bodegaQuery = bodegaId.HasValue && bodegaId.Value != Guid.Empty ? $"?bodegaId={bodegaId.Value}" : string.Empty;
+        var parts = new List<string>();
+        if (bodegaId.HasValue && bodegaId.Value != Guid.Empty) parts.Add($"bodegaId={bodegaId.Value}");
+        if (desde.HasValue) parts.Add($"desde={desde.Value:yyyy-MM-dd}");
+        if (hasta.HasValue) parts.Add($"hasta={hasta.Value:yyyy-MM-dd}");
+        var bodegaQuery = parts.Count == 0 ? "" : "?" + string.Join("&", parts);
         return await httpClient.GetFromJsonAsync<IReadOnlyCollection<KardexMovimientoResponse>>(
             $"api/inventario/productos/{productoId}/kardex{bodegaQuery}") ?? Array.Empty<KardexMovimientoResponse>();
     }

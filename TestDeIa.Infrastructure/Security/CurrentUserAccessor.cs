@@ -19,13 +19,13 @@ public sealed class CurrentUserAccessor : ICurrentUserAccessor
 
     public Guid GetRequiredUserId()
     {
-        return tenantContextAccessor.UserId
-            ?? throw new InvalidOperationException("No existe un usuario autenticado en el contexto actual.");
+        return tenantContextAccessor.UserId is { } id && id != Guid.Empty ? id
+            : throw new InvalidOperationException("No existe un usuario autenticado en el contexto actual.");
     }
 
     public Guid GetRequiredEmpresaId()
     {
-        return tenantContextAccessor.EmpresaId
-            ?? throw new InvalidOperationException("No existe una empresa activa en el contexto actual.");
+        return tenantContextAccessor.EmpresaId is { } id && id != Guid.Empty ? id
+            : throw new InvalidOperationException("No existe una empresa activa en el contexto actual.");
     }
 }

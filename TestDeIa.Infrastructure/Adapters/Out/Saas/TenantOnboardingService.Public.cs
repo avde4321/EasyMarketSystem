@@ -45,7 +45,9 @@ public sealed partial class TenantOnboardingService
                     || await db.EmpresasEmisoras.IgnoreQueryFilters().AsNoTracking().AnyAsync(x => x.Ruc == dto.Ruc, cancellationToken))
                     throw new PublicTenantRegistrationException("No es posible registrar estos datos. Revisa si ya tienes una cuenta o contacta al administrador.");
 
-                var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == dto.PlanId && x.EsActivo && x.Id != 3, cancellationToken)
+                // El demo sin selección utiliza los límites del plan Básico durante la prueba.
+                var planId = dto.EsDemo && dto.PlanId == 0 ? 1 : dto.PlanId;
+                var plan = await db.SaasPlanes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == planId && x.EsActivo && (x.Id == 1 || x.Id == 2), cancellationToken)
                     ?? throw new PublicTenantRegistrationException("El plan seleccionado no está disponible.");
                 var role = await db.SecurityRoles.AsNoTracking().SingleOrDefaultAsync(
                     x => x.NormalizedName == SecurityRoleNames.AdministradorSistema.ToUpperInvariant() && x.EmpresaId == null && x.IsActive, cancellationToken)
@@ -83,12 +85,6 @@ public sealed partial class TenantOnboardingService
                     UserRoles = [new SecurityUserRoleEntity { UserId = userId, RoleId = role.Id }],
                     EmpresasAcceso = [new SecurityUserEmpresaEntity { SecurityUserId = userId, EmpresaId = companyId, IsDefault = true, CreatedAt = now }]
                 });
-                var supervisorPin = SupervisorPinGenerator.Generate();
-                db.EmpresaSupervisorPins.Add(new EmpresaSupervisorPinEntity
-                {
-                    EmpresaId = companyId, UsuarioSupervisorId = userId, PinHash = hasher.Hash(supervisorPin),
-                    CreadoAt = now, ActualizadoAt = now
-                });
                 db.EmpresaPuntosEmision.Add(new EmpresaPuntoEmisionEntity
                 {
                     Id = pointId, EmpresaEmisoraId = companyId, Establecimiento = "001", PuntoEmision = "001",
@@ -125,7 +121,6 @@ public sealed partial class TenantOnboardingService
                 return new LoginResponse
                 {
                     Succeeded = true, Token = token.AccessToken, ExpiresAt = token.ExpiresAt, UserName = email,
-                    InitialSupervisorPin = supervisorPin,
                     DisplayName = dto.NombreCompleto.Trim(), ActiveEmpresaId = companyId, Roles = roles, Permissions = permissions,
                     Empresas = [new EmpresaOptionResponse { Id = companyId, Ruc = dto.Ruc, RazonSocial = dto.RazonSocial.Trim(),
                         NombreComercial = dto.NombreComercial?.Trim(), AmbienteSri = "1", IsActive = true, IsDefault = true }]

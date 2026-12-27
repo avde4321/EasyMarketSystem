@@ -61,7 +61,7 @@
     width: 118px;
     height: 118px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--em-surface-1);
     display: grid;
     place-items: center;
     text-align: center;

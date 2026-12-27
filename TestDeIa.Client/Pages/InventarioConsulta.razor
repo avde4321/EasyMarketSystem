@@ -15,24 +15,24 @@
     <section class="table-card inventory-context-bar">
         <div class="context-field">
             <label>Bodega</label>
-            <InputSelect class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
+            <EmFormSelect class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
                 <option value="">Todas las bodegas</option>
                 @foreach (var bodega in activeBodegas)
                 {
                     <option value="@bodega.Id.ToString()">@BuildBodegaLabel(bodega)</option>
                 }
-            </InputSelect>
+            </EmFormSelect>
         </div>
         <div class="context-summary">
-            <span class="status-pill context-pill">@StockScopeLabel</span>
+            <EmBadge Class="status-pill context-pill">@StockScopeLabel</EmBadge>
             <small>La valorizacion usa stock actual por costo promedio.</small>
         </div>
     </section>
 
-    <section class="inventory-kpis">
+    <EmSectionCollapse Id="InventarioConsulta-1272" Title="Indicadores y resumen"><section class="inventory-kpis">
         <article class="kpi-card">
             <span>Valor total inventario</span>
-            <strong>$ @ValorTotalInventario.ToString("0.00")</strong>
+            <strong>@EmMoney.Format(ValorTotalInventario)</strong>
         </article>
         <article class="kpi-card warning">
             <span>Items criticos</span>
@@ -42,17 +42,17 @@
             <span>Productos agotados</span>
             <strong>@ProductosAgotados</strong>
         </article>
-    </section>
+    </section></EmSectionCollapse>
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por codigo, producto o categoria..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por codigo, producto o categoria..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
 
         @if (isLoading)
         {
-            <p><em>Cargando inventario...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (productos.Count == 0)
         {
@@ -88,8 +88,8 @@
                                 <td data-label="Stock actual">@producto.StockActual.ToString("0.####")</td>
                                 <td data-label="Stock minimo">@(producto.StockMinimo?.ToString("0.####") ?? "0")</td>
                                 <td data-label="Costo promedio">$ @producto.CostoPromedio.ToString("0.######")</td>
-                                <td data-label="Valor total">$ @((producto.StockActual * producto.CostoPromedio).ToString("0.00"))</td>
-                                <td data-label="Estado"><span class="status-pill @GetStockBadgeClass(producto)">@GetStockStatus(producto)</span></td>
+                                <td data-label="Valor total">@EmMoney.Format(producto.StockActual * producto.CostoPromedio)</td>
+                                <td data-label="Estado"><EmBadge Class="@("status-pill " + GetStockBadgeClass(producto))">@GetStockStatus(producto)</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
                                         <Authorized>
@@ -127,9 +127,15 @@
                 <button class="icon-button" type="button" @onclick="CloseKardexModal" aria-label="Cerrar">x</button>
             </header>
 
+            <div class="form-grid">
+                <label>Desde <EmDate @bind-Value="kardexDesde" /></label>
+                <label>Hasta <EmDate @bind-Value="kardexHasta" /></label>
+                <EmTemporalRange Start="@kardexDesde" End="@kardexHasta" Policy="Inventario.GetKardex" />
+                <button type="button" class="secondary-action" @onclick="ReloadKardexRangeAsync">Consultar Kardex</button>
+            </div>
             @if (isKardexLoading)
             {
-                <p><em>Cargando movimientos...</em></p>
+                <EmSkeleton Kind="form" />
             }
             else if (kardex.Count == 0)
             {
@@ -173,4 +179,12 @@
             </footer>
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

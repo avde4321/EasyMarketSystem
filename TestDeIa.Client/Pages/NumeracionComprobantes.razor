@@ -12,18 +12,18 @@
     </header>
     <div class="filter-card">
         <label>Ambiente SRI
-            <select class="input-control" @bind="ambiente" @bind:after="LoadAsync" disabled="@busy">
+            <EmSelect class="input-control" @bind-Value="ambiente" @bind-Value:after="LoadAsync" disabled="@busy">
                 <option value="1">Pruebas (1)</option><option value="2">Producción (2)</option>
-            </select>
+            </EmSelect>
         </label>
         <button class="ghost-button" @onclick="LoadAsync" disabled="@(loading || busy)">Actualizar</button>
     </div>
     <p class="notice">Ingresa el último número utilizado, no el siguiente. Confírmalo con tu proveedor anterior y detén su emisión en este mismo punto antes de continuar aquí. Esta configuración no consulta el historial del SRI.</p>
     @if (!string.IsNullOrEmpty(error)) { <div class="alert-message" role="alert">@error</div> }
-    @if (loading) { <p role="status">Cargando secuenciales…</p> }
+    @if (loading) { <EmSkeleton Kind="table" /> }
     else
     {
-        <div class="table-card"><table class="data-table">
+        <div class="table-card"><div class="em-table-scroll"><table class="data-table">
             <thead><tr><th>Punto de emisión</th><th>Documento</th><th>Último reservado / utilizado</th><th>Próximo a emitir</th><th>Acción</th></tr></thead>
             <tbody>
                 @foreach (var row in rows)
@@ -32,25 +32,27 @@
                 }
                 @if (rows.Count == 0) { <tr><td colspan="5">No hay puntos de emisión. Créelos primero en Mis empresas.</td></tr> }
             </tbody>
-        </table></div>
+        </table></div></div>
+        <EmSectionCollapse Id="numeracion-historial" Title="Historial de secuenciales">
         <h2>Últimos 50 cambios de configuración</h2>
-        <div class="table-card"><table class="data-table">
+        <div class="table-card"><div class="em-table-scroll"><table class="data-table">
             <thead><tr><th>Fecha</th><th>Serie / Documento</th><th>Ambiente</th><th>Anterior → Nuevo</th><th>Motivo / Usuario</th></tr></thead>
             <tbody>@foreach (var h in history) { <tr><td>@h.Fecha.ToOffset(TimeSpan.FromHours(-5)).ToString("dd/MM/yyyy HH:mm")</td><td>@h.Serie / @DocumentName(h.CodigoDocumento)</td><td>@(h.AmbienteSri == "2" ? "Producción" : "Pruebas")</td><td>@h.Anterior.ToString("D9") → @h.Nuevo.ToString("D9")</td><td>@h.Motivo <small>@h.UsuarioId</small></td></tr> }</tbody>
-        </table></div>
+        </table></div></div>
+        </EmSectionCollapse>
     }
 </section>
 @if (editing is not null)
 {
     <div class="modal-backdrop"><div class="modal-card numeracion-modal" role="dialog" aria-modal="true" aria-labelledby="numeracion-title">
-        <div class="modal-header"><h2 id="numeracion-title">Configurar secuencial</h2><button type="button" class="ghost-button" @onclick="Close" disabled="@busy" aria-label="Cerrar">×</button></div>
+        <div class="modal-header"><h2 id="numeracion-title">Configurar secuencial</h2><button type="button" class="ghost-button" @onclick="Close" disabled="@busy" aria-label="Cerrar"><EmIcon Name="close" /></button></div>
         <p>@DocumentName(editing.CodigoDocumento) · @(editing.AmbienteSri == "2" ? "PRODUCCIÓN" : "PRUEBAS") · @selectedSerie</p>
         <EditForm Model="editing" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator /><ValidationSummary />
-            <label>Último secuencial utilizado<InputNumber class="input-control" @bind-Value="editing.UltimoSecuencial" min="0" max="999999998" disabled="@busy" /></label>
+            <label>Último secuencial utilizado<EmNumber class="input-control" @bind-Value="editing.UltimoSecuencial" min="0" max="999999998" disabled="@busy" /></label>
             <p>El próximo documento será: <strong>@selectedSerie-@((editing.UltimoSecuencial + 1).ToString("D9"))</strong></p>
-            <label>Motivo del cambio<InputTextArea class="input-control" @bind-Value="editing.Motivo" maxlength="500" disabled="@busy" /></label>
-            <label class="check-field"><input type="checkbox" @bind="migrationConfirmed" disabled="@busy" /> Confirmo que verifiqué el último número en el facturador anterior y que no emitirá simultáneamente en esta serie.</label>
+            <label>Motivo del cambio<EmTextArea class="input-control" @bind-Value="editing.Motivo" maxlength="500" disabled="@busy" /></label>
+            <label class="check-field"><EmInput type="checkbox" @bind-Value="migrationConfirmed" disabled="@busy" /> Confirmo que verifiqué el último número en el facturador anterior y que no emitirá simultáneamente en esta serie.</label>
             <p>No se permite retroceder números. Los documentos existentes y sus claves no se modifican.</p>
             @if (!string.IsNullOrEmpty(saveError)) { <div class="alert-message" role="alert">@saveError</div> }
             <div class="modal-actions"><button type="button" class="ghost-button" @onclick="Close" disabled="@busy">Cancelar</button><button type="submit" class="primary-action" disabled="@(busy || !migrationConfirmed)">Confirmar secuencial</button></div>

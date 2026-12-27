@@ -42,27 +42,27 @@
             }
             else if (summary is not null)
             {
-                <section class="saas-kpi-grid" aria-label="Indicadores de la plataforma">
+                <EmSectionCollapse Id="SaasDashboard-2421" Title="Indicadores y resumen"><section class="saas-kpi-grid" aria-label="Indicadores de la plataforma">
                     <article class="saas-kpi-card active-card"><span>Suscripciones activas</span><strong>@summary.SuscripcionesActivas</strong><small>Planes habilitados</small></article>
                     <article class="saas-kpi-card trial-card"><span>Pruebas vigentes</span><strong>@summary.DemosVigentes</strong><small>Empresas en período de prueba</small></article>
                     <article class="saas-kpi-card expired-card"><span>Suscripciones vencidas</span><strong>@summary.SuscripcionesVencidas</strong><small>Requieren seguimiento</small></article>
                     <article class="saas-kpi-card pending-card"><span>Pagos por verificar</span><strong>@summary.PagosPendientes</strong><small>Solicitudes pendientes de revisión</small></article>
-                    <article class="saas-kpi-card revenue-card"><span>Cobros SaaS aprobados</span><strong>$ @summary.CobrosAprobadosMes.ToString("N2")</strong><small>USD · mes actual</small></article>
-                </section>
+                    <article class="saas-kpi-card revenue-card"><span>Cobros SaaS aprobados</span><strong>@EmMoney.Format(summary.CobrosAprobadosMes)</strong><small>USD · mes actual</small></article>
+                </section></EmSectionCollapse>
 
                 <section class="saas-operations-grid">
-                    <article class="saas-operation-card">
+                    <EmSectionCollapse Id="saas-requests" Title="Solicitudes y renovaciones"><article class="saas-operation-card">
                         <span class="saas-card-kicker">RELACIÓN CON CLIENTES</span>
                         <h2>Solicitudes y renovaciones</h2>
                         <p>Consulta las referencias de pago, valida la acreditación y registra la decisión para activar o renovar el plan.</p>
                         <a class="secondary-action" href="saas/solicitudes-pago">Abrir solicitudes</a>
-                    </article>
-                    <article class="saas-operation-card">
+                    </article></EmSectionCollapse>
+                    <EmSectionCollapse Id="saas-consumption" Title="Consumo y crecimiento"><article class="saas-operation-card">
                         <span class="saas-card-kicker">SEGUIMIENTO COMERCIAL</span>
                         <h2>Consumo y crecimiento</h2>
                         <p>Revisa cantidades de comprobantes, cupos utilizados y proyecciones para decidir si conviene proponer otro plan.</p>
                         <a class="secondary-action" href="saas/consumo">Consultar consumo</a>
-                    </article>
+                    </article></EmSectionCollapse>
                 </section>
 
                 <footer class="saas-dashboard-footer">
@@ -72,7 +72,7 @@
             }
             else if (busy)
             {
-                <section class="saas-loading-card" role="status">Cargando indicadores de la plataforma…</section>
+                <EmSkeleton Kind="kpi" />
             }
         </section>
     </ChildContent>

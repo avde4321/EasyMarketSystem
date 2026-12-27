@@ -28,7 +28,7 @@
 
     @if (isLoading)
     {
-        <div class="treasury-card">Cargando cuentas bancarias...</div>
+        <EmSkeleton Kind="card" />
     }
     else if (!cuentas.Any())
     {
@@ -55,15 +55,15 @@
                     <div class="account-metrics">
                         <div>
                             <span>Saldo contable</span>
-                            <strong>@cuenta.SaldoContable.ToString("C2")</strong>
+                            <strong>@EmMoney.Format(cuenta.SaldoContable)</strong>
                         </div>
                         <div>
                             <span>Saldo conciliado</span>
-                            <strong>@cuenta.SaldoConciliado.ToString("C2")</strong>
+                            <strong>@EmMoney.Format(cuenta.SaldoConciliado)</strong>
                         </div>
                         <div class="metric-diff">
                             <span>Pendiente</span>
-                            <strong>@diferencia.ToString("C2")</strong>
+                            <strong>@EmMoney.Format(diferencia)</strong>
                         </div>
                     </div>
 
@@ -94,31 +94,31 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Banco</label>
-                        <InputText class="form-control" @bind-Value="accountRequest.BancoNombre" />
+                        <EmText class="form-control" @bind-Value="accountRequest.BancoNombre" />
                     </div>
                     <div class="form-field">
                         <label>Tipo cuenta</label>
-                        <InputSelect class="form-control" @bind-Value="accountRequest.TipoCuenta">
+                        <EmFormSelect class="form-control" @bind-Value="accountRequest.TipoCuenta">
                             <option value="1">Corriente</option>
                             <option value="2">Ahorros</option>
                             <option value="3">Caja chica</option>
-                        </InputSelect>
+                        </EmFormSelect>
                     </div>
                     <div class="form-field">
                         <label>Número cuenta</label>
-                        <InputText class="form-control" @bind-Value="accountRequest.NumeroCuenta" />
+                        <EmText class="form-control" @bind-Value="accountRequest.NumeroCuenta" />
                     </div>
                     <div class="form-field">
                         <label>Cuenta contable Id</label>
-                        <InputText class="form-control" @bind-Value="cuentaContableIdText" placeholder="GUID de la cuenta contable monetaria" />
+                        <EmText class="form-control" @bind-Value="cuentaContableIdText" placeholder="GUID de la cuenta contable monetaria" />
                     </div>
                     <div class="form-field">
                         <label>Saldo contable</label>
-                        <InputNumber class="form-control" @bind-Value="accountRequest.SaldoContable" />
+                        <EmNumber class="form-control" @bind-Value="accountRequest.SaldoContable" />
                     </div>
                     <div class="form-field">
                         <label>Saldo conciliado</label>
-                        <InputNumber class="form-control" @bind-Value="accountRequest.SaldoConciliado" />
+                        <EmNumber class="form-control" @bind-Value="accountRequest.SaldoConciliado" />
                     </div>
                 </div>
                 <footer class="modal-actions">

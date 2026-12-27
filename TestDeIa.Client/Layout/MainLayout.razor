@@ -33,6 +33,7 @@
                      alt="@(selectedCompanyDisplayName ?? "EasyMarket Systems")" />
             </div>
             <div class="top-actions">
+                <EmThemeSwitch />
                 @if (selectedEmpresa is not null)
                 {
                     <div class="sri-environment-badge @GetAmbienteBadgeClass(selectedEmpresa.AmbienteSri)" title="Ambiente activo de emisión SRI">
@@ -47,12 +48,15 @@
                 </div>
                 @if (!isPlatformOwner)
                 {
+                <AuthorizeView Policy="@SecurityPolicyNames.EmpresaConfigurar">
+                    <Authorized Context="guideContext"><a href="empresa/puesta-en-marcha">Puesta en marcha</a></Authorized>
+                </AuthorizeView>
                 <div class="company-switch">
                     <label for="empresa-global">Empresa</label>
-                    <select id="empresa-global" class="company-select" @bind="selectedEmpresaId" @bind:after="OnEmpresaChangedAsync" disabled="@isCompanyLoading">
+                    <EmSelect id="empresa-global" class="company-select" @bind-Value="selectedEmpresaId" @bind-Value:after="OnEmpresaChangedAsync" disabled="@isCompanyLoading">
                         @if (isCompanyLoading && empresas.Count == 0)
                         {
-                            <option value="">Cargando empresas...</option>
+                            <option value="">Selecciona una empresa</option>
                         }
                         else if (empresas.Count == 0)
                         {
@@ -65,7 +69,7 @@
                                 <option value="@empresa.Id.ToString()">@($"{empresa.RazonSocial} - {empresa.Ruc}")</option>
                             }
                         }
-                    </select>
+                    </EmSelect>
                 </div>
                 }
             </div>
@@ -79,7 +83,7 @@
         }
 
         <article class="content">
-            @Body
+            <EmViewWorkspace>@Body</EmViewWorkspace>
         </article>
         <footer class="app-footer">
             <span>Potenciado por <strong>Easy Market System</strong></span>

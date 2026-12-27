@@ -68,19 +68,19 @@ public sealed class Sprint7ForensicAuditTests
         var hasher = new Sha256PasswordHashService();
         var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
 
-        await service.SetCurrentSupervisorPinAsync("483921", default);
-        var stored = await db.EmpresaSupervisorPins.SingleAsync();
+        var grant = await service.CreateContextualPinAsync(new(ContextualPinPurpose.CambioPrecio, userId, 10, "483921"), default);
+        var stored = await db.ContextualPins.SingleAsync();
         Assert.NotEqual("483921", stored.PinHash);
         Assert.True(hasher.Verify("483921", stored.PinHash).Succeeded);
-        var valid = await service.ValidateSupervisorAsync(new AutorizarAccionRequest { SupervisorUsuarioId = userId, Pin = "483921" }, default);
-        Assert.Equal(userId, valid.SupervisorId);
+        var request = new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = userId, Pin = "483921" };
+        Assert.Equal(userId, await service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
+        await db.SaveChangesAsync();
         await service.RecordAsync(userId, "CambioPrecio", "Producto", Guid.NewGuid(),
             new { Precio = 4m }, new { Precio = 5m }, "127.0.0.1", default);
         var audit = await db.AuditoriaForense.SingleAsync();
         Assert.Contains("4", audit.ValoresAntesJson);
         Assert.DoesNotContain("483921", audit.ValoresAntesJson + audit.ValoresDespuesJson);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ValidateSupervisorAsync(
-            new AutorizarAccionRequest { SupervisorUsuarioId = userId, Pin = "000000" }, default));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
     }
 
     [Fact]
@@ -104,13 +104,15 @@ public sealed class Sprint7ForensicAuditTests
         await repository.ConfigureSupervisorPinAsync(supervisor, null);
         var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
         Assert.Single(await service.GetSupervisorsAsync(default));
-        Assert.Equal(supervisor, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest
-            { SupervisorUsuarioId = supervisor, Pin = "483921" }, default)).SupervisorId);
+        tenant.UserId = supervisor;
+        var grant = await service.CreateContextualPinAsync(new(ContextualPinPurpose.CambioPrecio, supervisor, 5, "483921"), default);
+        var request = new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = supervisor, Pin = "483921" };
+        Assert.Equal(supervisor, await service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
+        await db.SaveChangesAsync();
         tenant.EmpresaId = Guid.NewGuid();
         await Assert.ThrowsAsync<InvalidOperationException>(() => repository.ConfigureSupervisorPinAsync(supervisor, hasher.Hash("123456")));
         Assert.Empty(await service.GetSupervisorsAsync(default));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ValidateSupervisorAsync(new AutorizarAccionRequest
-            { SupervisorUsuarioId = supervisor, Pin = "483921" }, default));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
     }
 
     [Theory]
@@ -134,8 +136,10 @@ public sealed class Sprint7ForensicAuditTests
         Assert.Empty(await service.GetSupervisorsAsync(default));
         await repository.ConfigureSupervisorPinAsync(user, hasher.Hash("483921"));
         Assert.Equal(user, (await service.GetSupervisorsAsync(default)).Single().Id);
-        Assert.Equal(user, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest
-            { SupervisorUsuarioId = user, Pin = "483921" }, default)).SupervisorId);
+        tenant.UserId = user;
+        var grant = await service.CreateContextualPinAsync(new(ContextualPinPurpose.AjusteInventario, user, 10, "483921"), default);
+        Assert.Equal(user, await service.AuthorizeActionAsync(ContextualPinPurpose.AjusteInventario,
+            new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = user, Pin = "483921" }, default));
     }
 
     [Fact]
@@ -150,16 +154,41 @@ public sealed class Sprint7ForensicAuditTests
         tenant.IsSystemContext = false;
         var hasher = new Sha256PasswordHashService();
         var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), hasher);
-        var pin = SupervisorPinGenerator.Generate();
-        Assert.Matches("^[0-9]{6}$", pin);
-        await service.CreateCurrentSupervisorPinAsync(pin, default);
-        var stored = await db.EmpresaSupervisorPins.SingleAsync();
+        const string pin = "483921";
+        var grant = await service.CreateContextualPinAsync(new(ContextualPinPurpose.Anulacion, user, 5, pin), default);
+        var stored = await db.ContextualPins.SingleAsync();
         Assert.NotEqual(pin, stored.PinHash);
         Assert.True(hasher.Verify(pin, stored.PinHash).Succeeded);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateCurrentSupervisorPinAsync("123456", default));
-        Assert.Equal(user, (await service.ValidateSupervisorAsync(new AutorizarAccionRequest { SupervisorUsuarioId = user, Pin = pin }, default)).SupervisorId);
+        var request = new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = user, Pin = pin };
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
+        Assert.Equal(user, await service.AuthorizeActionAsync(ContextualPinPurpose.Anulacion, request, default));
+        await db.SaveChangesAsync();
         tenant.EmpresaId = Guid.NewGuid();
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.CreateCurrentSupervisorPinAsync(pin, default));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.CreateContextualPinAsync(new(ContextualPinPurpose.Anulacion, user, 5, pin), default));
+    }
+
+    [Fact]
+    public async Task ContextualPin_RejectsWrongRecipientExpiredAndDifferentCompany()
+    {
+        var company = Guid.NewGuid(); var supervisor = Guid.NewGuid(); var recipient = Guid.NewGuid();
+        var tenant = new TenantContextAccessor { IsSystemContext = true, EmpresaId = company, UserId = supervisor };
+        await using var db = CreateDb(tenant);
+        SeedSupervisor(db, company, supervisor);
+        db.SecurityUsers.Add(new SecurityUserEntity { Id = recipient, EmpresaId = company, PersonaId = Guid.NewGuid(),
+            UserName = "operador", DisplayName = "Operador", Email = "operator@example.test", PasswordHash = "hash", IsActive = true });
+        db.SecurityUserEmpresas.Add(new SecurityUserEmpresaEntity { SecurityUserId = recipient, EmpresaId = company, IsActive = true });
+        await db.SaveChangesAsync();
+        var service = new ForensicAuditService(db, new CurrentUserAccessor(tenant), new Sha256PasswordHashService());
+        var grant = await service.CreateContextualPinAsync(new(ContextualPinPurpose.AjusteInventario, recipient, 5, "12345678"), default);
+        var request = new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = supervisor, Pin = "12345678" };
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.AjusteInventario, request, default));
+        tenant.UserId = recipient;
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.CambioPrecio, request, default));
+        tenant.EmpresaId = Guid.NewGuid();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.AjusteInventario, request, default));
+        tenant.EmpresaId = company;
+        var row = await db.ContextualPins.SingleAsync(); row.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1); await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizeActionAsync(ContextualPinPurpose.AjusteInventario, request, default));
     }
 
     [Fact]

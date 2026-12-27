@@ -48,7 +48,7 @@
     margin: 0;
 }
 
-.status-badge {
+::deep .status-badge {
     justify-self: start;
     border-radius: 999px;
     padding: 0.35rem 0.75rem;

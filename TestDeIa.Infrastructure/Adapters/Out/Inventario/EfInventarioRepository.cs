@@ -374,12 +374,15 @@ public sealed class EfInventarioRepository : IInventarioRepository
         return await GetProductoByIdAsync(entity.Id, cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<KardexMovimiento>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyCollection<KardexMovimiento>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default, DateTimeOffset? desde = null, DateTimeOffset? hastaExclusivo = null)
     {
         var query = dbContext.KardexMovimientos
             .AsNoTracking()
             .Include(movimiento => movimiento.Bodega)
             .Where(movimiento => movimiento.ProductoId == productoId);
+
+        if (desde.HasValue) query = query.Where(movimiento => movimiento.FechaMovimiento >= desde.Value);
+        if (hastaExclusivo.HasValue) query = query.Where(movimiento => movimiento.FechaMovimiento < hastaExclusivo.Value);
 
         if (bodegaId.HasValue && bodegaId.Value != Guid.Empty)
         {

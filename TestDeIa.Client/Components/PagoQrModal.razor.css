@@ -26,7 +26,7 @@
     border-radius: 24px;
     display: grid;
     place-items: center;
-    background: #fff;
+    background: var(--em-surface-1);
     color: #0e7490;
     font-size: 3rem;
     font-weight: 900;

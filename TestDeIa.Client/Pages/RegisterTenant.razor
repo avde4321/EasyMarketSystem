@@ -15,17 +15,6 @@
             <p>Tu espacio de trabajo, separado y seguro. Configura al administrador y los datos de tu empresa.</p>
         </header>
 
-        @if (sessionReady && initialSupervisorPin is not null)
-        {
-            <div role="status">
-                <h2>Tu empresa está lista</h2>
-                <p>Tu PIN de supervisor es <strong>@initialSupervisorPin</strong>.</p>
-                <p>Guárdalo en un lugar seguro. Solo se muestra esta vez y sirve para autorizar ajustes y otras acciones sensibles.</p>
-                <button type="button" class="primary-action" @onclick="ContinueToDashboard">Continuar a la activación</button>
-            </div>
-        }
-        else
-        {
         <EditForm Model="request" OnValidSubmit="RegisterAsync">
             <DataAnnotationsValidator />
             <ValidationSummary />
@@ -34,24 +23,24 @@
                 <div class="register-grid">
                     <div class="form-field">
                         <label for="owner-name">Nombre completo</label>
-                        <InputText id="owner-name" class="form-control" autocomplete="name" maxlength="150" @bind-Value="request.NombreCompleto" />
+                        <EmText id="owner-name" class="form-control" autocomplete="name" maxlength="150" @bind-Value="request.NombreCompleto" />
                         <ValidationMessage For="@(() => request.NombreCompleto)" />
                     </div>
                     <div class="form-field">
-                        <label for="owner-email">Correo electrónico</label>
-                        <InputText id="owner-email" class="form-control" type="email" autocomplete="email" maxlength="180" @bind-Value="request.Email" />
-                        <small>Será tu usuario para iniciar sesión.</small>
+                        <label for="owner-email">Correo electrónico / usuario de acceso</label>
+                        <EmText id="owner-email" class="form-control" type="email" autocomplete="username" maxlength="180" @bind-Value="request.Email" />
+                        <small>Usarás este correo como usuario para iniciar sesión.</small>
                         <ValidationMessage For="@(() => request.Email)" />
                     </div>
                     <div class="form-field">
                         <label for="owner-password">Contraseña</label>
-                        <InputText id="owner-password" class="form-control" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-help" @bind-Value="request.Password" />
+                        <EmText id="owner-password" class="form-control" type="password" autocomplete="new-password" maxlength="128" aria-describedby="password-help" @bind-Value="request.Password" />
                         <small id="password-help">Mínimo 12 caracteres, con mayúscula, minúscula, número y símbolo.</small>
                         <ValidationMessage For="@(() => request.Password)" />
                     </div>
                     <div class="form-field">
                         <label for="owner-phone">Teléfono</label>
-                        <InputText id="owner-phone" class="form-control" type="tel" autocomplete="tel" placeholder="+593991234567" maxlength="40" @bind-Value="request.Telefono" />
+                        <EmText id="owner-phone" class="form-control" type="tel" autocomplete="tel" placeholder="+593991234567" maxlength="40" @bind-Value="request.Telefono" />
                         <ValidationMessage For="@(() => request.Telefono)" />
                     </div>
                 </div>
@@ -62,35 +51,45 @@
                 <div class="register-grid">
                     <div class="form-field">
                         <label for="company-ruc">RUC</label>
-                        <InputText id="company-ruc" class="form-control" inputmode="numeric" maxlength="13" placeholder="13 dígitos" @bind-Value="request.Ruc" />
+                        <EmText id="company-ruc" class="form-control" inputmode="numeric" maxlength="13" placeholder="13 dígitos" @bind-Value="request.Ruc" />
                         <ValidationMessage For="@(() => request.Ruc)" />
                     </div>
                     <div class="form-field">
                         <label for="company-name">Razón social</label>
-                        <InputText id="company-name" class="form-control" autocomplete="organization" maxlength="300" @bind-Value="request.RazonSocial" />
+                        <EmText id="company-name" class="form-control" autocomplete="organization" maxlength="300" @bind-Value="request.RazonSocial" />
                         <ValidationMessage For="@(() => request.RazonSocial)" />
                     </div>
                     <div class="form-field">
                         <label for="company-trade">Nombre comercial <small>(opcional)</small></label>
-                        <InputText id="company-trade" class="form-control" maxlength="300" @bind-Value="request.NombreComercial" />
+                        <EmText id="company-trade" class="form-control" maxlength="300" @bind-Value="request.NombreComercial" />
                         <ValidationMessage For="@(() => request.NombreComercial)" />
                     </div>
                     <div class="form-field">
                         <label for="company-address">Dirección</label>
-                        <InputText id="company-address" class="form-control" autocomplete="street-address" maxlength="250" @bind-Value="request.Direccion" />
+                        <EmText id="company-address" class="form-control" autocomplete="street-address" maxlength="250" @bind-Value="request.Direccion" />
                         <ValidationMessage For="@(() => request.Direccion)" />
                     </div>
                 </div>
                 <label class="register-check" for="company-accounting">
-                    <InputCheckbox id="company-accounting" @bind-Value="request.ObligadoLlevarContabilidad" /> Obligado a llevar contabilidad
+                    <EmCheckbox id="company-accounting" @bind-Value="request.ObligadoLlevarContabilidad" /> Obligado a llevar contabilidad
                 </label>
             </fieldset>
 
             <fieldset disabled="@(isBusy || registrationCompleted)">
                 <legend>Tu plan de trabajo</legend>
-                @if (isLoadingPlans)
+                <InputRadioGroup @bind-Value="request.EsDemo" @bind-Value:after="OnSubscriptionModeChanged">
+                    <div class="subscription-options">
+                        <label><InputRadio Value="@true" /> Demo gratuita por 15 días</label>
+                        <label><InputRadio Value="@false" /> Plan de pago</label>
+                    </div>
+                </InputRadioGroup>
+                @if (request.EsDemo)
                 {
-                    <p role="status">Cargando planes disponibles…</p>
+                    <p>La prueba usa los límites del plan Básico. No necesitas elegir un plan ni pagar al registrarte.</p>
+                }
+                else if (isLoadingPlans)
+                {
+                    <EmSkeleton Kind="card" />
                 }
                 else if (plans.Count == 0)
                 {
@@ -103,13 +102,13 @@
                 {
                     <div class="form-field">
                         <label for="subscription-plan">Plan</label>
-                        <InputSelect id="subscription-plan" class="form-control" @bind-Value="request.PlanId">
+                        <EmFormSelect id="subscription-plan" class="form-control" @bind-Value="request.PlanId">
                             <option value="0">Selecciona un plan</option>
                             @foreach (var plan in plans)
                             {
                                 <option value="@plan.Id">@plan.Nombre — @Price(plan)</option>
                             }
-                        </InputSelect>
+                        </EmFormSelect>
                         <ValidationMessage For="@(() => request.PlanId)" />
                     </div>
                     @if (SelectedPlan is { } selected)
@@ -124,14 +123,8 @@
                         </div>
                     }
                 }
-                <InputRadioGroup @bind-Value="request.EsDemo">
-                    <div class="subscription-options">
-                        <label><InputRadio Value="@true" /> Demo gratuita por 15 días</label>
-                        <label><InputRadio Value="@false" /> Plan de pago</label>
-                    </div>
-                </InputRadioGroup>
                 <p class="subscription-explanation">
-                    @(request.EsDemo ? "Prueba el plan seleccionado durante 15 días. No se realiza ningún cobro al registrarte." : "Tu cuenta quedará pendiente de pago por 3 días. Las operaciones se habilitarán cuando se confirme el pago; este formulario no realiza cobros.")
+                    @(request.EsDemo ? "Al finalizar los 15 días podrás elegir tu plan de pago." : "Tu cuenta quedará pendiente de pago por 3 días. Las operaciones se habilitarán cuando se confirme el pago; este formulario no realiza cobros.")
                 </p>
             </fieldset>
 
@@ -141,11 +134,10 @@
             }
             <div class="register-actions">
                 <a class="secondary-action" href="/login">Volver a iniciar sesión</a>
-                <button type="submit" class="primary-action" disabled="@(isBusy || isLoadingPlans || plans.Count == 0 || request.PlanId == 0 || registrationCompleted)">
+                <button type="submit" class="primary-action" disabled="@(isBusy || (!request.EsDemo && (isLoadingPlans || SelectedPlan is null)) || registrationCompleted)">
                     @(isBusy ? "Registrando empresa…" : registrationCompleted ? "Empresa registrada" : "Registrar empresa y comenzar")
                 </button>
             </div>
         </EditForm>
-        }
     </section>
 </main>

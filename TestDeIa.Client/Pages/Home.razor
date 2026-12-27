@@ -6,6 +6,9 @@
 <AuthorizeView Roles="@SecurityRoleNames.SuperAdministrador">
     <Authorized Context="ownerContext"><SaasDashboard /></Authorized>
     <NotAuthorized Context="tenantContext">
+<AuthorizeView Policy="@SecurityPolicyNames.EmpresaConfigurar">
+    <Authorized Context="guideContext"><TestDeIa.Client.Components.OnboardingGuide /></Authorized>
+</AuthorizeView>
 <AuthorizeView Roles="AdministradorSistema,Administrador">
     <Authorized Context="systemContext"><DashboardGerencial /></Authorized>
     <NotAuthorized Context="systemDeniedContext">

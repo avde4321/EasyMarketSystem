@@ -93,7 +93,7 @@
             </div>
             <div class="totals-box totals-box-accent">
                 <span>Total actual</span>
-                <strong>@ImporteTotal.ToString("0.00")</strong>
+                <strong>@EmMoney.Format(ImporteTotal)</strong>
             </div>
         </div>
     </section>
@@ -145,7 +145,7 @@
                                 </div>
                                 <label class="secondary-action file-upload-action @(isAnalyzingInvoice ? "is-disabled" : string.Empty)">
                                     @(isAnalyzingInvoice ? "Analizando archivo..." : "Seleccionar archivo")
-                                    <InputFile class="hidden-file-input" OnChange="AnalyzeInvoiceFileAsync" accept=".xml,.pdf,.png,.jpg,.jpeg" disabled="@isAnalyzingInvoice" />
+                                    <EmFile class="hidden-file-input" OnChange="AnalyzeInvoiceFileAsync" accept=".xml,.pdf,.png,.jpg,.jpeg" disabled="@isAnalyzingInvoice" />
                                 </label>
                             </section>
 
@@ -174,8 +174,8 @@
                                         </div>
                                         <div class="summary-card accent">
                                             <span>Total detectado</span>
-                                            <strong>@invoiceAnalysis.Total.ToString("0.00")</strong>
-                                            <small>IVA @invoiceAnalysis.Iva.ToString("0.00")</small>
+                                            <strong>@EmMoney.Format(invoiceAnalysis.Total)</strong>
+                                            <small>IVA @EmMoney.Format(invoiceAnalysis.Iva)</small>
                                         </div>
                                     </div>
 
@@ -202,7 +202,7 @@
                                                             <td data-label="Cant.">@detalle.Cantidad.ToString("0.####")</td>
                                                             <td data-label="Precio">@detalle.PrecioUnitario.ToString("0.######")</td>
                                                             <td data-label="IVA">@detalle.TarifaIva.ToString("0.##")%</td>
-                                                            <td data-label="Subtotal">@detalle.Subtotal.ToString("0.00")</td>
+                                                            <td data-label="Subtotal">@EmMoney.Format(detalle.Subtotal)</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -232,47 +232,47 @@
                                 {
                                     <div class="form-field">
                                         <label>Tipo documento</label>
-                                        <InputSelect class="form-control"
+                                        <EmFormSelect class="form-control"
                                                      @bind-Value="request.TipoDocumentoCodigo"
                                                      @bind-Value:after="OnTipoDocumentoChangedAfterAsync">
                                             <option value="01">Factura</option>
                                             <option value="02">Nota de venta</option>
-                                        </InputSelect>
+                                        </EmFormSelect>
                                     </div>
                                 }
 
                                 <div class="form-field">
                                     <label>Proveedor</label>
-                                    <InputSelect class="form-control" @bind-Value="request.ProveedorId" @bind-Value:after="OnProveedorChangedAsync">
+                                    <EmFormSelect class="form-control" @bind-Value="request.ProveedorId" @bind-Value:after="OnProveedorChangedAsync">
                                         <option value="@Guid.Empty">Selecciona un proveedor</option>
                                         @foreach (var proveedor in proveedores)
                                         {
                                             <option value="@proveedor.Id">@proveedor.Identificacion - @proveedor.NombreCompleto</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                     <ValidationMessage For="@(() => request.ProveedorId)" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Tipo de compra</label>
-                                    <InputSelect class="form-control"
+                                    <EmFormSelect class="form-control"
                                                  @bind-Value="request.NaturalezaCompra"
                                                  @bind-Value:after="OnNaturalezaCompraChangedAsync">
                                         <option value="@NaturalezaCompra.MercaderiaInventario">Inventario / mercadería</option>
                                         <option value="@NaturalezaCompra.ActivoFijo">Activo fijo</option>
                                         <option value="@NaturalezaCompra.GastoServicio">Gasto / servicio</option>
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
 
                                 <div class="form-field">
                                     <label>Bodega destino</label>
-                                    <InputSelect class="form-control" @bind-Value="request.BodegaId" @bind-Value:after="OnBodegaChangedAsync">
+                                    <EmFormSelect class="form-control" @bind-Value="request.BodegaId" @bind-Value:after="OnBodegaChangedAsync">
                                         <option value="@Guid.Empty">Selecciona una bodega</option>
                                         @foreach (var bodega in bodegas)
                                         {
                                             <option value="@bodega.Id">@BuildBodegaLabel(bodega)</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                     <ValidationMessage For="@(() => request.BodegaId)" />
                                 </div>
 
@@ -280,31 +280,31 @@
                                 {
                                     <div class="form-field">
                                         <label>Establecimiento</label>
-                                        <InputSelect class="form-control" @bind-Value="request.Establecimiento">
+                                        <EmFormSelect class="form-control" @bind-Value="request.Establecimiento">
                                             <option value="">Selecciona</option>
                                             @foreach (var punto in puntosEmision)
                                             {
                                                 <option value="@punto.Establecimiento">@punto.Establecimiento</option>
                                             }
-                                        </InputSelect>
+                                        </EmFormSelect>
                                     </div>
 
                                     <div class="form-field">
                                         <label>Punto emisión</label>
-                                        <InputSelect class="form-control" @bind-Value="request.PuntoEmision">
+                                        <EmFormSelect class="form-control" @bind-Value="request.PuntoEmision">
                                             <option value="">Selecciona</option>
                                             @foreach (var punto in puntosEmision.Where(current => string.IsNullOrWhiteSpace(request.Establecimiento) || current.Establecimiento == request.Establecimiento))
                                             {
                                                 <option value="@punto.PuntoEmision">@punto.DisplayName</option>
                                             }
-                                        </InputSelect>
+                                        </EmFormSelect>
                                     </div>
                                 }
                                 else
                                 {
                                     <div class="form-field">
                                         <label>Número comprobante</label>
-                                        <InputText class="form-control"
+                                        <EmText class="form-control"
                                                    @bind-Value="request.NumeroComprobante"
                                                    @bind-Value:after="OnNumeroComprobanteBoundAsync"
                                                    placeholder="001-001-000000001" />
@@ -314,41 +314,41 @@
 
                                 <div class="form-field">
                                     <label>Fecha emisión</label>
-                                    <InputDate class="form-control" @bind-Value="fechaEmisionLocal" />
+                                    <EmDate class="form-control" @bind-Value="fechaEmisionLocal" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Tipo comprobante SRI</label>
-                                    <InputSelect class="form-control" @bind-Value="request.TipoComprobanteSRI">
+                                    <EmFormSelect class="form-control" @bind-Value="request.TipoComprobanteSRI">
                                         <option value="01">01 - Factura</option>
                                         <option value="03">03 - Liquidación de compra</option>
-                                    </InputSelect>
+                                    </EmFormSelect>
                                     <ValidationMessage For="@(() => request.TipoComprobanteSRI)" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Sustento tributario SRI</label>
-                                    <InputSelect class="form-control" @bind-Value="request.SustentoTributarioSRI">
+                                    <EmFormSelect class="form-control" @bind-Value="request.SustentoTributarioSRI">
                                         <option value="01">01 - Crédito tributario IVA</option>
                                         <option value="02">02 - Costo o gasto</option>
                                         <option value="06">06 - Inventario / activo fijo</option>
-                                    </InputSelect>
+                                    </EmFormSelect>
                                     <ValidationMessage For="@(() => request.SustentoTributarioSRI)" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Forma de pago</label>
-                                    <InputSelect class="form-control" @bind-Value="request.FormaPago">
+                                    <EmFormSelect class="form-control" @bind-Value="request.FormaPago">
                                         @foreach (var forma in formasPago)
                                         {
                                             <option value="@forma.Codigo">@forma.Nombre</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
 
                                 <div class="form-field">
                                     <label>Gestión monetaria</label>
-                                    <InputSelect class="form-control"
+                                    <EmFormSelect class="form-control"
                                                  @bind-Value="request.FormaPagoCompra"
                                                  @bind-Value:after="OnFormaPagoCompraChangedAsync">
                                         <option value="@FormaPagoCompra.ContadoEfectivo">Contado efectivo</option>
@@ -356,23 +356,23 @@
                                         <option value="@FormaPagoCompra.Cheque">Cheque</option>
                                         <option value="@FormaPagoCompra.TarjetaCredito">Tarjeta crédito</option>
                                         <option value="@FormaPagoCompra.CreditoProveedores">Crédito proveedores</option>
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
 
                                 <div class="form-field">
                                     <label>Días de crédito</label>
-                                    <InputNumber class="form-control" @bind-Value="request.DiasCredito" />
+                                    <EmNumber class="form-control" @bind-Value="request.DiasCredito" />
                                 </div>
 
                                 <div class="form-field full">
                                     <label>@(IsLiquidacion ? "Observación" : "Clave acceso proveedor")</label>
                                     @if (IsLiquidacion)
                                     {
-                                        <InputText class="form-control" @bind-Value="request.Observacion" placeholder="Observación operativa o referencia interna" />
+                                        <EmText class="form-control" @bind-Value="request.Observacion" placeholder="Observación operativa o referencia interna" />
                                     }
                                     else
                                     {
-                                        <InputText class="form-control" @bind-Value="request.ClaveAccesoProveedor" placeholder="Requerido - 49 dígitos del documento del proveedor" />
+                                        <EmText class="form-control" @bind-Value="request.ClaveAccesoProveedor" placeholder="Requerido - 49 dígitos del documento del proveedor" />
                                     }
                                 </div>
 
@@ -380,12 +380,12 @@
                                 {
                                     <div class="form-field full">
                                         <label>Número autorización</label>
-                                        <InputText class="form-control" @bind-Value="request.NumeroAutorizacion" placeholder="Autorización del comprobante proveedor" />
+                                        <EmText class="form-control" @bind-Value="request.NumeroAutorizacion" placeholder="Autorización del comprobante proveedor" />
                                     </div>
 
                                     <div class="form-field full">
                                         <label>Observación</label>
-                                        <InputText class="form-control" @bind-Value="request.Observacion" placeholder="Comentario interno opcional" />
+                                        <EmText class="form-control" @bind-Value="request.Observacion" placeholder="Comentario interno opcional" />
                                     </div>
 
                                     <div class="form-field full">
@@ -422,12 +422,12 @@
                             <div class="form-grid compras-grid">
                                 <div class="form-field">
                                     <label>@(IsActivoFijoCompra ? "Nombre del activo" : "Concepto del gasto/servicio")</label>
-                                    <InputText class="form-control" @bind-Value="nonInventoryName" placeholder="Ej. Laptop administración / Honorarios contables" />
+                                    <EmText class="form-control" @bind-Value="nonInventoryName" placeholder="Ej. Laptop administración / Honorarios contables" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Categoría contable SRI</label>
-                                    <InputSelect class="form-control" @bind-Value="nonInventoryCategory">
+                                    <EmFormSelect class="form-control" @bind-Value="nonInventoryCategory">
                                         @if (IsActivoFijoCompra)
                                         {
                                             <option value="1.2.01.01">1.2.01.01 - Equipos de cómputo</option>
@@ -437,27 +437,27 @@
                                         {
                                             <option value="5.1.01.01">5.1.01.01 - Gastos operativos</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
 
                                 <div class="form-field">
                                     <label>Serie / ubicación</label>
-                                    <InputText class="form-control" @bind-Value="nonInventoryLocation" placeholder="Opcional: serie, placa, oficina o referencia" />
+                                    <EmText class="form-control" @bind-Value="nonInventoryLocation" placeholder="Opcional: serie, placa, oficina o referencia" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Cantidad</label>
-                                    <InputNumber class="form-control" @bind-Value="nonInventoryQuantity" />
+                                    <EmNumber class="form-control" @bind-Value="nonInventoryQuantity" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Costo unitario</label>
-                                    <InputNumber class="form-control" @bind-Value="nonInventoryCost" />
+                                    <EmNumber class="form-control" @bind-Value="nonInventoryCost" />
                                 </div>
 
                                 <div class="form-field">
                                     <label>Descuento</label>
-                                    <InputNumber class="form-control" @bind-Value="nonInventoryDiscount" />
+                                    <EmNumber class="form-control" @bind-Value="nonInventoryDiscount" />
                                 </div>
                             </div>
 
@@ -468,7 +468,7 @@
                         else
                         {
                             <div class="table-toolbar compras-toolbar">
-                                <InputText class="form-control search-control"
+                                <EmText class="form-control search-control"
                                            @bind-Value="productSearchTerm"
                                            placeholder="Buscar por código, producto, descripción o IVA..."
                                            disabled="@(!HasSelectedBodega)" />
@@ -484,7 +484,7 @@
                         }
                         else if (isLoadingProducts)
                         {
-                            <p><em>Cargando productos...</em></p>
+                            <EmSkeleton Kind="form" />
                         }
                         else if (!HasSelectedBodega)
                         {
@@ -580,22 +580,22 @@
                                                 </td>
                                                 <td data-label="Stock actual">@(row.ControlaStock ? row.StockActualBodega.ToString("0.####") : "Servicio")</td>
                                                 <td data-label="Cant.">
-                                                    <InputNumber class="form-control compact-input" @bind-Value="row.Cantidad" @bind-Value:after="StateHasChanged" />
+                                                    <EmNumber class="form-control compact-input" @bind-Value="row.Cantidad" @bind-Value:after="StateHasChanged" />
                                                 </td>
                                                 <td data-label="Stock proyectado">
-                                                    <span class="status-pill @(row.ControlaStock ? "projected-pill" : "status-servicio")">
+                                                    <EmBadge Class="@("status-pill " + (row.ControlaStock ? "projected-pill" : "status-servicio"))">
                                                         @(row.ControlaStock ? row.StockProyectado.ToString("0.####") : "Servicio")
-                                                    </span>
+                                                    </EmBadge>
                                                 </td>
                                                 <td data-label="Costo unit.">
-                                                    <InputNumber class="form-control compact-input" @bind-Value="row.CostoUnitario" @bind-Value:after="StateHasChanged" />
+                                                    <EmNumber class="form-control compact-input" @bind-Value="row.CostoUnitario" @bind-Value:after="StateHasChanged" />
                                                 </td>
                                                 <td data-label="Desc.">
-                                                    <InputNumber class="form-control compact-input" @bind-Value="row.Descuento" @bind-Value:after="StateHasChanged" />
+                                                    <EmNumber class="form-control compact-input" @bind-Value="row.Descuento" @bind-Value:after="StateHasChanged" />
                                                 </td>
                                                 <td data-label="IVA">@row.PorcentajeIva.ToString("0.##")%</td>
-                                                <td data-label="Subtotal">@row.SubtotalSinImpuesto.ToString("0.00")</td>
-                                                <td data-label="Total">@row.TotalLinea.ToString("0.00")</td>
+                                                <td data-label="Subtotal">@EmMoney.Format(row.SubtotalSinImpuesto)</td>
+                                                <td data-label="Total">@EmMoney.Format(row.TotalLinea)</td>
                                                 <td data-label="Acciones" class="row-actions">
                                                     <button class="danger-button" type="button" @onclick="() => RemoveProduct(row)">Quitar</button>
                                                 </td>
@@ -609,31 +609,31 @@
                         <div class="totals-grid">
                             <div class="totals-box">
                                 <span>Subtotal IVA 0%</span>
-                                <strong>@SubtotalIva0.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(SubtotalIva0)</strong>
                             </div>
                             <div class="totals-box">
                                 <span>Subtotal IVA 5%</span>
-                                <strong>@SubtotalIva5.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(SubtotalIva5)</strong>
                             </div>
                             <div class="totals-box">
                                 <span>Subtotal IVA 8%</span>
-                                <strong>@SubtotalIva8.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(SubtotalIva8)</strong>
                             </div>
                             <div class="totals-box">
                                 <span>Subtotal IVA 15%</span>
-                                <strong>@SubtotalIva15.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(SubtotalIva15)</strong>
                             </div>
                             <div class="totals-box">
                                 <span>Descuento total</span>
-                                <strong>@TotalDescuento.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(TotalDescuento)</strong>
                             </div>
                             <div class="totals-box">
                                 <span>Impuestos</span>
-                                <strong>@TotalImpuestos.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(TotalImpuestos)</strong>
                             </div>
                             <div class="totals-box totals-box-accent">
                                 <span>Total compra</span>
-                                <strong>@ImporteTotal.ToString("0.00")</strong>
+                                <strong>@EmMoney.Format(ImporteTotal)</strong>
                             </div>
                         </div>
                     </section>
@@ -641,7 +641,7 @@
             </div>
 
             <footer class="modal-actions workflow-actions">
-                <button class="secondary-action" type="button" @onclick="CloseWorkflowModal">Cerrar</button>
+                <button class="secondary-action" type="button" @onclick="CloseWorkflowModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                 <button class="ghost-button" type="button" @onclick="GoPreviousStep" disabled="@(CurrentStep == 1)">Anterior</button>
                 @if (CurrentStep < WorkflowSteps.Length)
                 {
@@ -650,7 +650,7 @@
                 else
                 {
                     <button class="primary-action" type="button" @onclick="SaveAsync" disabled="@(!CanSave || isSaving)">
-                        @if (isSaving) { <span class="inline-spinner" aria-hidden="true"></span><span>Registrando compra...</span> } else { <span>@PrimaryActionText</span> }
+                        @if (isSaving) { <EmSkeleton Kind="inline" Label="Registrando compra" /> } else { <span>@PrimaryActionText</span> }
                     </button>
                 }
             </footer>

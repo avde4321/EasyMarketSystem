@@ -19,44 +19,44 @@
     </header>
 
     <section class="table-card filter-card">
-        <div class="filter-grid">
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(estadoFiltro) ? 1 : 0) + (!string.IsNullOrWhiteSpace(origenFiltro) ? 1 : 0) + (!string.IsNullOrWhiteSpace(destinoFiltro) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="filter-grid">
             <div class="form-field">
                 <label>Estado</label>
-                <InputSelect class="form-control" @bind-Value="estadoFiltro" @bind-Value:after="LoadTransferenciasAsync">
+                <EmFormSelect class="form-control" @bind-Value="estadoFiltro" @bind-Value:after="LoadTransferenciasAsync">
                     <option value="">Todos</option>
                     <option value="Borrador">Borrador</option>
                     <option value="EnTransito">En transito</option>
                     <option value="Completado">Completado</option>
                     <option value="Anulado">Anulado</option>
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Origen</label>
-                <InputSelect class="form-control" @bind-Value="origenFiltro" @bind-Value:after="LoadTransferenciasAsync">
+                <EmFormSelect class="form-control" @bind-Value="origenFiltro" @bind-Value:after="LoadTransferenciasAsync">
                     <option value="">Todas</option>
                     @foreach (var bodega in activeBodegas)
                     {
                         <option value="@bodega.Id.ToString()">@bodega.Codigo - @bodega.Nombre</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Destino</label>
-                <InputSelect class="form-control" @bind-Value="destinoFiltro" @bind-Value:after="LoadTransferenciasAsync">
+                <EmFormSelect class="form-control" @bind-Value="destinoFiltro" @bind-Value:after="LoadTransferenciasAsync">
                     <option value="">Todas</option>
                     @foreach (var bodega in activeBodegas)
                     {
                         <option value="@bodega.Id.ToString()">@bodega.Codigo - @bodega.Nombre</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
-        </div>
+        </div></EmFilterDrawer>
     </section>
 
     <section class="table-card">
         @if (isLoading)
         {
-            <p><em>Cargando transferencias...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (transferencias.Count == 0)
         {
@@ -86,7 +86,7 @@
                                 <td data-label="Destino">@transferencia.BodegaDestinoNombre</td>
                                 <td data-label="Motivo">@transferencia.MotivoTraslado</td>
                                 <td data-label="Unidades">@transferencia.TotalUnidades.ToString("0.####")</td>
-                                <td data-label="Estado"><span class="status-pill @GetEstadoBadgeClass(transferencia.Estado)">@FormatEstado(transferencia.Estado)</span></td>
+                                <td data-label="Estado"><EmBadge Class="@("status-pill " + GetEstadoBadgeClass(transferencia.Estado))">@FormatEstado(transferencia.Estado)</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <AuthorizeView Policy="@SecurityPolicyNames.InventarioManage">
                                         <Authorized>
@@ -119,44 +119,44 @@
             <div class="form-grid">
                 <div class="form-field">
                     <label>Bodega origen</label>
-                    <InputSelect class="form-control" @bind-Value="transferenciaRequest.BodegaOrigenId" @bind-Value:after="OnOrigenChangedAsync">
+                    <EmFormSelect class="form-control" @bind-Value="transferenciaRequest.BodegaOrigenId" @bind-Value:after="OnOrigenChangedAsync">
                         <option value="@Guid.Empty">Seleccionar</option>
                         @foreach (var bodega in activeBodegas)
                         {
                             <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre</option>
                         }
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field">
                     <label>Bodega destino</label>
-                    <InputSelect class="form-control" @bind-Value="transferenciaRequest.BodegaDestinoId">
+                    <EmFormSelect class="form-control" @bind-Value="transferenciaRequest.BodegaDestinoId">
                         <option value="@Guid.Empty">Seleccionar</option>
                         @foreach (var bodega in activeBodegas.Where(current => current.Id != transferenciaRequest.BodegaOrigenId))
                         {
                             <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre</option>
                         }
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field form-field-wide">
                     <label>Motivo traslado</label>
-                    <InputText class="form-control" @bind-Value="transferenciaRequest.MotivoTraslado" />
+                    <EmText class="form-control" @bind-Value="transferenciaRequest.MotivoTraslado" />
                 </div>
             </div>
 
             <div class="product-picker">
                 <div class="form-field">
                     <label>Producto</label>
-                    <InputSelect class="form-control" @bind-Value="selectedProductoId">
+                    <EmFormSelect class="form-control" @bind-Value="selectedProductoId">
                         <option value="@Guid.Empty">Seleccionar producto</option>
                         @foreach (var producto in productosOrigen)
                         {
                             <option value="@producto.Id">@producto.Codigo - @producto.Nombre (@producto.StockActual.ToString("0.####"))</option>
                         }
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field">
                     <label>Cantidad</label>
-                    <InputNumber class="form-control" @bind-Value="selectedCantidad" />
+                    <EmNumber class="form-control" @bind-Value="selectedCantidad" />
                 </div>
                 <button class="secondary-action" type="button" @onclick="AddDetalle">Agregar</button>
             </div>
@@ -231,7 +231,7 @@
                                 <td data-label="Producto">@source.ProductoCodigo - @source.ProductoNombre</td>
                                 <td data-label="Enviado">@source.CantidadEnviada.ToString("0.####")</td>
                                 <td data-label="Recibido fisico">
-                                    <InputNumber class="form-control compact-input" @bind-Value="detalle.CantidadRecibida" />
+                                    <EmNumber class="form-control compact-input" @bind-Value="detalle.CantidadRecibida" />
                                 </td>
                             </tr>
                         }
@@ -246,8 +246,18 @@
 
             <footer class="modal-actions">
                 <button class="secondary-action" type="button" @onclick="CloseRecepcionModal">Cancelar</button>
-                <button class="primary-action" type="button" @onclick="RecibirAsync" disabled="@isSaving">@(isSaving ? "Procesando..." : "Confirmar recepcion")</button>
+                <button class="primary-action" type="button" @onclick="RecibirAsync" disabled="@isSaving">@if (isSaving) { <EmSkeleton Kind="inline" Label="Procesando" /> } else { <span>Confirmar recepcion</span> }</button>
             </footer>
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        estadoFiltro = string.Empty;
+        origenFiltro = string.Empty;
+        destinoFiltro = string.Empty;
+        await LoadTransferenciasAsync();
+    }
 }

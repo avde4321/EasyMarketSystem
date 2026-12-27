@@ -20,10 +20,10 @@
 
 .pastel-summary strong {
     font-size: 1.25rem;
-    color: #124a75;
+    color: var(--em-blue);
 }
 
-.network-status-badge {
+::deep .network-status-badge {
     border-radius: 999px;
     font-size: .78rem;
     font-weight: 900;
@@ -78,7 +78,7 @@
 }
 
 .context-pill strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 0.98rem;
 }
 
@@ -232,7 +232,7 @@
     width: 5rem;
     text-align: center;
     border-radius: 14px;
-    background: #ffffff;
+    background: var(--em-surface-1);
 }
 
 .service-operator-field {
@@ -263,7 +263,7 @@
     gap: 0.16rem;
     padding: 0.7rem 0.9rem;
     border-radius: 16px;
-    background: #ffffff;
+    background: var(--em-surface-1);
     border: 1px solid #e0ebf2;
 }
 
@@ -275,7 +275,7 @@
 }
 
 .meta-chip strong {
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .total-chip {
@@ -313,7 +313,7 @@
     gap: 0.9rem;
 }
 
-.rounded-control {
+::deep .rounded-control {
     border-radius: 16px;
 }
 
@@ -449,7 +449,7 @@
 }
 
 
-.item-type-badge {
+::deep .item-type-badge {
     display: inline-flex;
     align-items: center;
     width: fit-content;
@@ -861,7 +861,7 @@
     background: linear-gradient(180deg, #fffaf0 0%, #fff5df 100%);
 }
 
-.cash-input {
+::deep .cash-input {
     font-size: 1.05rem;
     font-weight: 800;
 }
@@ -1020,7 +1020,7 @@
     padding: .4rem .55rem;
     border: 1px solid var(--line-soft, #dcebf3);
     border-radius: 10px;
-    color: #124a75;
+    color: var(--em-blue);
     background: #f3f9fc;
     white-space: nowrap;
 }
@@ -1031,7 +1031,7 @@
     border: 1px solid var(--line-soft, #dcebf3);
     border-radius: 14px;
     background: #eef8ff;
-    color: #124a75;
+    color: var(--em-blue);
 }
 .sri-status-card span { font-size: .75rem; font-weight: 800; text-transform: uppercase; }
 .sri-status-card strong { color: #8b5b10; }
@@ -1057,7 +1057,7 @@
 .pos-invoice-header h1 { margin: .25rem 0 0; font-size: clamp(1.55rem, 2.2vw, 2.15rem); }
 .pos-breadcrumb { color: #496275; font-size: .8rem; }
 .pos-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
-.pos-header-actions button, .pos-header-actions .network-status-badge { padding: .65rem .9rem; border-radius: 10px; }
+.pos-header-actions button, .pos-header-actions ::deep .network-status-badge { padding: .65rem .9rem; border-radius: 10px; }
 .pos-invoice-shell { grid-template-columns: minmax(0, 1fr) minmax(17rem, 23%); gap: .9rem; }
 .invoice-workspace { gap: .8rem; }
 .invoice-context-card {
@@ -1073,7 +1073,7 @@
 .invoice-context-grid > .context-pill { grid-column: span 2; }
 .invoice-context-grid > .context-pill:nth-child(-n+2) { grid-column: span 3; }
 .invoice-context-grid .compact-search-row { display: flex; gap: .4rem; }
-.invoice-context-grid .compact-search-row input { min-width: 0; flex: 1; }
+.invoice-context-grid .compact-search-row ::deep input { min-width: 0; flex: 1; }
 .invoice-context-grid .context-pill > button { align-self: flex-start; }
 .invoice-context-grid .context-pill {
     min-width: 0;

@@ -1,0 +1,12 @@
+.onboarding-guide { padding: 1.5rem; margin-bottom: 1.25rem; border: 1px solid var(--line-soft); border-radius: 1.25rem; background: var(--surface-2); color: var(--brand-blue); }
+.guide-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.guide-heading h2, .guide-step h3 { margin: .25rem 0; }
+.guide-heading p, .guide-step p { margin: .4rem 0; }
+.guide-kicker, .guide-status { color: var(--brand-teal); font-weight: 700; }
+.guide-progress { display: grid; gap: .4rem; margin: 1rem 0; }
+.guide-progress progress { width: 100%; accent-color: var(--brand-teal); }
+.guide-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .8rem; }
+.guide-step { padding: 1rem; border: 1px solid var(--line-soft); border-radius: 1rem; background: var(--surface-1); }
+.guide-secondary { min-height: 44px; padding: .5rem 1rem; border: 1px solid var(--brand-teal); border-radius: .75rem; color: var(--brand-teal); background: transparent; font-weight: 600; cursor: pointer; }
+.guide-secondary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 576px) { .onboarding-guide { padding: .85rem; } .guide-secondary { width: 100%; } }

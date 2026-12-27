@@ -24,7 +24,7 @@
 
 .account-card,
 .treasury-card {
-    background: rgba(255, 255, 255, .92);
+    background: var(--em-surface-1);
     border: 1px solid #d7edf4;
     border-radius: 28px;
     box-shadow: 0 18px 40px rgba(15, 77, 105, .08);

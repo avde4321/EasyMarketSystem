@@ -15,26 +15,26 @@
     </header>
 
     <section class="table-card">
-        <div class="form-grid market-filter-grid">
+        <EmFilterDrawer ActiveCount="@((!Equals(selectedMes, DateTime.Now.Month) ? 1 : 0) + (!Equals(selectedAnio, DateTime.Now.Year) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="form-grid market-filter-grid">
             <div class="form-field">
                 <label>Mes</label>
-                <InputSelect class="form-control" @bind-Value="selectedMes">
+                <EmFormSelect class="form-control" @bind-Value="selectedMes">
                     @foreach (var mes in meses)
                     {
                         <option value="@mes.Numero">@mes.Nombre</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Anio</label>
-                <InputSelect class="form-control" @bind-Value="selectedAnio">
+                <EmFormSelect class="form-control" @bind-Value="selectedAnio">
                     @foreach (var anio in anios)
                     {
                         <option value="@anio">@anio</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
-        </div>
+        </div></EmFilterDrawer>
     </section>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -51,7 +51,7 @@
     else if (isLoaded)
     {
         <section class="market-grid">
-            <article class="dashboard-section">
+            <EmSectionCollapse Id="EstudioMercado-2063" Title="Productos mas vendidos"><article class="dashboard-section">
                 <header class="section-header">
                     <div>
                         <h2>Productos mas vendidos</h2>
@@ -78,16 +78,16 @@
                                 </div>
                                 <div class="podium-meta">
                                     <small>@item.Codigo</small>
-                                    <small>Margen: @item.MargenEstimado.ToString("C2")</small>
+                                    <small>Margen: @EmMoney.Format(item.MargenEstimado)</small>
                                     <small>Stock: @item.StockActual.ToString("N2")</small>
                                 </div>
                             </article>
                         }
                     </div>
                 }
-            </article>
+            </article></EmSectionCollapse>
 
-            <article class="dashboard-section">
+            <EmSectionCollapse Id="EstudioMercado-3781" Title="Propuesta automatica de compra"><article class="dashboard-section">
                 <header class="section-header">
                     <div>
                         <h2>Propuesta automatica de compra</h2>
@@ -96,7 +96,7 @@
                 </header>
 
                 <div class="table-shell">
-                    <table class="data-table market-table">
+                    <div class="em-table-scroll"><table class="data-table market-table">
                         <thead>
                             <tr>
                                 <th>Producto</th>
@@ -122,18 +122,18 @@
                                             <div class="row-subtext">@sugerencia.Codigo</div>
                                         </td>
                                         <td>@sugerencia.CantidadRecomendada.ToString("N2")</td>
-                                        <td>@sugerencia.CostoEstimado.ToString("C2")</td>
+                                        <td>@EmMoney.Format(sugerencia.CostoEstimado)</td>
                                         <td>@sugerencia.JustificacionAlgoritmo</td>
                                     </tr>
                                 }
                             }
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
-            </article>
+            </article></EmSectionCollapse>
         </section>
 
-        <section class="dashboard-section market-analysis-card">
+        <EmSectionCollapse Id="EstudioMercado-5967" Title="Analisis estrategico de IA"><section class="dashboard-section market-analysis-card">
             <header class="section-header">
                 <div>
                     <h2>Analisis estrategico de IA</h2>
@@ -147,6 +147,15 @@
                     <p>@paragraph</p>
                 }
             </div>
-        </section>
+        </section></EmSectionCollapse>
     }
 </section>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        selectedMes = DateTime.Now.Month;
+        selectedAnio = DateTime.Now.Year;
+        await ConsultarAsync();
+    }
+}

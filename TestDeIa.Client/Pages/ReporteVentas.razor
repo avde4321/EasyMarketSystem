@@ -14,19 +14,20 @@
     </header>
 
     <section class="table-card">
-        <div class="table-toolbar">
+        <EmFilterDrawer ActiveCount="@((!Equals(fechaInicio, DateTime.Today.AddMonths(-3).AddDays(1)) ? 1 : 0) + (!Equals(fechaFin, DateTime.Today) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
             <label class="form-field compact-filter">
                 <span>Fecha inicio</span>
-                <InputDate class="form-control" @bind-Value="fechaInicio" />
+                <EmDate class="form-control" @bind-Value="fechaInicio" />
             </label>
             <label class="form-field compact-filter">
                 <span>Fecha fin</span>
-                <InputDate class="form-control" @bind-Value="fechaFin" />
+                <EmDate class="form-control" @bind-Value="fechaFin" />
             </label>
             <button class="primary-action" type="button" disabled="@isLoading" @onclick="LoadAsync">
-                @(isLoading ? "Consultando..." : "Consultar")
+                @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Consultar</span> }
             </button>
-        </div>
+            <EmTemporalRange Start="@fechaInicio" End="@fechaFin" Policy="ReporteriaVentas.GetVentas" />
+        </div></EmFilterDrawer>
     </section>
 
     @if (reporte is null)
@@ -37,7 +38,7 @@
     }
     else
     {
-        <section class="summary-grid reporte-kpi-grid">
+        <EmSectionCollapse Id="ReporteVentas-1747" Title="Indicadores y resumen"><section class="summary-grid reporte-kpi-grid">
             <div class="summary-card accent">
                 <span>Total ventas</span>
                 <strong>@Money(reporte.Resumen.TotalVentas)</strong>
@@ -58,10 +59,10 @@
                 <strong>@Money(reporte.Resumen.PromedioDiario)</strong>
                 <small>Base para proyección</small>
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
         <section class="report-grid">
-            <article class="table-card">
+            <EmSectionCollapse Id="ReporteVentas-2900" Title="Proyecciones"><article class="table-card">
                 <header class="section-header compact-section-header">
                     <div>
                         <h2>Proyecciones</h2>
@@ -78,9 +79,9 @@
                         </div>
                     }
                 </div>
-            </article>
+            </article></EmSectionCollapse>
 
-            <article class="table-card">
+            <EmSectionCollapse Id="ReporteVentas-3846" Title="Composición"><article class="table-card">
                 <header class="section-header compact-section-header">
                     <div>
                         <h2>Composición</h2>
@@ -98,10 +99,10 @@
                     <span><i class="legend-dot iva"></i>IVA @Money(reporte.Resumen.Iva)</span>
                     <span><i class="legend-dot descuento"></i>Descuento @Money(reporte.Resumen.Descuentos)</span>
                 </div>
-            </article>
+            </article></EmSectionCollapse>
         </section>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="ReporteVentas-4866" Title="Tendencia mensual"><section class="table-card">
             <header class="section-header compact-section-header">
                 <div>
                     <h2>Tendencia mensual</h2>
@@ -120,10 +121,10 @@
                     </div>
                 }
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
         <section class="report-grid">
-            <article class="table-card">
+            <EmSectionCollapse Id="ReporteVentas-5773" Title="Top productos"><article class="table-card">
                 <header class="section-header compact-section-header">
                     <div>
                         <h2>Top productos</h2>
@@ -155,9 +156,9 @@
                         </tbody>
                     </table>
                 </div>
-            </article>
+            </article></EmSectionCollapse>
 
-            <article class="table-card">
+            <EmSectionCollapse Id="ReporteVentas-7290" Title="Productividad comercial"><article class="table-card">
                 <header class="section-header compact-section-header">
                     <div>
                         <h2>Productividad comercial</h2>
@@ -187,7 +188,7 @@
                         </tbody>
                     </table>
                 </div>
-            </article>
+            </article></EmSectionCollapse>
         </section>
     }
 </section>
@@ -252,5 +253,14 @@
     private static string Money(decimal value)
     {
         return $"$ {value:0.00}";
+    }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        fechaInicio = DateTime.Today.AddMonths(-3).AddDays(1);
+        fechaFin = DateTime.Today;
+        await LoadAsync();
     }
 }

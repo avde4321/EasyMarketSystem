@@ -26,9 +26,9 @@ else
                             <small>@producto.Codigo</small>
                         </td>
                         <td data-label="Cantidad">@producto.CantidadVendida.ToString("0.##")</td>
-                        <td data-label="Venta">@producto.TotalVendido.ToString("C2")</td>
-                        <td data-label="Costo">@producto.CostoEstimado.ToString("C2")</td>
-                        <td data-label="Margen">@producto.MargenEstimado.ToString("C2")</td>
+                        <td data-label="Venta">@EmMoney.Format(producto.TotalVendido)</td>
+                        <td data-label="Costo">@EmMoney.Format(producto.CostoEstimado)</td>
+                        <td data-label="Margen">@EmMoney.Format(producto.MargenEstimado)</td>
                     </tr>
                 }
             </tbody>

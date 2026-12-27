@@ -10,39 +10,39 @@
             <p>Consolidado tributario de ventas, compras y separacion bienes/servicios para Formulario 104.</p>
         </div>
         <button class="primary-action" type="button" @onclick="ConsultarAsync" disabled="@isLoading">
-            @(isLoading ? "Consultando..." : "Consultar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Consultar</span> }
         </button>
     </header>
 
     <section class="table-card">
-        <div class="form-grid iva-filter-grid">
+        <EmFilterDrawer ActiveCount="@((!Equals(selectedMes, DateTime.Now.Month) ? 1 : 0) + (!Equals(selectedAnio, DateTime.Now.Year) ? 1 : 0) + (!string.IsNullOrWhiteSpace(puntoEmisionFiltro) ? 1 : 0) + (!string.IsNullOrWhiteSpace(cajeroFiltro) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="form-grid iva-filter-grid">
             <div class="form-field">
                 <label>Mes</label>
-                <InputSelect class="form-control" @bind-Value="selectedMes">
+                <EmFormSelect class="form-control" @bind-Value="selectedMes">
                     @foreach (var mes in meses)
                     {
                         <option value="@mes.Numero">@mes.Nombre</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Anio</label>
-                <InputSelect class="form-control" @bind-Value="selectedAnio">
+                <EmFormSelect class="form-control" @bind-Value="selectedAnio">
                     @foreach (var anio in anios)
                     {
                         <option value="@anio">@anio</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Punto de emision</label>
-                <InputText class="form-control" @bind-Value="puntoEmisionFiltro" placeholder="Opcional. Ej. 001" />
+                <EmText class="form-control" @bind-Value="puntoEmisionFiltro" placeholder="Opcional. Ej. 001" />
             </div>
             <div class="form-field">
                 <label>Cajero</label>
-                <InputText class="form-control" @bind-Value="cajeroFiltro" placeholder="Usuario, nombre o cedula" />
+                <EmText class="form-control" @bind-Value="cajeroFiltro" placeholder="Usuario, nombre o cedula" />
             </div>
-        </div>
+        </div></EmFilterDrawer>
     </section>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -53,13 +53,13 @@
     @if (!isLoaded && isLoading)
     {
         <section class="table-card">
-            <div class="empty-state">Cargando consolidado fiscal...</div>
+            <EmSkeleton Kind="card" />
         </section>
     }
     else if (isLoaded)
     {
         <section class="iva-panels-grid">
-            <article class="table-card iva-panel ventas-panel">
+            <EmSectionCollapse Id="ReportesIva-2599" Title="IVA en ventas (Debito fiscal)"><article class="table-card iva-panel ventas-panel">
                 <header class="section-header">
                     <div>
                         <h2>IVA en ventas (Debito fiscal)</h2>
@@ -74,9 +74,9 @@
                     @RenderTarifaRow("Tarifa 15%", consolidado.Ventas.Base15, consolidado.Ventas.Iva15)
                     @RenderHighlightRow("Ventas tarifa diferente de 0%", consolidado.Ventas.BaseTarifaDiferenteCero, consolidado.Ventas.IvaTarifaDiferenteCero)
                 </div>
-            </article>
+            </article></EmSectionCollapse>
 
-            <article class="table-card iva-panel compras-panel">
+            <EmSectionCollapse Id="ReportesIva-3603" Title="IVA en compras (Credito fiscal)"><article class="table-card iva-panel compras-panel">
                 <header class="section-header">
                     <div>
                         <h2>IVA en compras (Credito fiscal)</h2>
@@ -91,11 +91,11 @@
                     @RenderTarifaRow("Tarifa 15%", consolidado.Compras.Base15, consolidado.Compras.Iva15)
                     @RenderHighlightRow("Compras locales tarifa diferente de 0%", consolidado.Compras.BaseTarifaDiferenteCero, consolidado.Compras.IvaTarifaDiferenteCero)
                 </div>
-            </article>
+            </article></EmSectionCollapse>
         </section>
 
         <section class="iva-panels-grid fiscal-104-grid">
-            <article class="table-card iva-panel goods-panel">
+            <EmSectionCollapse Id="ReportesIva-4723" Title="Casilleros bienes"><article class="table-card iva-panel goods-panel">
                 <header class="section-header">
                     <div>
                         <h2>Casilleros bienes</h2>
@@ -106,9 +106,9 @@
                     @RenderTarifaRow("Bienes tarifa 0%", consolidado.VentasBienes.Base0, 0m)
                     @RenderHighlightRow("Bienes gravados tarifa diferente de 0%", consolidado.VentasBienes.BaseTarifaDiferenteCero, consolidado.VentasBienes.IvaTarifaDiferenteCero)
                 </div>
-            </article>
+            </article></EmSectionCollapse>
 
-            <article class="table-card iva-panel services-panel">
+            <EmSectionCollapse Id="ReportesIva-5449" Title="Casilleros servicios"><article class="table-card iva-panel services-panel">
                 <header class="section-header">
                     <div>
                         <h2>Casilleros servicios</h2>
@@ -119,10 +119,10 @@
                     @RenderTarifaRow("Servicios tarifa 0%", consolidado.VentasServicios.Base0, 0m)
                     @RenderHighlightRow("Servicios gravados tarifa diferente de 0%", consolidado.VentasServicios.BaseTarifaDiferenteCero, consolidado.VentasServicios.IvaTarifaDiferenteCero)
                 </div>
-            </article>
+            </article></EmSectionCollapse>
         </section>
 
-        <section class="table-card services-performance-card">
+        <EmSectionCollapse Id="ReportesIva-6211" Title="Rendimiento operativo de servicios"><section class="table-card services-performance-card">
             <header class="section-header">
                 <div>
                     <h2>Rendimiento operativo de servicios</h2>
@@ -133,7 +133,7 @@
             <div class="result-grid services-result-grid">
                 <div class="result-box result-box-accent">
                     <span>Total servicios</span>
-                    <strong>@consolidado.ServiciosOperativos.TotalFacturadoServicios.ToString("C2")</strong>
+                    <strong>@EmMoney.Format(consolidado.ServiciosOperativos.TotalFacturadoServicios)</strong>
                 </div>
                 <div class="result-box">
                     <span>Punto de emision</span>
@@ -144,9 +144,9 @@
                     <strong>@(string.IsNullOrWhiteSpace(consolidado.ServiciosOperativos.Cajero) ? "Todos" : consolidado.ServiciosOperativos.Cajero)</strong>
                 </div>
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card iva-result-card">
+        <EmSectionCollapse Id="ReportesIva-7561" Title="Resultado fiscal del periodo"><section class="table-card iva-result-card">
             <header class="section-header">
                 <div>
                     <h2>Resultado fiscal del periodo</h2>
@@ -157,11 +157,11 @@
             <div class="result-grid">
                 <div class="result-box">
                     <span>Debito fiscal</span>
-                    <strong>@consolidado.DebitoFiscal.ToString("C2")</strong>
+                    <strong>@EmMoney.Format(consolidado.DebitoFiscal)</strong>
                 </div>
                 <div class="result-box">
                     <span>Credito fiscal</span>
-                    <strong>@consolidado.CreditoFiscal.ToString("C2")</strong>
+                    <strong>@EmMoney.Format(consolidado.CreditoFiscal)</strong>
                 </div>
                 <div class="result-box">
                     <span>Factor de proporcionalidad</span>
@@ -169,13 +169,13 @@
                 </div>
                 <div class="result-box result-box-accent">
                     <span>IVA neto a pagar</span>
-                    <strong>@consolidado.IvaNetoPagar.ToString("C2")</strong>
-                    <small>Credito tributario: @consolidado.CreditoTributario.ToString("C2")</small>
+                    <strong>@EmMoney.Format(consolidado.IvaNetoPagar)</strong>
+                    <small>Credito tributario: @EmMoney.Format(consolidado.CreditoTributario)</small>
                 </div>
             </div>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card ia-card">
+        <EmSectionCollapse Id="ReportesIva-8887" Title="Consultor financiero IA (Aprendizaje acumulado)"><section class="table-card ia-card">
             <header class="section-header">
                 <div>
                     <h2>Consultor financiero IA (Aprendizaje acumulado)</h2>
@@ -190,6 +190,17 @@
                     <p>@bloque</p>
                 }
             </div>
-        </section>
+        </section></EmSectionCollapse>
     }
 </section>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        selectedMes = DateTime.Now.Month;
+        selectedAnio = DateTime.Now.Year;
+        puntoEmisionFiltro = string.Empty;
+        cajeroFiltro = string.Empty;
+        await ConsultarAsync();
+    }
+}

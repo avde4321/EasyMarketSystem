@@ -51,7 +51,7 @@
     border: 1px solid #d7e9f4;
     border-radius: 16px;
     background: linear-gradient(180deg, #f8fcff 0%, #eef8fb 100%);
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .compact-user-card {
@@ -105,10 +105,10 @@
     border: 1px solid rgba(31, 150, 145, .24);
     border-radius: 1rem;
     background: linear-gradient(110deg, #effaf8, #fff);
-    color: #49657f;
+    color: var(--em-text-body);
 }
 
-.owner-company-setup strong { color: #124a75; }
+.owner-company-setup strong { color: var(--em-blue); }
 .owner-company-setup p { margin: .25rem 0 0; font-size: .88rem; }
 .owner-company-setup a { flex: 0 0 auto; text-decoration: none; }
 
@@ -116,12 +116,12 @@
     .owner-company-setup { align-items: stretch; flex-direction: column; }
 }
 
-.company-select {
+::deep .company-select {
     height: 2.75rem;
     border: 1px solid #b9d6ee;
     border-radius: 12px;
     background: #f6fbff;
-    color: #124a75;
+    color: var(--em-blue);
     padding: 0 0.9rem;
     font-weight: 600;
     width: 100%;
@@ -208,7 +208,7 @@
         width: min(100%, 11.5rem);
     }
 
-    .company-select {
+    ::deep .company-select {
         width: 100%;
         max-width: 100%;
     }
@@ -233,7 +233,7 @@
 .top-actions { flex: 1 1 22rem; gap: .55rem; }
 .compact-user-card { min-width: 7rem; max-width: 11rem; padding: .4rem .65rem; }
 .company-switch { min-width: min(100%, 11rem); max-width: 22rem; flex: 1 1 12rem; }
-.company-select { min-width: 0; height: 2.4rem; font-size: .86rem; }
+::deep .company-select { min-width: 0; height: 2.4rem; font-size: .86rem; }
 @media (max-width: 920px) {
     .top-row, .top-actions { flex-direction: row; align-items: center; }
     .top-actions { flex: 1 1 100%; justify-content: flex-start; }
@@ -283,7 +283,7 @@
 .user-context-card small { font-size: .76rem; }
 .top-row .sri-environment-badge { min-height: 2.6rem; padding: .35rem .65rem; border-radius: .7rem; }
 .company-switch { min-width: min(100%, 11rem); max-width: 23rem; flex: 1 1 14rem; }
-.company-select { border-radius: .65rem; }
+::deep .company-select { border-radius: .65rem; }
 @media (max-width: 920px) {
     .top-actions { justify-content: flex-start; flex-basis: 100%; }
 }

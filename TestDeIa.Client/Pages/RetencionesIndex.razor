@@ -22,13 +22,13 @@
         </div>
     </div>
 
-    <div class="filter-card">
-        <input class="input-control" placeholder="Buscar por proveedor, secuencial, clave o estado..." @bind="searchTerm" @bind:event="oninput" />
+    <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="filter-card">
+        <EmInput class="input-control" placeholder="Buscar por proveedor, secuencial, clave o estado..." @bind-Value="searchTerm" UpdateOnInput="true" />
         <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">Buscar</button>
-    </div>
+    </div></EmFilterDrawer>
 
     <div class="table-card">
-        <table class="data-table">
+        <div class="em-table-scroll"><table class="data-table">
             <thead>
                 <tr>
                     <th>Documento</th>
@@ -43,7 +43,7 @@
             <tbody>
                 @if (isLoading)
                 {
-                    <tr><td colspan="7">Cargando retenciones...</td></tr>
+                    <tr><td colspan="7"><EmSkeleton Kind="table" /></td></tr>
                 }
                 else if (!retenciones.Items.Any())
                 {
@@ -57,7 +57,7 @@
                             <td><strong>@retencion.Establecimiento-@retencion.PuntoEmision-@retencion.Secuencial</strong></td>
                             <td>@retencion.FechaEmision.ToString("dd/MM/yyyy")</td>
                             <td>@Display(retencion.ProveedorNombre, retencion.ProveedorId.ToString("N")[..8])</td>
-                            <td><span class="status-badge @GetStatusClass(retencion.EstadoSRI)">@retencion.EstadoSRINombre</span></td>
+                            <td><EmBadge Class="@("status-badge " + GetStatusClass(retencion.EstadoSRI))">@retencion.EstadoSRINombre</EmBadge></td>
                             <td class="access-key">@Display(retencion.ClaveAcceso, "Pendiente")</td>
                             <td>@Money(retencion.TotalRetenido)</td>
                             <td class="row-actions">
@@ -70,7 +70,7 @@
                     }
                 }
             </tbody>
-        </table>
+        </table></div>
 
         <div class="pager">
             <button type="button" class="ghost-button" @onclick="PreviousPage" disabled="@(skip == 0 || isLoading)">Anterior</button>
@@ -88,13 +88,13 @@
             <span class="eyebrow">Detalle retencion</span>
             <h2>@selectedRetencion.Establecimiento-@selectedRetencion.PuntoEmision-@selectedRetencion.Secuencial</h2>
             <p>@selectedRetencion.MensajeErrorSRI</p>
-            <label><input type="checkbox" @bind="selectedRetencion.ParteRelacionada" disabled="@(selectedRetencion.EstadoSRI != 0 || isProcessing)" /> Proveedor es parte relacionada</label>
+            <label><EmInput type="checkbox" @bind-Value="selectedRetencion.ParteRelacionada" disabled="@(selectedRetencion.EstadoSRI != 0 || isProcessing)" /> Proveedor es parte relacionada</label>
             @if (selectedRetencion.EstadoSRI == 0)
             {
                 <button class="ghost-button" @onclick="SaveFiscalAsync" disabled="@isProcessing">Guardar datos fiscales</button>
             }
 
-            <table class="data-table">
+            <div class="em-table-scroll"><table class="data-table">
                 <thead>
                     <tr>
                         <th>Impuesto</th>
@@ -118,7 +118,7 @@
                         </tr>
                     }
                 </tbody>
-            </table>
+            </table></div>
         </div>
     </div>
 }
@@ -230,7 +230,7 @@
         await LoadAsync();
     }
 
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
 
     private static string Display(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
 
@@ -243,4 +243,12 @@
         5 => "danger",
         _ => "neutral"
     };
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await LoadAsync();
+    }
 }

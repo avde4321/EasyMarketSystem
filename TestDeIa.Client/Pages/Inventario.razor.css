@@ -25,7 +25,7 @@
 .context-field label {
     font-size: 0.82rem;
     font-weight: 700;
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .context-summary {
@@ -42,7 +42,7 @@
     color: #4d6a86;
 }
 
-.context-pill {
+::deep .context-pill {
     width: fit-content;
 }
 

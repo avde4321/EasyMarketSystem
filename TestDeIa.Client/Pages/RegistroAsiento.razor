@@ -49,30 +49,30 @@
             <div class="form-grid asiento-form-grid">
                 <div class="form-field">
                     <label>Fecha contable</label>
-                    <InputDate class="form-control" @bind-Value="request.FechaContable" />
+                    <EmDate class="form-control" @bind-Value="request.FechaContable" />
                 </div>
                 <div class="form-field">
                     <label>Estado</label>
-                    <InputSelect class="form-control" @bind-Value="request.Estado">
+                    <EmFormSelect class="form-control" @bind-Value="request.Estado">
                         <option value="Posteado">Posteado</option>
                         <option value="Borrador">Borrador</option>
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field">
                     <label>Módulo origen</label>
-                    <InputSelect class="form-control" @bind-Value="request.ModuloOrigen">
+                    <EmFormSelect class="form-control" @bind-Value="request.ModuloOrigen">
                         <option value="Diario">Diario</option>
                         <option value="Pos">POS</option>
                         <option value="Compras">Compras</option>
-                    </InputSelect>
+                    </EmFormSelect>
                 </div>
                 <div class="form-field">
                     <label>Documento soporte</label>
-                    <InputText class="form-control" @bind-Value="request.DocumentoSoporte" />
+                    <EmText class="form-control" @bind-Value="request.DocumentoSoporte" />
                 </div>
                 <div class="form-field full">
                     <label>Concepto</label>
-                    <InputText class="form-control" @bind-Value="request.Concepto" />
+                    <EmText class="form-control" @bind-Value="request.Concepto" />
                     <ValidationMessage For="@(() => request.Concepto)" />
                 </div>
             </div>
@@ -93,19 +93,19 @@
                             var detalle = request.Detalles[index];
                             <tr>
                                 <td data-label="Cuenta">
-                                    <InputSelect class="form-control" @bind-Value="detalle.CuentaContableId">
+                                    <EmFormSelect class="form-control" @bind-Value="detalle.CuentaContableId">
                                         <option value="@Guid.Empty">Selecciona una cuenta aceptable</option>
                                         @foreach (var cuenta in cuentasAceptables)
                                         {
                                             <option value="@cuenta.Id">@cuenta.Codigo - @cuenta.Nombre</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </td>
                                 <td data-label="Debe">
-                                    <InputNumber class="form-control" @bind-Value="detalle.Debe" @bind-Value:after="StateHasChanged" />
+                                    <EmNumber class="form-control" @bind-Value="detalle.Debe" @bind-Value:after="StateHasChanged" />
                                 </td>
                                 <td data-label="Haber">
-                                    <InputNumber class="form-control" @bind-Value="detalle.Haber" @bind-Value:after="StateHasChanged" />
+                                    <EmNumber class="form-control" @bind-Value="detalle.Haber" @bind-Value:after="StateHasChanged" />
                                 </td>
                                 <td data-label="Acciones">
                                     <button class="danger-button" type="button" @onclick="() => RemoveRow(index)" disabled="@(request.Detalles.Count == 1)">Quitar</button>
@@ -123,22 +123,22 @@
             <div class="totals-grid asiento-totals-grid">
                 <div class="totals-box">
                     <span>Debe</span>
-                    <strong>@TotalDebe.ToString("0.00")</strong>
+                    <strong>@EmMoney.Format(TotalDebe)</strong>
                 </div>
                 <div class="totals-box">
                     <span>Haber</span>
-                    <strong>@TotalHaber.ToString("0.00")</strong>
+                    <strong>@EmMoney.Format(TotalHaber)</strong>
                 </div>
                 <div class="totals-box @(Diferencia == 0m ? "totals-box-accent" : string.Empty)">
                     <span>Diferencia</span>
-                    <strong>@Diferencia.ToString("0.00")</strong>
+                    <strong>@EmMoney.Format(Diferencia)</strong>
                 </div>
             </div>
 
             <footer class="modal-actions inline-modal-actions">
                 <button class="secondary-action" type="button" @onclick="ResetForm">Nuevo</button>
                 <button class="primary-action" type="submit" disabled="@(isSaving || !CanSave)">
-                    @(isSaving ? "Guardando..." : "Guardar")
+                    @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }
                 </button>
             </footer>
         </EditForm>
@@ -154,13 +154,13 @@
                 <span class="summary-pill">@selectedAsientoIds.Count seleccionado(s)</span>
                 <button class="secondary-action" type="button" @onclick="ExportSelectedAsync" disabled="@(selectedAsientoIds.Count == 0)">Exportar selección TXT</button>
                 <button class="ghost-button" type="button" @onclick="ToggleAll">@(AllSelected ? "Quitar selección" : "Seleccionar todos")</button>
-                <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Actualizando..." : "Actualizar")</button>
+                <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@if (isLoading) { <EmSkeleton Kind="inline" Label="Actualizando" /> } else { <span>Actualizar</span> }</button>
             </div>
         </header>
 
         @if (isLoading && libroDiario.Count == 0)
         {
-            <div class="empty-state">Cargando libro diario...</div>
+            <EmSkeleton Kind="card" />
         }
         else if (libroDiario.Count == 0)
         {
@@ -172,7 +172,7 @@
                 <table class="data-table responsive-table">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" aria-label="Seleccionar todos los asientos visibles" checked="@AllSelected" @onchange="ToggleAll" /></th>
+                            <th><EmInput TValue="string" type="checkbox" aria-label="Seleccionar todos los asientos visibles" checked="@AllSelected" @onchange="ToggleAll" /></th>
                             <th>Número</th>
                             <th>Fecha</th>
                             <th>Concepto</th>
@@ -187,14 +187,14 @@
                         @foreach (var asiento in libroDiario)
                         {
                             <tr>
-                                <td data-label="Seleccionar"><input type="checkbox" aria-label="Seleccionar asiento @asiento.NumeroAsiento" checked="@selectedAsientoIds.Contains(asiento.Id)" @onchange="() => ToggleAsiento(asiento.Id)" /></td>
+                                <td data-label="Seleccionar"><EmInput TValue="object" type="checkbox" aria-label="@($"Seleccionar asiento {asiento.NumeroAsiento}")" checked="@selectedAsientoIds.Contains(asiento.Id)" @onchange="() => ToggleAsiento(asiento.Id)" /></td>
                                 <td data-label="Número">@asiento.NumeroAsiento</td>
                                 <td data-label="Fecha">@asiento.FechaContable.ToString("yyyy-MM-dd")</td>
                                 <td data-label="Concepto">@asiento.Concepto</td>
                                 <td data-label="Módulo">@asiento.ModuloOrigen</td>
-                                <td data-label="Estado"><span class="status-pill @(asiento.Estado == "Posteado" ? "is-active" : string.Empty)">@asiento.Estado</span></td>
-                                <td data-label="Debe">@asiento.TotalDebe.ToString("0.00")</td>
-                                <td data-label="Haber">@asiento.TotalHaber.ToString("0.00")</td>
+                                <td data-label="Estado"><EmBadge Class="@("status-pill " + (asiento.Estado == "Posteado" ? "is-active" : string.Empty))">@asiento.Estado</EmBadge></td>
+                                <td data-label="Debe">@EmMoney.Format(asiento.TotalDebe)</td>
+                                <td data-label="Haber">@EmMoney.Format(asiento.TotalHaber)</td>
                                 <td data-label="Exportar"><button class="ghost-button" type="button" @onclick="() => ExportAsientoAsync(asiento)">TXT</button></td>
                             </tr>
                         }

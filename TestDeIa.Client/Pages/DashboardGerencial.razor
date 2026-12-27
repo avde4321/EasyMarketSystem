@@ -9,49 +9,59 @@
     else if (isLoading)
     {
         <section class="dashboard-section">
-            <div class="empty-state">Cargando analitica gerencial...</div>
+            <EmSkeleton Kind="card" />
         </section>
     }
     else
     {
-        <section class="kpi-grid kpi-grid-extended">
-            <article class="kpi-card sales-card">
+        <EmSectionCollapse Id="DashboardGerencial-489" Title="Indicadores y resumen"><section class="kpi-grid kpi-grid-extended">
+            <EmCard AsArticle="true" Class="kpi-card sales-card">
                 <span class="kpi-label">Ventas facturadas</span>
-                <strong>@overview.ResumenFinanciero.TotalVentasFacturadas.ToString("C2")</strong>
+                <strong>@EmMoney.Format(summary.TotalVentasFacturadas)</strong>
                 <small>Emitidas durante el mes en curso.</small>
-            </article>
+            </EmCard>
 
-            <article class="kpi-card inventory-sales-card">
+            <EmCard AsArticle="true" Class="kpi-card inventory-sales-card">
                 <span class="kpi-label">Venta de inventario</span>
-                <strong>@overview.ResumenFinanciero.VentasInventario.ToString("C2")</strong>
+                <strong>@EmMoney.Format(summary.VentasInventario)</strong>
                 <small>Bienes inventariables facturados.</small>
-            </article>
+            </EmCard>
 
-            <article class="kpi-card services-card">
+            <EmCard AsArticle="true" Class="kpi-card services-card">
                 <span class="kpi-label">Ingresos por servicios</span>
-                <strong>@overview.ResumenFinanciero.IngresosPorServicios.ToString("C2")</strong>
+                <strong>@EmMoney.Format(summary.IngresosPorServicios)</strong>
                 <small>Servicios e intangibles facturados.</small>
-            </article>
+            </EmCard>
 
-            <article class="kpi-card purchases-card">
+            <EmCard AsArticle="true" Class="kpi-card purchases-card">
                 <span class="kpi-label">Compras registradas</span>
-                <strong>@overview.ResumenFinanciero.TotalComprasRegistradas.ToString("C2")</strong>
+                <strong>@EmMoney.Format(summary.TotalComprasRegistradas)</strong>
                 <small>Ingresos operativos contabilizados.</small>
-            </article>
+            </EmCard>
 
-            <article class="kpi-card margin-card">
+            <EmCard AsArticle="true" Class="kpi-card margin-card">
                 <span class="kpi-label">Margen estimado</span>
-                <strong>@overview.ResumenFinanciero.MargenGananciaEstimado.ToString("C2")</strong>
+                <strong>@EmMoney.Format(summary.MargenGananciaEstimado)</strong>
                 <small>Ventas menos costo promedio estimado.</small>
-            </article>
+            </EmCard>
 
-            <article class="kpi-card alerts-card">
+            <EmCard AsArticle="true" Class="kpi-card alerts-card">
                 <span class="kpi-label">Alertas IA</span>
-                <strong>@overview.AlertasPredictivas.Count</strong>
+                <strong>@(insightsLoading || insightsError is not null ? "…" : overview.AlertasPredictivas.Count.ToString())</strong>
                 <small>Productos con riesgo de desabastecimiento.</small>
-            </article>
-        </section>
+            </EmCard>
+        </section></EmSectionCollapse>
 
+        @if (insightsLoading)
+        {
+            <EmSkeleton Kind="card" />
+        }
+        else if (insightsError is not null)
+        {
+            <div class="alert-message" role="alert">@insightsError</div>
+        }
+        else
+        {
         <section class="dashboard-section charts-section">
             <header class="section-header">
                 <div>
@@ -61,7 +71,7 @@
             </header>
 
             <div class="charts-grid">
-                <article class="chart-card">
+                <EmSectionCollapse Id="DashboardGerencial-3108" Title="Balance financiero mensual"><article class="chart-card">
                     <h3>Balance financiero mensual</h3>
                     <div class="bar-chart">
                         @foreach (var item in GetFinancialBars())
@@ -71,17 +81,17 @@
                                 <div class="bar-track">
                                     <div class="bar-fill @item.CssClass" style="width: @item.Width%"></div>
                                 </div>
-                                <strong>@item.Amount.ToString("C2")</strong>
+                                <strong>@EmMoney.Format(item.Amount)</strong>
                             </div>
                         }
                     </div>
-                </article>
+                </article></EmSectionCollapse>
 
-                <article class="chart-card">
+                <EmSectionCollapse Id="DashboardGerencial-3865" Title="Participacion de ventas"><article class="chart-card">
                     <h3>Participacion de ventas</h3>
                     <div class="donut-chart" style="--inventory-share:@GetInventoryShare(); --service-share:@GetServiceShare();">
                         <div class="donut-hole">
-                            <strong>@overview.ResumenFinanciero.TotalVentasFacturadas.ToString("C0")</strong>
+                            <strong>@EmMoney.Format(summary.TotalVentasFacturadas)</strong>
                             <span>Total ventas</span>
                         </div>
                     </div>
@@ -89,9 +99,9 @@
                         <span><i class="legend-dot inventory-dot"></i>Inventario @GetInventoryShare().ToString("0.#")%</span>
                         <span><i class="legend-dot service-dot"></i>Servicios @GetServiceShare().ToString("0.#")%</span>
                     </div>
-                </article>
+                </article></EmSectionCollapse>
 
-                <article class="chart-card chart-card-wide">
+                <EmSectionCollapse Id="DashboardGerencial-4709" Title="Productividad por usuario"><article class="chart-card chart-card-wide">
                     <h3>Productividad por usuario</h3>
                     <div class="seller-bars">
                         @if (overview.ProductividadUsuarios.Count == 0)
@@ -107,17 +117,17 @@
                                     <div class="bar-track">
                                         <div class="bar-fill seller-fill" style="width: @GetSellerWidth(vendedor.TotalVentas)%"></div>
                                     </div>
-                                    <strong>@vendedor.TotalVentas.ToString("C2")</strong>
+                                    <strong>@EmMoney.Format(vendedor.TotalVentas)</strong>
                                 </div>
                             }
                         }
                     </div>
-                </article>
+                </article></EmSectionCollapse>
             </div>
         </section>
 
         <section class="dashboard-main-grid">
-            <section class="dashboard-section">
+            <EmSectionCollapse Id="DashboardGerencial-6005" Title="Comparativa interanual"><section class="dashboard-section">
                 <header class="section-header">
                     <div>
                         <h2>Comparativa interanual</h2>
@@ -128,16 +138,16 @@
                 <div class="comparison-grid">
                     <div>
                         <span>Mes actual</span>
-                        <strong>@overview.ComparativoInteranual.MesActual.ToString("C2")</strong>
+                        <strong>@EmMoney.Format(overview.ComparativoInteranual.MesActual)</strong>
                     </div>
                     <div>
                         <span>Mismo mes anio anterior</span>
-                        <strong>@overview.ComparativoInteranual.MismoMesAnioAnterior.ToString("C2")</strong>
+                        <strong>@EmMoney.Format(overview.ComparativoInteranual.MismoMesAnioAnterior)</strong>
                     </div>
                 </div>
-            </section>
+            </section></EmSectionCollapse>
 
-            <section class="dashboard-section">
+            <EmSectionCollapse Id="DashboardGerencial-7004" Title="Productividad por vendedor / cajero"><section class="dashboard-section">
                 <header class="section-header">
                     <div>
                         <h2>Productividad por vendedor / cajero</h2>
@@ -159,14 +169,14 @@
                                     <strong>@vendedor.Usuario</strong>
                                     <small>@vendedor.Comprobantes comprobantes</small>
                                 </div>
-                                <span>@vendedor.TotalVentas.ToString("C2")</span>
+                                <span>@EmMoney.Format(vendedor.TotalVentas)</span>
                             </article>
                         }
                     </div>
                 }
-            </section>
+            </section></EmSectionCollapse>
 
-            <section class="dashboard-section top-products-section">
+            <EmSectionCollapse Id="DashboardGerencial-8246" Title="Top 5 productos mas vendidos"><section class="dashboard-section top-products-section">
                 <header class="section-header">
                     <div>
                         <h2>Top 5 productos mas vendidos</h2>
@@ -174,9 +184,9 @@
                     </div>
                 </header>
                 <DashboardTopProductosTable Productos="overview.TopProductos" />
-            </section>
+            </section></EmSectionCollapse>
 
-            <section class="dashboard-section top-services-section">
+            <EmSectionCollapse Id="DashboardGerencial-8715" Title="Top 5 servicios mas vendidos"><section class="dashboard-section top-services-section">
                 <header class="section-header">
                     <div>
                         <h2>Top 5 servicios mas vendidos</h2>
@@ -199,7 +209,7 @@
                                         <strong>@servicio.Nombre</strong>
                                         <small>@servicio.Codigo</small>
                                     </div>
-                                    <span>@servicio.TotalVendido.ToString("C2")</span>
+                                    <span>@EmMoney.Format(servicio.TotalVendido)</span>
                                 </div>
                                 <div class="service-bar-track" aria-hidden="true">
                                     <div class="service-bar-fill" style="width: @GetTopServiceWidth(servicio)%"></div>
@@ -208,7 +218,7 @@
                         }
                     </div>
                 }
-            </section>
+            </section></EmSectionCollapse>
 
             <section class="dashboard-section predictive-section">
                 <header class="section-header">
@@ -242,7 +252,7 @@
                 }
             </section>
 
-            <section class="dashboard-section strategies-section">
+            <EmSectionCollapse Id="DashboardGerencial-12173" Title="Estrategias de negocio"><section class="dashboard-section strategies-section">
                 <header class="section-header">
                     <div>
                         <h2>Estrategias de negocio</h2>
@@ -259,7 +269,8 @@
                         </article>
                     }
                 </div>
-            </section>
+            </section></EmSectionCollapse>
         </section>
+        }
     }
 </section>

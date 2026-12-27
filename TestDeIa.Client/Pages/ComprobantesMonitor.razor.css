@@ -1,4 +1,4 @@
-.status-pill {
+::deep .status-pill {
     min-width: 8rem;
 }
 
@@ -159,7 +159,7 @@
     overflow: auto;
 }
 
-.note-quantity {
+::deep .note-quantity {
     max-width: 9rem;
     min-height: 2.75rem;
     text-align: center;
@@ -201,7 +201,7 @@
 }
 
 @media (max-width: 960px) {
-    .status-pill {
+    ::deep .status-pill {
         min-width: 0;
     }
 

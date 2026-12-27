@@ -30,7 +30,7 @@
 .dashboard-hero h1,
 .section-header h2 {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .dashboard-hero h1 {
@@ -38,7 +38,7 @@
 }
 
 .dashboard-chip,
-.status-pill {
+::deep .status-pill {
     display: inline-flex;
     width: fit-content;
     border-radius: 999px;
@@ -90,7 +90,7 @@
 }
 
 .kpi-card strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: clamp(1.3rem, 2vw, 2rem);
     overflow-wrap: anywhere;
 }
@@ -103,7 +103,7 @@
     margin-bottom: 1rem;
 }
 
-.status-pill {
+::deep .status-pill {
     padding: 0.35rem 0.72rem;
     color: #166534;
     background: #dcfce7;

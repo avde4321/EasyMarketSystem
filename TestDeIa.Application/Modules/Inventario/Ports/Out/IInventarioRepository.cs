@@ -41,7 +41,7 @@ public interface IInventarioRepository
 
     Task<Producto?> UpdateProductoAsync(Producto producto, CancellationToken cancellationToken = default);
 
-    Task<IReadOnlyCollection<KardexMovimiento>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyCollection<KardexMovimiento>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default, DateTimeOffset? desde = null, DateTimeOffset? hastaExclusivo = null);
 
     Task<IReadOnlyCollection<StockDisponibleBodegaResponse>> GetDisponibilidadEnOtrasBodegasAsync(
         Guid productoId,

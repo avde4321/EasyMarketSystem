@@ -20,13 +20,13 @@
         {
             <EditForm Model="config" OnValidSubmit="SaveConfigAsync">
                 <div class="form-grid cobranza-config-grid">
-                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.AutomatizacionHabilitada" /> Activar evaluación automática</label>
-                    <label>Días antes del vencimiento<InputNumber class="form-control" @bind-Value="config.DiasAvisoPrevio" min="1" max="30" /></label>
-                    <label>Frecuencia durante mora (días)<InputNumber class="form-control" @bind-Value="config.DiasFrecuenciaMora" min="1" max="90" /></label>
-                    <label>Crédito por defecto (días)<InputNumber class="form-control" @bind-Value="config.DiasCreditoPorDefecto" min="0" max="365" /></label>
-                    <label>Vigencia del enlace (días)<InputNumber class="form-control" @bind-Value="config.DiasVigenciaToken" min="1" max="90" /></label>
-                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.EnviarEmail" /> Enviar por correo SMTP</label>
-                    <label class="cobranza-check"><InputCheckbox @bind-Value="config.EnviarWhatsApp" /> Enviar por WhatsApp</label>
+                    <label class="cobranza-check"><EmCheckbox @bind-Value="config.AutomatizacionHabilitada" /> Activar evaluación automática</label>
+                    <label>Días antes del vencimiento<EmNumber class="form-control" @bind-Value="config.DiasAvisoPrevio" min="1" max="30" /></label>
+                    <label>Frecuencia durante mora (días)<EmNumber class="form-control" @bind-Value="config.DiasFrecuenciaMora" min="1" max="90" /></label>
+                    <label>Crédito por defecto (días)<EmNumber class="form-control" @bind-Value="config.DiasCreditoPorDefecto" min="0" max="365" /></label>
+                    <label>Vigencia del enlace (días)<EmNumber class="form-control" @bind-Value="config.DiasVigenciaToken" min="1" max="90" /></label>
+                    <label class="cobranza-check"><EmCheckbox @bind-Value="config.EnviarEmail" /> Enviar por correo SMTP</label>
+                    <label class="cobranza-check"><EmCheckbox @bind-Value="config.EnviarWhatsApp" /> Enviar por WhatsApp</label>
                 </div>
                 <button class="primary-action" type="submit" disabled="@saving">@(saving ? "Guardando…" : "Guardar configuración")</button>
             </EditForm>
@@ -35,11 +35,11 @@
 
     <section class="table-card">
         <header class="section-header"><div><h2>Cartera de clientes</h2><p>Facturas autorizadas con saldo pendiente calculado desde los pagos registrados.</p></div></header>
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="search" placeholder="Buscar cliente o comprobante" />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(search) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="search" placeholder="Buscar cliente o comprobante" />
             <button class="secondary-action" @onclick="LoadAsync" disabled="@loading">Buscar</button>
-        </div>
-        @if (loading) { <div class="empty-state">Cargando cartera…</div> }
+        </div></EmFilterDrawer>
+        @if (loading) { <EmSkeleton Kind="card" /> }
         else if (invoices.Count == 0) { <div class="empty-state">No hay facturas autorizadas pendientes de cobro con esos filtros.</div> }
         else
         {
@@ -52,8 +52,8 @@
                         <td data-label="Comprobante">@invoice.NumeroComprobante</td>
                         <td data-label="Emisión">@invoice.FechaEmision.ToLocalTime().ToString("d")</td>
                         <td data-label="Vence">@invoice.FechaVence.ToLocalTime().ToString("d")</td>
-                        <td data-label="Total">@invoice.MontoOriginal.ToString("C2")</td>
-                        <td data-label="Saldo"><strong>@invoice.SaldoActual.ToString("C2")</strong></td>
+                        <td data-label="Total">@EmMoney.Format(invoice.MontoOriginal)</td>
+                        <td data-label="Saldo"><strong>@EmMoney.Format(invoice.SaldoActual)</strong></td>
                         <td data-label="Acciones" class="row-actions">
                             <button class="secondary-action" @onclick="() => CreateLinkAsync(invoice.ClienteId)" disabled="@saving">Enlace estado de cuenta</button>
                             <button class="secondary-action" @onclick="() => SendReminderAsync(invoice.FacturaId)" disabled="@saving">Enviar recordatorio</button>
@@ -72,19 +72,19 @@
     @if (promiseInvoice is not null)
     {
         <section class="table-card">
-            <header class="section-header"><div><h2>Promesa de pago · @promiseInvoice.NumeroComprobante</h2><p>El monto no puede superar el saldo pendiente (@promiseInvoice.SaldoActual.ToString("C2")).</p></div><button class="ghost-button" @onclick="() => promiseInvoice = null">Cerrar</button></header>
+            <header class="section-header"><div><h2>Promesa de pago · @promiseInvoice.NumeroComprobante</h2><p>El monto no puede superar el saldo pendiente (@EmMoney.Format(promiseInvoice.SaldoActual)).</p></div><button class="ghost-button" @onclick="() => promiseInvoice = null">Cerrar</button></header>
             <EditForm Model="promise" OnValidSubmit="SavePromiseAsync">
-                <div class="form-grid"><label>Fecha prometida<InputDate class="form-control" @bind-Value="promise.FechaPrometida" /></label><label>Monto<InputNumber class="form-control" @bind-Value="promise.MontoPrometido" min="0.01" step="0.01" /></label><label>Nota<InputText class="form-control" @bind-Value="promise.Observacion" /></label></div>
+                <div class="form-grid"><label>Fecha prometida<EmDate class="form-control" @bind-Value="promise.FechaPrometida" /></label><label>Monto<EmNumber class="form-control" @bind-Value="promise.MontoPrometido" min="0.01" step="0.01" /></label><label>Nota<EmText class="form-control" @bind-Value="promise.Observacion" /></label></div>
                 <button class="primary-action" type="submit" disabled="@saving">Registrar promesa</button>
             </EditForm>
         </section>
     }
 
-    <section class="table-card">
+    <EmSectionCollapse Id="Cobranza-6302" Title="Últimas gestiones"><section class="table-card">
         <header class="section-header"><div><h2>Últimas gestiones</h2><p>Bitácora de avisos, resultados y promesas para la empresa activa.</p></div></header>
         @if (gestiones.Count == 0) { <div class="empty-state">Aún no hay gestiones registradas.</div> }
         else { <div class="table-scroll"><table class="data-table responsive-table"><thead><tr><th>Fecha</th><th>Comprobante</th><th>Tipo / etapa</th><th>Canal</th><th>Estado</th><th>Detalle</th></tr></thead><tbody>@foreach (var g in gestiones.Take(100)) { <tr><td>@g.FechaGestion.ToLocalTime().ToString("g")</td><td>@invoices.FirstOrDefault(x => x.FacturaId == g.FacturaId)?.NumeroComprobante</td><td>@g.TipoGestion / @g.Etapa</td><td>@g.Canal</td><td>@g.Estado</td><td>@g.Resultado @g.Observacion</td></tr> }</tbody></table></div> }
-    </section>
+    </section></EmSectionCollapse>
 </section>
 
 @code {
@@ -155,4 +155,12 @@
     }
     private sealed class CobranzaConfiguracionForm
     { public bool AutomatizacionHabilitada { get; set; } public int DiasAvisoPrevio { get; set; } public int DiasFrecuenciaMora { get; set; } public int DiasCreditoPorDefecto { get; set; } public int DiasVigenciaToken { get; set; } public bool EnviarEmail { get; set; } public bool EnviarWhatsApp { get; set; } }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        search = string.Empty;
+        await LoadAsync();
+    }
 }

@@ -17,6 +17,10 @@ public partial class InventarioConsulta
     private bool isLoading = true;
     private bool isKardexLoading;
     private bool isKardexModalOpen;
+    private DateTime kardexDesde = DateTime.Today.AddDays(-29), kardexHasta = DateTime.Today;
+    private Task ReloadKardexRangeAsync() => selectedProduct is null ||
+        TestDeIa.Shared.Validation.TemporalRangePolicy.ValidateDays(kardexDesde, kardexHasta, 3660) is not null
+        ? Task.CompletedTask : OpenKardexModalAsync(selectedProduct);
     private string searchTerm = string.Empty;
     private string selectedBodegaIdString = string.Empty;
     private const int PageSize = 12;
@@ -108,10 +112,8 @@ public partial class InventarioConsulta
 
         try
         {
-            var movimientos = await InventarioApiClient.GetKardexAsync(producto.Id, selectedBodegaId);
-            kardex.AddRange(movimientos
-                .OrderByDescending(movimiento => movimiento.FechaMovimiento)
-                .Take(20));
+            var movimientos = await InventarioApiClient.GetKardexAsync(producto.Id, selectedBodegaId, kardexDesde, kardexHasta);
+            kardex.AddRange(movimientos.OrderByDescending(movimiento => movimiento.FechaMovimiento));
         }
         finally
         {

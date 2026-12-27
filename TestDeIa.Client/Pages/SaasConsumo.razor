@@ -17,8 +17,8 @@
     @if (error is not null) { <div class="alert-message" role="alert">@error</div> }
     @if (rows.Count > 0) { <p role="status">Mes: @rows.First().PeriodoUtc.ToString("MM/yyyy") UTC · Consulta: @rows.First().ConsultadoUtc.AddHours(-5).ToString("dd/MM/yyyy HH:mm") Ecuador.</p> }
     <section class="table-card">
-        <div class="consumption-filters"><label class="form-field">Empresa o RUC<InputText class="form-control" @bind-Value="term" maxlength="150" disabled="@busy" /></label>
-            <button class="primary-action" @onclick="SearchAsync" disabled="@busy">Buscar</button></div>
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(term) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="consumption-filters"><label class="form-field">Empresa o RUC<EmText class="form-control" @bind-Value="term" maxlength="150" disabled="@busy" /></label>
+            <button class="primary-action" @onclick="SearchAsync" disabled="@busy">Buscar</button></div></EmFilterDrawer>
         @if (rows.Count == 0 && !busy) { <p>No se encontraron empresas para los filtros seleccionados.</p> }
         else
         {
@@ -54,7 +54,7 @@
             </table></div>
         }
         <footer class="table-footer"><span>@total empresa(s) · Página @((skip / size) + 1) de @Math.Max(1, (int)Math.Ceiling(total / (double)size))</span>
-            <div class="pager-actions"><label>Por página <InputSelect @bind-Value="size" @bind-Value:after="SearchAsync" disabled="@busy"><option value="10">10</option><option value="20">20</option><option value="50">50</option></InputSelect></label>
+            <div class="pager-actions"><label>Por página <EmFormSelect @bind-Value="size" @bind-Value:after="SearchAsync" disabled="@busy"><option value="10">10</option><option value="20">20</option><option value="50">50</option></EmFormSelect></label>
                 <button class="ghost-button" @onclick="PreviousAsync" disabled="@(busy || skip == 0)">Anterior</button>
                 <button class="ghost-button" @onclick="NextAsync" disabled="@(busy || skip + size >= total)">Siguiente</button></div></footer>
     </section>
@@ -108,4 +108,12 @@
     private Task SearchAsync() { skip = 0; return LoadAsync(); }
     private Task PreviousAsync() { if (busy) return Task.CompletedTask; skip = Math.Max(0, skip - size); return LoadAsync(); }
     private Task NextAsync() { if (busy || skip + size >= total) return Task.CompletedTask; skip += size; return LoadAsync(); }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        term = string.Empty;
+        await SearchAsync();
+    }
 }

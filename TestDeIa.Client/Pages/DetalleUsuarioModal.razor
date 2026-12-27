@@ -64,7 +64,7 @@
                                 <small>@string.Join(", ", role.Permissions.Take(4))@(role.Permissions.Count > 4 ? "..." : string.Empty)</small>
                             </span>
                             <span class="role-switch">
-                                <input type="checkbox"
+                                <EmInput TValue="string" type="checkbox"
                                        checked="@SelectedRoles.Contains(role.Name)"
                                        @onchange="() => OnToggleRole.InvokeAsync(role.Name)" />
                                 <span class="role-slider"></span>
@@ -73,10 +73,6 @@
                     }
                     }
                 </div>
-                @if (!ReadOnly && Roles.Any(role => SelectedRoles.Contains(role.Name, StringComparer.OrdinalIgnoreCase) && role.Permissions.Contains(SecurityPermissions.SeguridadAprobarAcciones)))
-                {
-                    <SupervisorPinField Value="SupervisorPin" ValueChanged="SupervisorPinChanged" />
-                }
             </section>
 
             <section class="permission-preview">
@@ -114,11 +110,11 @@
                 }
 
                 <div class="detail-primary-actions">
-                    <button class="secondary-action" type="button" @onclick="OnClose">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="OnClose" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     @if (!ReadOnly)
                     {
                     <button class="primary-action" type="button" @onclick="OnSave" disabled="@IsSaving">
-                        @(IsSaving ? "Guardando..." : "Guardar perfil")
+                        @if (IsSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar perfil</span> }
                     </button>
                     }
                 </div>

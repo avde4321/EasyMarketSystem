@@ -28,7 +28,7 @@
                     {
                         <img src="@payment.QrCodeBase64" alt="QR de pago" />
                     }
-                    <strong>$ @Monto.ToString("0.00")</strong>
+                    <strong>@EmMoney.Format(Monto)</strong>
                     <span>@Concepto</span>
                 </section>
 

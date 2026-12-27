@@ -4,7 +4,7 @@
 }
 
 .dashboard-section,
-.kpi-card {
+::deep .kpi-card {
     border: 1px solid rgba(73, 98, 117, 0.08);
     box-shadow: 0 16px 32px rgba(73, 98, 125, 0.06);
 }
@@ -20,7 +20,7 @@
 
 .section-header h2 {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .dashboard-chip,
@@ -51,22 +51,22 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
-.kpi-card {
+::deep .kpi-card {
     display: grid;
     gap: 0.65rem;
     padding: 1.35rem;
     border-radius: 20px;
-    background: #ffffff;
+    background: var(--em-surface-1);
 }
 
 .kpi-label,
 .section-header p,
-.kpi-card small {
+::deep .kpi-card small {
     color: #6e7f90;
 }
 
-.kpi-card strong {
-    color: #124a75;
+::deep .kpi-card strong {
+    color: var(--em-blue);
     font-size: clamp(1.25rem, 1.6vw, 1.9rem);
     overflow-wrap: anywhere;
 }
@@ -102,7 +102,7 @@
 
 .chart-card h3 {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1.05rem;
 }
 
@@ -129,7 +129,7 @@
 
 .bar-row strong,
 .seller-row strong {
-    color: #124a75;
+    color: var(--em-blue);
     text-align: right;
 }
 
@@ -184,13 +184,13 @@
     align-content: center;
     gap: 0.15rem;
     border-radius: 50%;
-    background: #ffffff;
+    background: var(--em-surface-1);
     text-align: center;
     box-shadow: inset 0 0 0 1px rgba(73, 98, 117, 0.08);
 }
 
 .donut-hole strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1.3rem;
 }
 
@@ -269,7 +269,7 @@
 .comparison-grid strong,
 .productivity-list span,
 .service-bar-head span {
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 900;
 }
 
@@ -376,6 +376,6 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
     gap: clamp(.65rem, 1vw, 1rem);
 }
-.kpi-card, .dashboard-section { padding: clamp(.8rem, 1.4vw, 1.2rem); min-width: 0; }
-.kpi-card strong { font-size: clamp(1.2rem, 1.8vw, 1.7rem); }
+::deep .kpi-card, .dashboard-section { padding: clamp(.8rem, 1.4vw, 1.2rem); min-width: 0; }
+::deep .kpi-card strong { font-size: clamp(1.2rem, 1.8vw, 1.7rem); }
 .dashboard-main-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }

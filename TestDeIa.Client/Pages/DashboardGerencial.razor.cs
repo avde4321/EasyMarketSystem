@@ -12,21 +12,27 @@ public partial class DashboardGerencial
     private DashboardOverviewResponse overview = new();
     private string? errorMessage;
     private bool isLoading = true;
+    private bool insightsLoading = true;
+    private string? insightsError;
+    private DashboardFinancialSummaryResponse summary = new();
 
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            overview = await DashboardApiClient.GetOverviewAsync();
-        }
-        catch (HttpRequestException)
-        {
-            errorMessage = "No se pudo cargar el dashboard gerencial de la empresa activa.";
-        }
-        finally
-        {
-            isLoading = false;
-        }
+        await Task.WhenAll(LoadSummaryAsync(), LoadInsightsAsync());
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        try { summary = await DashboardApiClient.GetResumenAsync(); }
+        catch (HttpRequestException) { errorMessage = "No se pudo cargar el resumen de la empresa activa."; }
+        finally { isLoading = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task LoadInsightsAsync()
+    {
+        try { overview = await DashboardApiClient.GetInsightsAsync(); }
+        catch (HttpRequestException) { insightsError = "No se pudieron cargar los análisis adicionales."; }
+        finally { insightsLoading = false; await InvokeAsync(StateHasChanged); }
     }
 
     private decimal GetTopServiceWidth(DashboardTopProductoResponse servicio)
@@ -68,7 +74,7 @@ public partial class DashboardGerencial
 
     private IReadOnlyCollection<ChartBarItem> GetFinancialBars()
     {
-        var resumen = overview.ResumenFinanciero;
+        var resumen = summary;
         var items = new[]
         {
             new ChartBarItem("Ventas", resumen.TotalVentasFacturadas, "sales-fill"),
@@ -92,14 +98,14 @@ public partial class DashboardGerencial
 
     private decimal GetInventoryShare()
     {
-        var total = overview.ResumenFinanciero.TotalVentasFacturadas;
-        return total <= 0m ? 0m : Math.Round((overview.ResumenFinanciero.VentasInventario / total) * 100m, 2, MidpointRounding.AwayFromZero);
+        var total = summary.TotalVentasFacturadas;
+        return total <= 0m ? 0m : Math.Round((summary.VentasInventario / total) * 100m, 2, MidpointRounding.AwayFromZero);
     }
 
     private decimal GetServiceShare()
     {
-        var total = overview.ResumenFinanciero.TotalVentasFacturadas;
-        return total <= 0m ? 0m : Math.Round((overview.ResumenFinanciero.IngresosPorServicios / total) * 100m, 2, MidpointRounding.AwayFromZero);
+        var total = summary.TotalVentasFacturadas;
+        return total <= 0m ? 0m : Math.Round((summary.IngresosPorServicios / total) * 100m, 2, MidpointRounding.AwayFromZero);
     }
 
     private decimal GetSellerWidth(decimal totalVentas)

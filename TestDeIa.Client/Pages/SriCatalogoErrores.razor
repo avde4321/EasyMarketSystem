@@ -16,15 +16,14 @@
     </header>
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por código, mensaje o solución..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por código, mensaje o solución..." />
             <button type="button" class="primary-action compact" @onclick="LoadAsync" disabled="@isLoading">Buscar</button>
-            <button type="button" class="ghost-button compact" @onclick="ClearAsync" disabled="@isLoading">Limpiar</button>
-        </div>
+        </div></EmFilterDrawer>
 
         @if (isLoading)
         {
-            <p><em>Cargando catálogo SRI...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (errores.Count == 0)
         {
@@ -32,7 +31,7 @@
         }
         else
         {
-            <table class="data-table">
+            <div class="em-table-scroll"><table class="data-table">
                 <thead>
                     <tr>
                         <th>Código</th>
@@ -47,16 +46,16 @@
                         <tr>
                             <td><strong>@error.CodigoSri</strong></td>
                             <td>@error.MensajeSri</td>
-                            <td><span class="status-badge @GetTipoClass(error.TipoError)">@error.TipoError</span></td>
+                            <td><EmBadge Class="@("status-badge " + GetTipoClass(error.TipoError))">@error.TipoError</EmBadge></td>
                             <td>@error.SolucionSugerida</td>
                         </tr>
                     }
                 </tbody>
-            </table>
+            </table></div>
         }
     </section>
 
-    <section class="table-card">
+    <EmSectionCollapse Id="SriCatalogoErrores-2396" Title="Estados del comprobante electrónico"><section class="table-card">
         <header class="section-header">
             <div>
                 <h2>Estados del comprobante electrónico</h2>
@@ -70,7 +69,7 @@
         }
         else
         {
-            <table class="data-table">
+            <div class="em-table-scroll"><table class="data-table">
                 <thead>
                     <tr>
                         <th>Estado</th>
@@ -94,9 +93,9 @@
                         </tr>
                     }
                 </tbody>
-            </table>
+            </table></div>
         }
-    </section>
+    </section></EmSectionCollapse>
 </section>
 
 @code {
@@ -138,4 +137,12 @@
         "ErrorAutorizacion" => "danger",
         _ => "neutral"
     };
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await LoadAsync();
+    }
 }

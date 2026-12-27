@@ -20,12 +20,12 @@
             <div class="client-lookup-panel carousel-pane active-pane whatsapp-preview-panel">
                 <label class="form-field">
                     <span>Telefono destino</span>
-                    <InputText class="form-control" @bind-Value="telefonoDestino" placeholder="+593999999999" disabled="@isSending" />
+                    <EmText class="form-control" @bind-Value="telefonoDestino" placeholder="+593999999999" disabled="@isSending" />
                 </label>
 
                 <label class="form-field">
                     <span>Mensaje a enviar</span>
-                    <InputTextArea class="form-control whatsapp-message-box" @bind-Value="mensaje" disabled="@isSending" />
+                    <EmTextArea class="form-control whatsapp-message-box" @bind-Value="mensaje" disabled="@isSending" />
                 </label>
 
                 <div class="document-links-grid">
@@ -39,7 +39,7 @@
             <footer class="modal-actions">
                 <button class="ghost-button" type="button" @onclick="CloseAsync" disabled="@isSending">Cancelar</button>
                 <button class="primary-action whatsapp-action" type="button" @onclick="EnviarAsync" disabled="@(!CanSend)">
-                    @(isSending ? "Enviando..." : "Enviar por WhatsApp")
+                    @if (isSending) { <EmSkeleton Kind="inline" Label="Enviando" /> } else { <span>Enviar por WhatsApp</span> }
                 </button>
             </footer>
         </section>

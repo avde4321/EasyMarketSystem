@@ -1,6 +1,6 @@
 .form-card,
 .totals-card {
-    background: #ffffff;
+    background: var(--em-surface-1);
     border: 1px solid #d8ecf8;
     border-radius: 24px;
     box-shadow: 0 18px 45px rgba(20, 64, 92, 0.08);
@@ -53,7 +53,7 @@
     margin-top: 1rem;
 }
 
-.input-control.small {
+.input-control::deep .small {
     min-height: 44px;
     max-width: 120px;
     padding: .6rem .75rem;

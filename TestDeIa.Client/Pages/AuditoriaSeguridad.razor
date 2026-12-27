@@ -17,10 +17,10 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por usuario, evento, IP o detalle..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por usuario, evento, IP o detalle..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
 
         <div class="soft-info-message compact-message">
             La consulta respeta la empresa activa y muestra el historial operativo del tenant actual.
@@ -28,7 +28,7 @@
 
         @if (isLoading)
         {
-            <p><em>Cargando auditoria...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (totalCount == 0)
         {
@@ -78,3 +78,11 @@
         }
     </section>
 </section>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
+}

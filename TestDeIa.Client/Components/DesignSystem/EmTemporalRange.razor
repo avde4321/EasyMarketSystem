@@ -1,0 +1,27 @@
+@using TestDeIa.Shared.Validation
+@inject HttpClient Http
+
+<div class="em-temporal-range" aria-live="polite">
+    @if (Error is not null) { <EmSecurityAlert Title="Rango no válido">@Error</EmSecurityAlert> }
+    else { <small>Máximo: @(IncludeTime ? $"{limits.Hours} horas" : $"{limits.Days} días")</small> }
+</div>
+
+@code {
+    [Parameter] public DateTime? Start { get; set; }
+    [Parameter] public DateTime? End { get; set; }
+    [Parameter] public bool IncludeTime { get; set; }
+    [Parameter, EditorRequired] public string Policy { get; set; } = "";
+    private TemporalRangeLimits limits = new(366, 8784);
+    private string? loadedPolicy;
+    private string? Error => IncludeTime
+        ? TemporalRangePolicy.ValidateHours(ToOffset(Start), ToOffset(End), limits.Hours)
+        : TemporalRangePolicy.ValidateDays(Start, End, limits.Days);
+    private static DateTimeOffset? ToOffset(DateTime? value) => value.HasValue ? new DateTimeOffset(value.Value) : null;
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedPolicy == Policy) return;
+        loadedPolicy = Policy;
+        try { limits = await Http.GetFromJsonAsync<TemporalRangeLimits>($"api/temporal-ranges/{Uri.EscapeDataString(Policy)}") ?? limits; }
+        catch (HttpRequestException) { /* Server still enforces its configured limits. */ }
+    }
+}

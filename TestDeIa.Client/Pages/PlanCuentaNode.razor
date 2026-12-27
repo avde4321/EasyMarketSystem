@@ -10,7 +10,7 @@
             <span class="plan-node-type">@Cuenta.TipoCuenta</span>
             @if (Cuenta.EsAceptable)
             {
-                <span class="plan-saldo-badge">Saldo @Cuenta.SaldoActual.ToString("0.00")</span>
+                <span class="plan-saldo-badge">Saldo @EmMoney.Format(Cuenta.SaldoActual)</span>
             }
         </div>
     </div>

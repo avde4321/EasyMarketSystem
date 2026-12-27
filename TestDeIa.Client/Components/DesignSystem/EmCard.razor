@@ -1,0 +1,13 @@
+@if (AsArticle)
+{
+    <article class="em-card @Class">@ChildContent</article>
+}
+else
+{
+    <div class="em-card @Class">@ChildContent</div>
+}
+@code {
+    [Parameter] public string? Class { get; set; }
+    [Parameter] public bool AsArticle { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

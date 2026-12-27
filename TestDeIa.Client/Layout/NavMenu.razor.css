@@ -44,7 +44,7 @@
 .brand-text {
     display: grid;
     min-width: 0;
-    color: #124a75;
+    color: var(--em-blue);
     line-height: 1;
 }
 
@@ -66,7 +66,7 @@
     border-radius: 999px;
     background: linear-gradient(180deg, #fefefe, #ebf3f8);
     border: 1px solid rgba(18, 74, 117, 0.1);
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 800;
     flex: 0 0 2.5rem;
 }
@@ -138,7 +138,7 @@
     height: 2.1rem;
     border-radius: 0.8rem;
     background: linear-gradient(180deg, #f6fbff, #e9f2f8);
-    color: #124a75;
+    color: var(--em-blue);
     flex: 0 0 2.1rem;
 }
 
@@ -165,7 +165,7 @@
 
 .nav-group.is-open .nav-caret {
     transform: rotate(180deg);
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .nav-group {

@@ -8,10 +8,10 @@
 {
     <div class="modal-backdrop">
         <section class="modal-card whatsapp-reminder-modal" role="dialog" aria-modal="true" aria-labelledby="waReminderTitle">
-            <header class="modal-header"><div><span class="page-kicker">COBRANZA</span><h2 id="waReminderTitle">Recordatorio de cobro por WhatsApp</h2><p>@ClienteNombre · @NumeroComprobante</p></div><button class="icon-button" type="button" @onclick="CloseAsync" disabled="@isSending">×</button></header>
-            <label class="form-field"><span>Teléfono destino</span><InputText class="form-control" @bind-Value="phone" placeholder="+593999999999" disabled="@isSending" /></label>
-            <label class="form-field"><span>Enlace de pago público (opcional)</span><InputText class="form-control" @bind-Value="paymentLink" type="url" placeholder="https://..." disabled="@isSending" /></label>
-            <label class="form-field"><span>Mensaje adicional</span><InputTextArea class="form-control" @bind-Value="message" disabled="@isSending" /></label>
+            <header class="modal-header"><div><span class="page-kicker">COBRANZA</span><h2 id="waReminderTitle">Recordatorio de cobro por WhatsApp</h2><p>@ClienteNombre · @NumeroComprobante</p></div><button class="icon-button" type="button" @onclick="CloseAsync" disabled="@isSending" aria-label="Cerrar"><EmIcon Name="close" /></button></header>
+            <label class="form-field"><span>Teléfono destino</span><EmText class="form-control" @bind-Value="phone" placeholder="+593999999999" disabled="@isSending" /></label>
+            <label class="form-field"><span>Enlace de pago público (opcional)</span><EmText class="form-control" @bind-Value="paymentLink" type="url" placeholder="https://..." disabled="@isSending" /></label>
+            <label class="form-field"><span>Mensaje adicional</span><EmTextArea class="form-control" @bind-Value="message" disabled="@isSending" /></label>
             <p class="whatsapp-reminder-note">El saldo se calcula en el servidor con los pagos registrados de la factura; no se confía en un monto ingresado desde el navegador.</p>
             <footer class="modal-actions"><button class="ghost-button" type="button" @onclick="CloseAsync" disabled="@isSending">Cancelar</button><button class="primary-action" type="button" @onclick="SendAsync" disabled="@(!CanSend)">@(isSending ? "Enviando…" : "Enviar recordatorio")</button></footer>
         </section>

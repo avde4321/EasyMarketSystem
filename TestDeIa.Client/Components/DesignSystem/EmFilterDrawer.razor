@@ -1,0 +1,22 @@
+<section class="em-filter-drawer">
+    <div class="em-filter-heading">
+        <button type="button" class="em-filter-toggle" aria-expanded="@open" aria-controls="@id" @onclick="Toggle">
+            <span>Filtros</span><EmBadge Class="em-filter-count">@ActiveCount activos</EmBadge>
+            <span aria-hidden="true">@(open ? "−" : "+")</span>
+        </button>
+        <button type="button" class="ghost-button" disabled="@(!OnClear.HasDelegate)" @onclick="ClearAsync">Limpiar filtros</button>
+    </div>
+    <div id="@id" class="em-filter-content" hidden="@(!open)">@ChildContent</div>
+</section>
+
+@code {
+    private readonly string id = "em-filters-" + Guid.NewGuid().ToString("N");
+    private bool open;
+    [Parameter] public int ActiveCount { get; set; }
+    [Parameter] public bool InitiallyOpen { get; set; }
+    [Parameter] public EventCallback OnClear { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    protected override void OnInitialized() => open = InitiallyOpen;
+    private void Toggle() => open = !open;
+    private async Task ClearAsync() => await OnClear.InvokeAsync();
+}

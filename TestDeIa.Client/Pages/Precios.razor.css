@@ -7,7 +7,7 @@
 
 .pricing-section { min-width: 0; }
 .pricing-product-picker { display: grid; grid-template-columns: 1fr auto; gap: .6rem; margin-top: 1rem; }
-.pricing-product-picker select { grid-column: 1 / -1; }
+.pricing-product-picker ::deep select { grid-column: 1 / -1; }
 .pricing-rule-list { display: grid; gap: .5rem; margin: .8rem 0; }
 .pricing-rule-row, .pricing-record { display: flex; align-items: center; gap: .7rem; justify-content: space-between; padding: .75rem; border: 1px solid var(--line-soft); border-radius: var(--radius-soft); background: var(--surface-1); }
 .pricing-record { margin-top: .65rem; }

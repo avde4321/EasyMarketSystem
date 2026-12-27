@@ -79,12 +79,12 @@ public partial class ReportesIva
 
         builder.OpenElement(5, "span");
         builder.AddAttribute(6, "class", "iva-row-value");
-        builder.AddContent(7, baseImponible.ToString("C2"));
+        builder.AddContent(7, EmMoney.Format(baseImponible));
         builder.CloseElement();
 
         builder.OpenElement(8, "span");
         builder.AddAttribute(9, "class", "iva-row-value");
-        builder.AddContent(10, iva.ToString("C2"));
+        builder.AddContent(10, EmMoney.Format(iva));
         builder.CloseElement();
 
         builder.CloseElement();

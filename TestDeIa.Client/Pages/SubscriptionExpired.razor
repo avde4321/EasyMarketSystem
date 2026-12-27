@@ -43,7 +43,7 @@
         else if (portal?.UltimoPago?.EstadoPago == "Rechazado")
         { <div class="subscription-error" role="status">El último comprobante fue rechazado. Consulta al administrador y revisa los datos antes de registrar un nuevo pago.</div> }
         @if (isLoading)
-        { <p role="status">Cargando planes y pagos de tu empresa…</p> }
+        { <EmSkeleton Kind="card" /> }
         else if (plans.Count == 0)
         { <p>No hay planes disponibles en este momento. Usa «Actualizar estado» para volver a consultar.</p> }
         else
@@ -100,22 +100,22 @@
         <section class="modal-card billing-modal" role="dialog" aria-modal="true" aria-labelledby="transfer-title" tabindex="-1" @ref="modalElement" @onkeydown="OnModalKeyDown">
             <header class="modal-header">
                 <div><span class="page-kicker">Renovación SaaS</span><h2 id="transfer-title">Registrar transferencia</h2><p>@selectedPlan.Nombre · @Money(selectedPlan.TotalMensual) (IVA incluido)</p></div>
-                <button class="icon-button" type="button" aria-label="Cerrar formulario" @onclick="CloseTransfer" disabled="@isSending">×</button>
+                <button class="icon-button" type="button" aria-label="Cerrar formulario" @onclick="CloseTransfer" disabled="@isSending"><EmIcon Name="close" /></button>
             </header>
             <p>Realiza la transferencia a la cuenta indicada por el equipo administrativo. Si no tienes esos datos, solicítalos antes de pagar. Este formulario no transfiere dinero.</p>
             <EditForm Model="transferForm" OnValidSubmit="SendTransferAsync">
                 <DataAnnotationsValidator /><ValidationSummary />
                 <fieldset disabled="@isSending">
                     <label class="form-field" for="billing-reference"><span>Número de referencia / comprobante</span>
-                        <InputText id="billing-reference" class="form-control" maxlength="200" autocomplete="off" @bind-Value="transferForm.Referencia" />
+                        <EmText id="billing-reference" class="form-control" maxlength="200" autocomplete="off" @bind-Value="transferForm.Referencia" />
                         <ValidationMessage For="@(() => transferForm.Referencia)" />
                     </label>
                     <label class="form-field" for="billing-date"><span>Fecha del pago</span>
-                        <InputDate id="billing-date" class="form-control" max="@TodayEcuador.ToString("yyyy-MM-dd")" @bind-Value="transferForm.FechaPago" />
+                        <EmDate id="billing-date" class="form-control" max="@TodayEcuador.ToString("yyyy-MM-dd")" @bind-Value="transferForm.FechaPago" />
                         <ValidationMessage For="@(() => transferForm.FechaPago)" />
                     </label>
                     <label class="form-field" for="billing-notes"><span>Observaciones (opcional)</span>
-                        <InputTextArea id="billing-notes" class="form-control" maxlength="2000" @bind-Value="transferForm.Observaciones" />
+                        <EmTextArea id="billing-notes" class="form-control" maxlength="2000" @bind-Value="transferForm.Observaciones" />
                     </label>
                 </fieldset>
                 @if (!string.IsNullOrWhiteSpace(transferError)) { <div class="subscription-error" role="alert">@transferError</div> }

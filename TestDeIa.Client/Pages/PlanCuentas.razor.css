@@ -29,7 +29,7 @@
 }
 
 .plan-summary-pill strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1.35rem;
 }
 

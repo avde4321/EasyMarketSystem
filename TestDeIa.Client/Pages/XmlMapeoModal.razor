@@ -24,7 +24,7 @@
             </div>
             <div>
                 <span>Total recibido</span>
-                <strong>@Log.ImporteTotal.ToString("C2")</strong>
+                <strong>@EmMoney.Format(Log.ImporteTotal)</strong>
                 <small>IVA y retenciones sugeridas se calcularan en el flujo de compra.</small>
             </div>
         </div>
@@ -32,28 +32,28 @@
         <div class="form-grid">
             <label>
                 Bodega destino
-                <select class="input-control" @bind="BodegaId">
+                <EmSelect class="input-control" @bind-Value="BodegaId">
                     <option value="@Guid.Empty">Seleccionar bodega...</option>
                     @foreach (var bodega in Bodegas)
                     {
                         <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre</option>
                     }
-                </select>
+                </EmSelect>
             </label>
             <label>
                 Forma de pago compra
-                <select class="input-control" @bind="FormaPagoCompra">
+                <EmSelect class="input-control" @bind-Value="FormaPagoCompra">
                     <option value="4">Credito proveedores</option>
                     <option value="0">Contado efectivo</option>
                     <option value="1">Transferencia bancaria</option>
                     <option value="2">Cheque</option>
                     <option value="3">Tarjeta credito</option>
-                </select>
+                </EmSelect>
             </label>
         </div>
 
         <div class="xml-mapping-table">
-            <table class="data-table">
+            <div class="em-table-scroll"><table class="data-table">
                 <thead>
                     <tr>
                         <th>Item XML</th>
@@ -68,11 +68,11 @@
                             <td>
                                 <strong>@row.CodigoProveedor</strong>
                                 <span>@row.NombreProveedor</span>
-                                <small>Costo sugerido: @row.CostoSugerido.ToString("C4") · IVA @row.TarifaIva.ToString("0.##")%</small>
+                                <small>Costo sugerido: @EmMoney.Format(row.CostoSugerido) · IVA @row.TarifaIva.ToString("0.##")%</small>
                             </td>
                             <td>
                                 <div class="inline-search">
-                                    <input class="input-control" placeholder="Buscar producto interno..." @bind="row.SearchTerm" @bind:event="oninput" />
+                                    <EmInput class="input-control" placeholder="Buscar producto interno..." @bind-Value="row.SearchTerm" UpdateOnInput="true" />
                                     <button class="ghost-button compact" type="button" @onclick="() => SearchProductoAsync(row)">Buscar</button>
                                 </div>
                                 @if (row.Results.Count > 0)
@@ -101,11 +101,11 @@
                                     <div class="new-product-fields">
                                         <label>
                                             Código interno
-                                            <input class="input-control" maxlength="40" @bind="row.CodigoInternoNuevo" />
+                                            <EmInput class="input-control" maxlength="40" @bind-Value="row.CodigoInternoNuevo" />
                                         </label>
                                         <label>
                                             Precio de venta (defínelo; el XML solo informa el costo)
-                                            <input class="input-control" type="number" min="0.01" step="0.01" @bind="row.PrecioVentaNuevo" />
+                                            <EmInput class="input-control" type="number" min="0.01" step="0.01" @bind-Value="row.PrecioVentaNuevo" />
                                         </label>
                                         <small class="create-hint">El costo e IVA se toman del XML; el precio comercial lo defines tú. El stock se ingresará una sola vez en la bodega destino.</small>
                                     </div>
@@ -114,7 +114,7 @@
                         </tr>
                     }
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
         <footer class="modal-actions">

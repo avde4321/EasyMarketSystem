@@ -24,7 +24,4 @@ public sealed class LoginResponse
 
     public string? ErrorMessage { get; set; }
 
-    // Solo se devuelve en el registro inicial; nunca se recupera del hash.
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public string? InitialSupervisorPin { get; set; }
 }

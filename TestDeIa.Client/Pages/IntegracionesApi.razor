@@ -11,16 +11,16 @@
     <header class="module-header"><div><h1>Integraciones API y Webhooks</h1><p>Administra credenciales externas y notificaciones salientes para la empresa activa.</p></div><button class="secondary-action" disabled="@loading" @onclick="LoadAsync">Actualizar</button></header>
     @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
     @if (!string.IsNullOrWhiteSpace(success)) { <div class="success-message">@success</div> }
-    @if (!string.IsNullOrWhiteSpace(oneTimeSecret)) { <div class="alert-message"><strong>Guarda este secreto ahora; no volverá a mostrarse.</strong><div class="one-time-secret"><code>@oneTimeSecret</code></div></div> }
+    @if (!string.IsNullOrWhiteSpace(oneTimeSecret)) { <EmSecurityAlert Title="Guarda este secreto ahora; no volverá a mostrarse."><div class="one-time-secret"><code>@oneTimeSecret</code></div></EmSecurityAlert> }
 
-    <section class="table-card">
+    <EmSectionCollapse Id="integrations-api-keys" Title="Llaves API"><section class="table-card">
         <header class="section-header"><div><h2>API Keys</h2><p>La llave completa solo se muestra al crearla. Revoca inmediatamente cualquier llave expuesta.</p></div></header>
         <EditForm Model="keyForm" OnValidSubmit="CreateKeyAsync">
             <div class="form-grid">
-                <label>Nombre<InputText class="form-control" @bind-Value="keyForm.Nombre" maxlength="100" /></label>
-                <label>Vence el (opcional)<InputDate class="form-control" @bind-Value="keyExpires" /></label>
-                <label class="check-field"><InputCheckbox @bind-Value="allowCatalog" /> Scope catalog:read</label>
-                <label class="check-field"><InputCheckbox @bind-Value="allowOrders" /> Scope orders:write</label>
+                <label>Nombre<EmText class="form-control" @bind-Value="keyForm.Nombre" maxlength="100" /></label>
+                <label>Vence el (opcional)<EmDate class="form-control" @bind-Value="keyExpires" /></label>
+                <label class="check-field"><EmCheckbox @bind-Value="allowCatalog" /> Scope catalog:read</label>
+                <label class="check-field"><EmCheckbox @bind-Value="allowOrders" /> Scope orders:write</label>
             </div>
             <button class="primary-action" disabled="@saving">@(saving ? "Creando…" : "Crear API Key")</button>
         </EditForm>
@@ -28,17 +28,17 @@
         else { <div class="table-responsive"><table class="data-table"><thead><tr><th>Nombre</th><th>Prefijo</th><th>Scopes</th><th>Expira</th><th>Estado</th><th></th></tr></thead><tbody>
             @foreach (var key in keys) { <tr><td>@key.Nombre</td><td><code>@key.PrefijoVisible…</code></td><td>@string.Join(", ", key.Scopes)</td><td>@(key.ExpiraAt?.ToLocalTime().ToString("g") ?? "Sin expiración")</td><td>@(key.IsActive ? "Activa" : "Revocada")</td><td>@if (key.IsActive) { <button class="secondary-action" disabled="@saving" @onclick="() => RevokeKeyAsync(key.Id)">Revocar</button> }</td></tr> }
         </tbody></table></div> }
-    </section>
+    </section></EmSectionCollapse>
 
-    <section class="table-card">
+    <EmSectionCollapse Id="integrations-webhooks" Title="Suscripciones Webhook"><section class="table-card">
         <header class="section-header"><div><h2>Suscripciones Webhook</h2><p>Solo HTTPS. Los secretos se cifran y se presentan una sola vez al guardarlos.</p></div></header>
         <EditForm Model="webhookForm" OnValidSubmit="CreateWebhookAsync">
             <div class="form-grid">
-                <label>Nombre<InputText class="form-control" @bind-Value="webhookForm.Nombre" maxlength="100" /></label>
-                <label>URL destino HTTPS<InputText class="form-control" @bind-Value="webhookForm.UrlDestino" placeholder="https://integrador.example/webhooks/easymarket" /></label>
-                <label>Secreto propio opcional<InputText class="form-control" type="password" autocomplete="new-password" @bind-Value="webhookForm.Secreto" placeholder="Vacío: generar uno automáticamente" /></label>
-                <label class="check-field"><InputCheckbox @bind-Value="subscribeStock" /> Evento stock.changed</label>
-                <label class="check-field"><InputCheckbox @bind-Value="subscribeInvoice" /> Evento invoice.authorized</label>
+                <label>Nombre<EmText class="form-control" @bind-Value="webhookForm.Nombre" maxlength="100" /></label>
+                <label>URL destino HTTPS<EmText class="form-control" @bind-Value="webhookForm.UrlDestino" placeholder="https://integrador.example/webhooks/easymarket" /></label>
+                <label>Secreto propio opcional<EmText class="form-control" type="password" autocomplete="new-password" @bind-Value="webhookForm.Secreto" placeholder="Vacío: generar uno automáticamente" /></label>
+                <label class="check-field"><EmCheckbox @bind-Value="subscribeStock" /> Evento stock.changed</label>
+                <label class="check-field"><EmCheckbox @bind-Value="subscribeInvoice" /> Evento invoice.authorized</label>
             </div>
             <button class="primary-action" disabled="@saving">@(saving ? "Guardando…" : "Crear suscripción")</button>
         </EditForm>
@@ -55,7 +55,7 @@
                 </tbody></table></div> }
             </div>
         }
-    </section>
+    </section></EmSectionCollapse>
 </section>
 
 @code {

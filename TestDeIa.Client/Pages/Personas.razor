@@ -20,13 +20,13 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, nombre, correo, telefono o rol..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, nombre, correo, telefono o rol..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         @if (isLoading)
         {
-            <p><em>Cargando personas...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (personas.Count == 0)
         {
@@ -60,7 +60,7 @@
                                 <td data-label="Correo">@persona.CorreoElectronicoPrincipal</td>
                                 <td data-label="Telefono">@persona.TelefonoCelular</td>
                                 <td data-label="Roles">@(persona.RolesPersona.Count == 0 ? "-" : string.Join(", ", persona.RolesPersona))</td>
-                                <td data-label="Estado"><span class="status-pill">@((persona.IsActive ? "Activa" : "Inactiva"))</span></td>
+                                <td data-label="Estado"><EmBadge Class="status-pill">@((persona.IsActive ? "Activa" : "Inactiva"))</EmBadge></td>
                                 <td data-label="Acciones">
                                     <div class="row-actions">
                                         <button class="ghost-button" @onclick="() => OpenEditModal(persona)">Editar</button>
@@ -136,18 +136,18 @@
                             <div class="form-grid">
                                 <div class="form-field">
                                     <label for="tipoIdentificacionPersona">Tipo identificacion</label>
-                                    <InputSelect id="tipoIdentificacionPersona" class="form-control" @bind-Value="tipoRegistroDocumento">
+                                    <EmFormSelect id="tipoIdentificacionPersona" class="form-control" @bind-Value="tipoRegistroDocumento">
                                         <option value="@TipoRegistroDocumento.Cedula">Cedula</option>
                                         <option value="@TipoRegistroDocumento.Ruc">RUC</option>
                                         <option value="@TipoRegistroDocumento.Pasaporte">Pasaporte</option>
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
                                 <div class="form-field">
                                     <label for="identificacionPersona">Identificacion</label>
-                                    <InputText id="identificacionPersona" class="form-control" @bind-Value="personaNaturalForm.NumeroDocumento" />
+                                    <EmText id="identificacionPersona" class="form-control" @bind-Value="personaNaturalForm.NumeroDocumento" />
                                 </div>
                                 <label class="form-check soft-check identity-check">
-                                    <InputCheckbox class="form-check-input" @bind-Value="EsPersonaJuridica" />
+                                    <EmCheckbox class="form-check-input" @bind-Value="EsPersonaJuridica" />
                                     <span class="form-check-label">Es persona juridica</span>
                                 </label>
                             </div>
@@ -156,27 +156,27 @@
                         <div class="form-grid person-form-pane">
                             <div class="form-field">
                                 <label for="primerNombre">Primer nombre</label>
-                                <InputText id="primerNombre" class="form-control" @bind-Value="personaNaturalForm.PrimerNombre" />
+                                <EmText id="primerNombre" class="form-control" @bind-Value="personaNaturalForm.PrimerNombre" />
                             </div>
                             <div class="form-field">
                                 <label for="segundoNombre">Segundo nombre</label>
-                                <InputText id="segundoNombre" class="form-control" @bind-Value="personaNaturalForm.SegundoNombre" />
+                                <EmText id="segundoNombre" class="form-control" @bind-Value="personaNaturalForm.SegundoNombre" />
                             </div>
                             <div class="form-field">
                                 <label for="primerApellido">Primer apellido</label>
-                                <InputText id="primerApellido" class="form-control" @bind-Value="personaNaturalForm.PrimerApellido" />
+                                <EmText id="primerApellido" class="form-control" @bind-Value="personaNaturalForm.PrimerApellido" />
                             </div>
                             <div class="form-field">
                                 <label for="segundoApellido">Segundo apellido</label>
-                                <InputText id="segundoApellido" class="form-control" @bind-Value="personaNaturalForm.SegundoApellido" />
+                                <EmText id="segundoApellido" class="form-control" @bind-Value="personaNaturalForm.SegundoApellido" />
                             </div>
                             <div class="form-field">
                                 <label for="emailNatural">Email</label>
-                                <InputText id="emailNatural" class="form-control" @bind-Value="personaNaturalForm.Email" />
+                                <EmText id="emailNatural" class="form-control" @bind-Value="personaNaturalForm.Email" />
                             </div>
                             <div class="form-field">
                                 <label for="telefonoNatural">Telefono</label>
-                                <InputText id="telefonoNatural" class="form-control" @bind-Value="personaNaturalForm.Telefono" />
+                                <EmText id="telefonoNatural" class="form-control" @bind-Value="personaNaturalForm.Telefono" />
                             </div>
                             <div class="form-field full">
                                 <label>Ubicacion</label>
@@ -187,7 +187,7 @@
                             </div>
                             <div class="form-field full">
                                 <label for="direccionNatural">Direccion exacta / referencia</label>
-                                <InputTextArea id="direccionNatural" class="form-control" @bind-Value="personaNaturalForm.Direccion" />
+                                <EmTextArea id="direccionNatural" class="form-control" @bind-Value="personaNaturalForm.Direccion" />
                             </div>
                         </div>
                     }
@@ -197,7 +197,7 @@
                             <div class="form-grid">
                                 <div class="form-field">
                                     <label for="rucEmpresa">RUC</label>
-                                    <InputText id="rucEmpresa" class="form-control" @bind-Value="empresaClienteForm.Ruc" />
+                                    <EmText id="rucEmpresa" class="form-control" @bind-Value="empresaClienteForm.Ruc" />
                                     <small class="file-hint">RUC juridico: 13 digitos, tercer digito 9 y termina en 001.</small>
                                 </div>
                             </div>
@@ -206,31 +206,31 @@
                         <div class="form-grid person-form-pane">
                             <div class="form-field full">
                                 <label for="razonSocialEmpresa">Razon social</label>
-                                <InputText id="razonSocialEmpresa" class="form-control" @bind-Value="empresaClienteForm.RazonSocial" />
+                                <EmText id="razonSocialEmpresa" class="form-control" @bind-Value="empresaClienteForm.RazonSocial" />
                             </div>
                             <div class="form-field">
                                 <label for="nombreComercialEmpresa">Nombre comercial</label>
-                                <InputText id="nombreComercialEmpresa" class="form-control" @bind-Value="empresaClienteForm.NombreComercial" />
+                                <EmText id="nombreComercialEmpresa" class="form-control" @bind-Value="empresaClienteForm.NombreComercial" />
                             </div>
                             <div class="form-field">
                                 <label for="representanteLegal">Representante legal</label>
-                                <InputText id="representanteLegal" class="form-control" @bind-Value="empresaClienteForm.RepresentanteLegal" />
+                                <EmText id="representanteLegal" class="form-control" @bind-Value="empresaClienteForm.RepresentanteLegal" />
                             </div>
                             <label class="form-check soft-check">
-                                <InputCheckbox class="form-check-input" @bind-Value="empresaClienteForm.ObligadoLlevarContabilidad" />
+                                <EmCheckbox class="form-check-input" @bind-Value="empresaClienteForm.ObligadoLlevarContabilidad" />
                                 <span class="form-check-label">Obligado a llevar contabilidad</span>
                             </label>
                             <div class="form-field">
                                 <label for="contribuyenteEspecial">Contribuyente especial</label>
-                                <InputText id="contribuyenteEspecial" class="form-control" @bind-Value="empresaClienteForm.ContribuyenteEspecial" />
+                                <EmText id="contribuyenteEspecial" class="form-control" @bind-Value="empresaClienteForm.ContribuyenteEspecial" />
                             </div>
                             <div class="form-field">
                                 <label for="emailEmpresa">Email facturacion</label>
-                                <InputText id="emailEmpresa" class="form-control" @bind-Value="empresaClienteForm.EmailFacturacion" />
+                                <EmText id="emailEmpresa" class="form-control" @bind-Value="empresaClienteForm.EmailFacturacion" />
                             </div>
                             <div class="form-field">
                                 <label for="telefonoEmpresa">Telefono</label>
-                                <InputText id="telefonoEmpresa" class="form-control" @bind-Value="empresaClienteForm.Telefono" />
+                                <EmText id="telefonoEmpresa" class="form-control" @bind-Value="empresaClienteForm.Telefono" />
                             </div>
                             <div class="form-field full">
                                 <label>Ubicacion</label>
@@ -241,13 +241,13 @@
                             </div>
                             <div class="form-field full">
                                 <label for="direccionEmpresa">Direccion matriz exacta / referencia</label>
-                                <InputTextArea id="direccionEmpresa" class="form-control" @bind-Value="empresaClienteForm.DireccionMatriz" />
+                                <EmTextArea id="direccionEmpresa" class="form-control" @bind-Value="empresaClienteForm.DireccionMatriz" />
                             </div>
                         </div>
                     }
 
                     <label class="form-check soft-check">
-                        <InputCheckbox class="form-check-input" @bind-Value="personaRequest.IsActive" />
+                        <EmCheckbox class="form-check-input" @bind-Value="personaRequest.IsActive" />
                         <span class="form-check-label">Activo</span>
                     </label>
                 }
@@ -257,11 +257,19 @@
                     @if (registroCrudTipo is not null)
                     {
                         <button class="primary-action" type="submit" disabled="@isSaving">
-                            @(isSaving ? "Guardando..." : "Guardar")
+                            @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }
                         </button>
                     }
                 </footer>
             </EditForm>
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

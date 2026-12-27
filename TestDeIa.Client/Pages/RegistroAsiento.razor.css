@@ -23,8 +23,8 @@
     margin-top: 0.4rem;
 }
 
-.pastel-entry-table select,
-.pastel-entry-table input {
+.pastel-entry-table ::deep select,
+.pastel-entry-table ::deep input {
     min-width: 0;
 }
 

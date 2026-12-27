@@ -30,23 +30,23 @@
             <label>
                 Cliente
                 <div class="inline-search">
-                    <input class="input-control" placeholder="Buscar cliente..." @bind="clienteTerm" @bind:event="oninput" />
+                    <EmInput class="input-control" placeholder="Buscar cliente..." @bind-Value="clienteTerm" UpdateOnInput="true" />
                     <button class="ghost-button" type="button" @onclick="SearchClientesAsync">Buscar</button>
                 </div>
             </label>
             <label>
                 Bodega
-                <select class="input-control" @bind="request.BodegaId">
+                <EmSelect class="input-control" @bind-Value="request.BodegaId">
                     <option value="@Guid.Empty">Seleccionar bodega...</option>
                     @foreach (var bodega in bodegas)
                     {
                         <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre</option>
                     }
-                </select>
+                </EmSelect>
             </label>
             <label>
                 Vencimiento
-                <input class="input-control" type="date" value="@fechaVencimientoText" @onchange="OnFechaVencimientoChanged" />
+                <EmInput TValue="string" class="input-control" type="date" value="@fechaVencimientoText" @onchange="OnFechaVencimientoChanged" />
             </label>
         </div>
 
@@ -71,7 +71,7 @@
                 <h2>Detalle de la cotizacion</h2>
             </div>
             <div class="inline-search product-search">
-                <input class="input-control" placeholder="F2 buscar producto..." @bind="productoTerm" @bind:event="oninput" />
+                <EmInput class="input-control" placeholder="F2 buscar producto..." @bind-Value="productoTerm" UpdateOnInput="true" />
                 <button class="primary-action" type="button" @onclick="SearchProductosAsync">Buscar</button>
             </div>
         </div>
@@ -91,7 +91,7 @@
             </div>
         }
 
-        <table class="data-table detail-table">
+        <div class="em-table-scroll"><table class="data-table detail-table">
             <thead>
                 <tr>
                     <th>Producto</th>
@@ -114,17 +114,17 @@
                     {
                         <tr>
                             <td><strong>@linea.ProductoNombre</strong><br /><span>@linea.ProductoCodigo</span></td>
-                            <td><input class="input-control small" type="number" min="0.01" step="0.01" @bind="linea.Cantidad" @bind:after="CalculateTotals" /></td>
-                            <td><input class="input-control small" type="number" min="0" step="0.01" @bind="linea.PrecioUnitario" @bind:after="CalculateTotals" /></td>
-                            <td><input class="input-control small" type="number" min="0" step="0.01" @bind="linea.Descuento" @bind:after="CalculateTotals" /></td>
-                            <td><input class="input-control small" type="number" min="0" step="0.01" @bind="linea.TarifaIVA" @bind:after="CalculateTotals" /></td>
+                            <td><EmInput class="input-control small" type="number" min="0.01" step="0.01" @bind-Value="linea.Cantidad" @bind-Value:after="CalculateTotals" /></td>
+                            <td><EmInput class="input-control small" type="number" min="0" step="0.01" @bind-Value="linea.PrecioUnitario" @bind-Value:after="CalculateTotals" /></td>
+                            <td><EmInput class="input-control small" type="number" min="0" step="0.01" @bind-Value="linea.Descuento" @bind-Value:after="CalculateTotals" /></td>
+                            <td><EmInput class="input-control small" type="number" min="0" step="0.01" @bind-Value="linea.TarifaIVA" @bind-Value:after="CalculateTotals" /></td>
                             <td>@Money(linea.Subtotal + linea.ValorIVA)</td>
                             <td><button class="danger-button compact" type="button" @onclick="() => RemoveLinea(linea)">Quitar</button></td>
                         </tr>
                     }
                 }
             </tbody>
-        </table>
+        </table></div>
     </div>
 
     <div class="totals-card">
@@ -137,7 +137,7 @@
             <span>Descuento <strong>@Money(request.DescuentoTotal)</strong></span>
             <span>IVA <strong>@Money(request.SubtotalIVA)</strong></span>
             <span class="grand-total">Total <strong>@Money(request.Total)</strong></span>
-            <button class="primary-action" type="button" @onclick="SaveAsync" disabled="@isSaving">@(isSaving ? "Guardando..." : "Guardar proforma (F9)")</button>
+            <button class="primary-action" type="button" @onclick="SaveAsync" disabled="@isSaving">@if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar proforma (F9)</span> }</button>
         </div>
     </div>
 </section>
@@ -334,7 +334,7 @@
 
     private void Back() => NavigationManager.NavigateTo("/proformas");
 
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
 
     private void OnFechaVencimientoChanged(ChangeEventArgs args)
     {

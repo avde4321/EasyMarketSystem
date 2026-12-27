@@ -1,30 +1,35 @@
 @using TestDeIa.Client.Services.Security
 @using TestDeIa.Shared.Requests.Auditoria
 @using TestDeIa.Shared.Responses.Auditoria
+@using TestDeIa.Shared.Security
 @inject ForensicAuditApiClient Api
+@implements IDisposable
 
 @if (IsOpen)
 {
     <div class="modal-backdrop" role="presentation">
         <section class="modal-card narrow" role="dialog" aria-modal="true" aria-labelledby="supervisor-pin-title">
             <header class="modal-header"><div><h2 id="supervisor-pin-title">Autorización de supervisor</h2><p>@(string.IsNullOrWhiteSpace(Description) ? "Selecciona un supervisor y confirma su PIN." : Description)</p></div>
-                <button type="button" class="secondary-action" @onclick="OnCancel">Cerrar</button></header>
+                <button type="button" class="secondary-action" @onclick="OnCancel" aria-label="Cerrar"><EmIcon Name="close" /></button></header>
             @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert-message">@error</div> }
             <EditForm Model="this" OnValidSubmit="ConfirmAsync">
-                <label>Supervisor
-                    <InputSelect class="form-control" @bind-Value="supervisorId" disabled="@loadingList">
-                        <option value="">Selecciona un supervisor</option>
-                        @foreach (var supervisor in supervisors) { <option value="@supervisor.Id">@supervisor.Nombre</option> }
-                    </InputSelect>
+                <EmBadge>@Purpose</EmBadge>
+                <label>Autorización del supervisor
+                    <EmSelect class="form-control" @bind-Value="pinId" disabled="@loadingList">
+                        <option value="">Selecciona una autorización</option>
+                        @foreach (var grant in grants) { <option value="@grant.Id">@grant.SupervisorName · vence @grant.ExpiresAt.ToLocalTime().ToString("g")</option> }
+                    </EmSelect>
                 </label>
-                @if (loadingList) { <p>Cargando usuarios autorizados…</p> }
-                else if (supervisors.Count == 0 && error is null)
+                @if (Selected is { } selected) { <EmBadge>@(selected.ExpiresAt > DateTimeOffset.UtcNow ? "Vigente" : "Expirado")</EmBadge><span> · @Remaining(selected.ExpiresAt)</span> }
+                @if (loadingList) { <EmSkeleton Kind="form" /> }
+                else if (grants.Count == 0 && error is null)
                 {
-                    <p>No hay usuarios habilitados. En Seguridad → Usuarios, configura el PIN de autorización de un usuario con permiso para aprobar acciones.</p>
+                    <EmSecurityAlert Title="Sin autorización vigente">Un supervisor debe generar un PIN para esta acción y para tu usuario en Auditoría forense.</EmSecurityAlert>
+                    <a href="/seguridad/pines-contextuales" target="_blank" rel="noopener">Gestionar PIN contextuales</a>
                 }
-                <label>PIN<InputText class="form-control" type="password" inputmode="numeric" autocomplete="off" @bind-Value="pin" /></label>
+                <label>PIN<EmText class="form-control" type="password" inputmode="numeric" autocomplete="off" @bind-Value="pin" /></label>
                 <div class="modal-actions"><button type="button" class="secondary-action" @onclick="OnCancel">Cancelar</button>
-                    <button type="submit" class="primary-action" disabled="@(loading || loadingList || supervisors.Count == 0)">@(loading ? "Validando…" : "Autorizar")</button></div>
+                    <button type="submit" class="primary-action" disabled="@(loading || loadingList || Selected is null || Selected.ExpiresAt <= DateTimeOffset.UtcNow)">@(loading ? "Validando…" : "Autorizar")</button></div>
             </EditForm>
         </section>
     </div>
@@ -32,41 +37,47 @@
 
 @code {
     [Parameter] public bool IsOpen { get; set; }
+    [Parameter, EditorRequired] public string Purpose { get; set; } = "";
     [Parameter] public string? Description { get; set; }
     [Parameter] public EventCallback<AutorizarAccionRequest> OnAuthorized { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    private List<SupervisorResponse> supervisors = [];
-    private string? supervisorId;
+    private List<ContextualPinResponse> grants = [];
+    private string? pinId;
+    private ContextualPinResponse? Selected => Guid.TryParse(pinId, out var id) ? grants.FirstOrDefault(x => x.Id == id) : null;
+    private static string Remaining(DateTimeOffset expiry) => $"{Math.Max(0, (int)Math.Ceiling((expiry - DateTimeOffset.UtcNow).TotalMinutes))} min restantes";
     private string pin = string.Empty;
     private bool loading;
     private bool wasOpen;
     private bool loadingList;
     private int loadVersion;
     private string? error;
+    private System.Threading.Timer? timer;
 
     protected override async Task OnParametersSetAsync()
     {
         if (!IsOpen)
         {
+            timer?.Dispose(); timer = null;
             if (wasOpen) loadVersion++;
             wasOpen = false;
             loadingList = false;
-            supervisors = [];
-            supervisorId = null;
+            grants = [];
+            pinId = null;
             pin = string.Empty;
             error = null;
             return;
         }
         if (wasOpen) return;
         wasOpen = true;
+        timer = new System.Threading.Timer(_ => { _ = InvokeAsync(StateHasChanged); }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         var version = ++loadVersion;
         loadingList = true;
         error = null;
         try
         {
-            var result = (await Api.GetSupervisorsAsync()).ToList();
-            if (version == loadVersion) supervisors = result;
+            var result = (await Api.GetContextualPinsAsync(Purpose)).ToList();
+            if (version == loadVersion) grants = result;
         }
         catch (Exception)
         {
@@ -78,16 +89,16 @@
     private async Task ConfirmAsync()
     {
         error = null;
-        if (!Guid.TryParse(supervisorId, out var id)) { error = "Selecciona un supervisor."; return; }
+        if (Selected is not { } grant || grant.ExpiresAt <= DateTimeOffset.UtcNow) { error = "Selecciona una autorización vigente."; return; }
         loading = true;
         try
         {
-            var request = new AutorizarAccionRequest { SupervisorUsuarioId = id, Pin = pin };
-            await Api.ValidatePinAsync(request);
+            var request = new AutorizarAccionRequest { PinId = grant.Id, SupervisorUsuarioId = grant.SupervisorId, Pin = pin };
             pin = string.Empty;
             await OnAuthorized.InvokeAsync(request);
         }
         catch (Exception) { error = "No se pudo validar el PIN. Verifica el código y los permisos del supervisor."; }
         finally { loading = false; }
     }
+    public void Dispose() => timer?.Dispose();
 }

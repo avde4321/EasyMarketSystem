@@ -112,11 +112,6 @@ public sealed class ReporteriaGerencialController(
         var fechaInicio = (desde ?? new DateTime(today.Year, today.Month, 1)).Date;
         var fechaFin = (hasta ?? today).Date;
 
-        if (fechaFin < fechaInicio)
-        {
-            (fechaInicio, fechaFin) = (fechaFin, fechaInicio);
-        }
-
         return (fechaInicio, fechaFin);
     }
 }

@@ -37,7 +37,7 @@
 
             @if (isLoading)
             {
-                <section class="subscription-panel"><p role="status">Cargando planes y estado de la suscripción…</p></section>
+                <section class="subscription-panel"><EmSkeleton Kind="card" /></section>
             }
             else if (plans.Count == 0)
             {
@@ -83,9 +83,9 @@
                     {
                         <div class="advance-period">
                             <label for="advance-months">Meses a prepagar</label>
-                            <InputSelect id="advance-months" class="form-control" @bind-Value="periodMonths" disabled="@(HasPending || isSending)">
+                            <EmFormSelect id="advance-months" class="form-control" @bind-Value="periodMonths" disabled="@(HasPending || isSending)">
                                 @for (var month = 1; month <= 12; month++) { <option value="@month">@month mes(es)</option> }
-                            </InputSelect>
+                            </EmFormSelect>
                         </div>
                     }
                     <p class="small-note">Los pagos son por transferencia bancaria y requieren revisión administrativa. Esta pantalla no realiza cobros automáticos con tarjeta.</p>
@@ -147,21 +147,21 @@
                 <section class="modal-card billing-modal" role="dialog" aria-modal="true" aria-labelledby="plan-transfer-title" tabindex="-1" @ref="modalElement" @onkeydown="OnModalKeyDown">
                     <header class="modal-header"><div><span class="page-kicker">@(mode == RequestMode.AdvancePayment ? "Prepago" : "Cambio de plan")</span><h2 id="plan-transfer-title">Registrar transferencia</h2>
                         <p>@selectedPlan.Nombre · @periodMonths mes(es) · @Money(SelectedTotal)</p></div>
-                        <button class="icon-button" type="button" aria-label="Cerrar" @onclick="CloseTransfer" disabled="@isSending">×</button></header>
+                        <button class="icon-button" type="button" aria-label="Cerrar" @onclick="CloseTransfer" disabled="@isSending"><EmIcon Name="close" /></button></header>
                     <p>Ingresa los datos del pago ya realizado. La solicitud quedará pendiente y no cambiará tu plan hasta que se verifique la acreditación.</p>
                     <EditForm Model="transfer" OnValidSubmit="SubmitTransferAsync">
                         <DataAnnotationsValidator /><ValidationSummary />
                         <fieldset disabled="@isSending">
                             <label class="form-field" for="plan-reference"><span>Referencia del comprobante</span>
-                                <InputText id="plan-reference" class="form-control" maxlength="200" @bind-Value="transfer.ComprobanteReferencia" />
+                                <EmText id="plan-reference" class="form-control" maxlength="200" @bind-Value="transfer.ComprobanteReferencia" />
                                 <ValidationMessage For="@(() => transfer.ComprobanteReferencia)" />
                             </label>
                             <label class="form-field" for="plan-payment-date"><span>Fecha del pago</span>
-                                <InputDate id="plan-payment-date" class="form-control" max="@TodayEcuador.ToString("yyyy-MM-dd")" @bind-Value="transfer.FechaPago" />
+                                <EmDate id="plan-payment-date" class="form-control" max="@TodayEcuador.ToString("yyyy-MM-dd")" @bind-Value="transfer.FechaPago" />
                                 <ValidationMessage For="@(() => transfer.FechaPago)" />
                             </label>
                             <label class="form-field" for="plan-observations"><span>Observaciones (opcional)</span>
-                                <InputTextArea id="plan-observations" class="form-control" maxlength="2000" @bind-Value="transfer.Observaciones" />
+                                <EmTextArea id="plan-observations" class="form-control" maxlength="2000" @bind-Value="transfer.Observaciones" />
                             </label>
                         </fieldset>
                         @if (!string.IsNullOrWhiteSpace(transferError)) { <div class="alert-message" role="alert">@transferError</div> }

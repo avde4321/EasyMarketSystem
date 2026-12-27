@@ -1,0 +1,81 @@
+@using System.Net.Http.Json
+@using TestDeIa.Shared.Responses.Onboarding
+@inject HttpClient Http
+
+@if (state is not null && (AlwaysShow || (!state.OmitidoTemporalmente && !state.Completado)))
+{
+    <section class="onboarding-guide" aria-labelledby="onboarding-title">
+        <div class="guide-heading">
+            <div><span class="guide-kicker">Tu empresa</span><h2 id="onboarding-title">Puesta en marcha</h2>
+                <p>Te acompañamos a preparar tu empresa. Puedes avanzar a tu ritmo.</p></div>
+            @if (!state.Completado)
+            {
+                <button class="guide-secondary" disabled="@busy" @onclick="() => SetVisibilityAsync(!state.OmitidoTemporalmente)">
+                    @(state.OmitidoTemporalmente ? "Reactivar guía" : "Continuar más tarde")
+                </button>
+            }
+        </div>
+        <div class="guide-progress"><span>¡Buen comienzo! Ya tienes @state.PasosListos de @state.Pasos.Count pasos listos.</span>
+            <progress value="@state.PasosListos" max="@state.Pasos.Count" aria-label="Progreso de configuración"></progress></div>
+        @if (state.Completado)
+        {
+            <p role="status">¡Todo listo para tu primera factura! Puedes volver a consultar los pasos cuando quieras.</p>
+        }
+        @if (error is not null) { <p role="alert">@error</p> }
+        <div class="guide-steps">
+            @foreach (var step in state.Pasos)
+            {
+                <article class="guide-step">
+                    <span class="guide-status">@(step.Completado ? "✓ Listo · " : "")@(step.EsOpcional ? "Opcional" : "Esencial para facturar")</span>
+                    <h3>@step.Titulo</h3><p>@step.Descripcion</p><p>@step.MensajeEstado</p>
+                    <button class="guide-secondary" disabled="@busy" @onclick="() => OpenAsync(step)">@(step.Completado ? "Consultar" : "Configurar")</button>
+                </article>
+            }
+        </div>
+    </section>
+}
+else if (AlwaysShow && error is not null)
+{
+    <p role="alert">@error</p><button class="guide-secondary" @onclick="LoadAsync">Reintentar</button>
+}
+
+@code {
+    [Parameter] public bool AlwaysShow { get; set; }
+    private OnboardingEstadoDto? state;
+    private string? error;
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { state = await Http.GetFromJsonAsync<OnboardingEstadoDto>("api/onboarding/estado"); error = null; }
+        catch (HttpRequestException) { error = "No se pudo consultar la guía. Puedes intentarlo nuevamente."; }
+        catch (System.Text.Json.JsonException) { error = "No se pudo leer el estado de la guía."; }
+    }
+
+    private async Task SetVisibilityAsync(bool postpone)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            using var response = await Http.PostAsync("api/onboarding/" + (postpone ? "posponer" : "reactivar"), null);
+            response.EnsureSuccessStatusCode();
+            await LoadAsync();
+        }
+        catch (HttpRequestException) { error = "No se pudo cambiar la visibilidad de la guía."; }
+        finally { busy = false; }
+    }
+
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    private async Task OpenAsync(OnboardingPasoDto step)
+    {
+        if (busy) return;
+        busy = true;
+        try { using var response = await Http.PostAsync("api/onboarding/visto/" + step.Codigo, null); }
+        catch (HttpRequestException) { /* La navegación no depende del registro de vista. */ }
+        finally { busy = false; }
+        Navigation.NavigateTo(step.RutaDestino);
+    }
+}

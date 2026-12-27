@@ -24,11 +24,11 @@
                     <EditForm Model="configForm" OnValidSubmit="SaveConfigurationAsync">
                         <div class="form-grid">
                             <label>Descuento permitido sin autorización (%)
-                                <InputNumber class="form-control" @bind-Value="configForm.DescuentoMaximoSinAprobacion" min="0" max="100" />
+                                <EmNumber class="form-control" @bind-Value="configForm.DescuentoMaximoSinAprobacion" min="0" max="100" />
                             </label>
-                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaCambioPrecio" /> PIN para cambio de precio</label>
-                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAjusteInventario" /> PIN para ajuste de inventario</label>
-                            <label class="check-field"><InputCheckbox @bind-Value="configForm.RequerirPinParaAnulacion" /> PIN para anulaciones</label>
+                            <label class="check-field"><EmCheckbox @bind-Value="configForm.RequerirPinParaCambioPrecio" /> PIN para cambio de precio</label>
+                            <label class="check-field"><EmCheckbox @bind-Value="configForm.RequerirPinParaAjusteInventario" /> PIN para ajuste de inventario</label>
+                            <label class="check-field"><EmCheckbox @bind-Value="configForm.RequerirPinParaAnulacion" /> PIN para anulaciones</label>
                         </div>
                         <div class="audit-form-actions"><button type="submit" class="primary-action" disabled="@saving">Guardar parámetros</button></div>
                     </EditForm>
@@ -40,21 +40,7 @@
             </AuthorizeView>
             <AuthorizeView Policy="@SecurityPolicyNames.SeguridadAprobarAcciones" Context="pinAuth">
                 <Authorized>
-                    @if (!configuration.TienePinSupervisor)
-                    {
-                        <button type="button" class="secondary-action" disabled="@savingPin" @onclick="GeneratePinAsync">Generar mi PIN de supervisor</button>
-                    }
-                    @if (generatedPin is not null)
-                    {
-                        <p role="status">Tu PIN es <strong>@generatedPin</strong>. Guárdalo ahora; no se podrá consultar de nuevo.</p>
-                        <button type="button" class="ghost-button" @onclick="() => generatedPin = null">Ocultar PIN</button>
-                    }
-                    <form @onsubmit="SavePinAsync" @onsubmit:preventDefault class="pin-setup-form">
-                        <label>Tu PIN de supervisor (6–12 dígitos)
-                            <InputText class="form-control" type="password" inputmode="numeric" autocomplete="new-password" @bind-Value="newPin" />
-                        </label>
-                        <button type="submit" class="secondary-action" disabled="@savingPin">@(configuration.TienePinSupervisor ? "Actualizar PIN" : "Guardar PIN")</button>
-                    </form>
+                    <a class="secondary-action" href="/seguridad/pines-contextuales">Gestionar PIN contextuales</a>
                 </Authorized>
             </AuthorizeView>
         }
@@ -62,23 +48,23 @@
 
     <section class="table-card">
         <header class="section-header"><div><h2>Eventos de auditoría</h2><p>Consulta de solo lectura, limitada a la empresa activa.</p></div></header>
-        <form class="audit-filter-form" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(actionFilter) ? 1 : 0) + (!string.IsNullOrWhiteSpace(entityFilter) ? 1 : 0) + (!string.IsNullOrWhiteSpace(documentFilter) ? 1 : 0) + (!string.IsNullOrWhiteSpace(userFilter) ? 1 : 0) + (!string.IsNullOrWhiteSpace(detailFilter) ? 1 : 0) + (!Equals(fromDate, null) ? 1 : 0) + (!Equals(toDate, null) ? 1 : 0))" OnClear="ClearEmFilters0"><form class="audit-filter-form" @onsubmit="ApplyFiltersAsync" @onsubmit:preventDefault>
             <div class="audit-filter-fields">
-                <label>Acción exacta <input class="form-control" @bind="actionFilter" /></label>
-                <label>Entidad exacta <input class="form-control" @bind="entityFilter" /></label>
-                <label>ID del documento o registro <input class="form-control" @bind="documentFilter" /></label>
-                <label>ID del ejecutor o autorizador <input class="form-control" @bind="userFilter" /></label>
-                <label>Texto en detalle o motivo <input class="form-control" maxlength="200" @bind="detailFilter" /></label>
-                <label>Desde <input class="form-control" type="date" @bind="fromDate" /></label>
-                <label>Hasta <input class="form-control" type="date" @bind="toDate" /></label>
+                <label>Acción exacta <EmInput class="form-control" @bind-Value="actionFilter" /></label>
+                <label>Entidad exacta <EmInput class="form-control" @bind-Value="entityFilter" /></label>
+                <label>ID del documento o registro <EmInput class="form-control" @bind-Value="documentFilter" /></label>
+                <label>ID del ejecutor o autorizador <EmInput class="form-control" @bind-Value="userFilter" /></label>
+                <label>Texto en detalle o motivo <EmInput class="form-control" maxlength="200" @bind-Value="detailFilter" /></label>
+                <label>Desde <EmInput class="form-control" type="date" @bind-Value="fromDate" /></label>
+                <label>Hasta <EmInput class="form-control" type="date" @bind-Value="toDate" /></label>
             </div>
             <div class="audit-form-actions">
                 <button type="submit" class="secondary-action" disabled="@loading">Filtrar</button>
-                <button type="button" class="ghost-button" disabled="@loading" @onclick="ClearFiltersAsync">Limpiar</button>
             </div>
-        </form>
+            <EmTemporalRange Start="@fromDate" End="@toDate" Policy="ForensicAudit.GetAudit" />
+        </form></EmFilterDrawer>
         @if (auditError is not null) { <p class="alert-message" role="alert">@auditError</p> }
-        @if (loading) { <div class="empty-state" role="status">Cargando bitácora…</div> }
+        @if (loading) { <EmSkeleton Kind="card" /> }
         else if (auditError is null && records.Count == 0) { <div class="empty-state">No hay eventos que coincidan con el filtro.</div> }
         else if (auditError is null)
         {
@@ -107,14 +93,13 @@
     private AuditoriaConfiguracionResponse? configuration;
     private AuditoriaConfiguracionRequest configForm = new();
     private List<AuditoriaForenseResponse> records = [];
-    private string newPin = "", actionFilter = "", entityFilter = "";
+    private string actionFilter = "", entityFilter = "";
     private string appliedAction = "", appliedEntity = "";
     private string documentFilter = "", userFilter = "", detailFilter = "";
     private string appliedDocument = "", appliedUser = "", appliedDetail = "";
     private string? configError, configNotice, auditError;
     private DateTime? fromDate, toDate, appliedFrom, appliedTo;
-    private bool loading, saving, savingPin, hasNext;
-    private string? generatedPin;
+    private bool loading, saving, hasNext;
     private int page;
 
     protected override Task OnInitializedAsync() => RefreshAsync();
@@ -193,23 +178,20 @@
         finally { saving = false; }
     }
 
-    private async Task GeneratePinAsync()
-    {
-        savingPin = true; configError = configNotice = null;
-        try { generatedPin = await Api.GeneratePinAsync(lifetime.Token); await LoadConfigurationAsync(); }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (HttpRequestException) { configError = "No se pudo generar el PIN. Revisa tus permisos o si ya existe uno."; }
-        finally { savingPin = false; }
-    }
-
-    private async Task SavePinAsync()
-    {
-        savingPin = true; configError = configNotice = null;
-        try { await Api.SetPinAsync(newPin, lifetime.Token); configNotice = "PIN guardado."; await LoadConfigurationAsync(); }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (HttpRequestException) { configError = "No se pudo guardar el PIN. Verifica el formato y tus permisos."; }
-        finally { newPin = ""; savingPin = false; }
-    }
 
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        actionFilter = string.Empty;
+        entityFilter = string.Empty;
+        documentFilter = string.Empty;
+        userFilter = string.Empty;
+        detailFilter = string.Empty;
+        fromDate = null;
+        toDate = null;
+        await ApplyFiltersAsync();
+    }
 }

@@ -20,16 +20,16 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por usuario, persona, identificacion, correo o rol..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por usuario, persona, identificacion, correo o rol..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         <div class="soft-info-message compact-message">
             El perfil controla roles efectivos, bloqueo de acceso y trazabilidad por empresa activa.
         </div>
         @if (isLoading)
         {
-            <p><em>Cargando usuarios...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (users.Count == 0)
         {
@@ -156,9 +156,9 @@
                         </div>
 
                         <div class="lookup-search-row">
-                            <InputText class="form-control search-control" @bind-Value="personaSearchTerm" placeholder="Buscar por identificacion, nombre, correo, telefono o rol..." />
+                            <EmText class="form-control search-control" @bind-Value="personaSearchTerm" placeholder="Buscar por identificacion, nombre, correo, telefono o rol..." />
                             <button class="secondary-action" type="button" @onclick="SearchPersonasForUserAsync" disabled="@isSearchingPersonas">
-                                @(isSearchingPersonas ? "Buscando..." : "Buscar")
+                                @if (isSearchingPersonas) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                             </button>
                         </div>
 
@@ -243,7 +243,7 @@
                         {
                             <div class="form-field">
                                 <label>Tipo identificacion</label>
-                                <InputSelect class="form-control" @bind-Value="userRequest.TipoIdentificacion" disabled="@editingLegacyIdentity">
+                                <EmFormSelect class="form-control" @bind-Value="userRequest.TipoIdentificacion" disabled="@editingLegacyIdentity">
                                     @if (editingUserId.HasValue && editingInternalIdentity)
                                     {
                                         <option value="00">Identidad interna (provisional)</option>
@@ -252,7 +252,7 @@
                                     {
                                         <option value="@item.Codigo">@item.Nombre</option>
                                     }
-                                </InputSelect>
+                                </EmFormSelect>
                             </div>
 
                             <div class="form-field">
@@ -262,9 +262,9 @@
                                     <small>Identidad interna de registro. Puedes conservarla o seleccionar un documento válido.</small>
                                 }
                                 <div class="input-action-row">
-                                    <InputText class="form-control" @bind-Value="userRequest.Identificacion" disabled="@editingLegacyIdentity" />
+                                    <EmText class="form-control" @bind-Value="userRequest.Identificacion" disabled="@editingLegacyIdentity" />
                                     <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@(isSearchingPersona || editingLegacyIdentity)">
-                                        @(isSearchingPersona ? "Buscando..." : "Buscar")
+                                        @if (isSearchingPersona) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                                     </button>
                                 </div>
                                 <ValidationMessage For="@(() => userRequest.Identificacion)" />
@@ -272,42 +272,42 @@
 
                             <div class="form-field">
                                 <label>Nombres</label>
-                                <InputText class="form-control" @bind-Value="userRequest.Nombres" />
+                                <EmText class="form-control" @bind-Value="userRequest.Nombres" />
                                 <ValidationMessage For="@(() => userRequest.Nombres)" />
                             </div>
 
                             <div class="form-field">
                                 <label>Apellidos</label>
-                                <InputText class="form-control" @bind-Value="userRequest.Apellidos" />
+                                <EmText class="form-control" @bind-Value="userRequest.Apellidos" />
                                 <ValidationMessage For="@(() => userRequest.Apellidos)" />
                             </div>
 
                             <div class="form-field">
                                 <label>Correo</label>
-                                <InputText class="form-control" @bind-Value="userRequest.Email" />
+                                <EmText class="form-control" @bind-Value="userRequest.Email" />
                                 <ValidationMessage For="@(() => userRequest.Email)" />
                             </div>
 
                             <div class="form-field">
                                 <label>Celular</label>
-                                <InputText class="form-control" @bind-Value="userRequest.Telefono" />
+                                <EmText class="form-control" @bind-Value="userRequest.Telefono" />
                             </div>
 
                             <div class="form-field full">
                                 <label>Direccion</label>
-                                <InputTextArea class="form-control" @bind-Value="userRequest.Direccion" />
+                                <EmTextArea class="form-control" @bind-Value="userRequest.Direccion" />
                             </div>
                         }
 
                         <div class="form-field">
                             <label>Usuario</label>
-                            <InputText class="form-control" @bind-Value="userRequest.UserName" />
+                            <EmText class="form-control" @bind-Value="userRequest.UserName" />
                             <ValidationMessage For="@(() => userRequest.UserName)" />
                         </div>
 
                         <div class="form-field">
                             <label>Clave @(editingUserId.HasValue ? "(opcional)" : string.Empty)</label>
-                            <InputText class="form-control" type="password" @bind-Value="userRequest.Password" />
+                            <EmText class="form-control" type="password" @bind-Value="userRequest.Password" />
                         </div>
 
                         <div class="form-field full">
@@ -316,17 +316,13 @@
                                 @foreach (var role in roles)
                                 {
                                     <label class="form-check soft-check">
-                                        <input class="form-check-input" type="checkbox" checked="@selectedRoles.Contains(role.Name)" @onchange="args => ToggleRole(role.Name, args.Value)" />
+                                        <EmInput TValue="string" class="form-check-input" type="checkbox" checked="@selectedRoles.Contains(role.Name)" @onchange="args => ToggleRole(role.Name, args.Value)" />
                                         <span class="form-check-label">@role.Name</span>
                                     </label>
                                 }
                             </div>
                         </div>
 
-                            @if (CanConfigureSupervisorPin(selectedRoles))
-                        {
-                            <SupervisorPinField @bind-Value="userRequest.SupervisorPin" />
-                        }
 
                         @if (RequiresPuntosEmision)
                         {
@@ -344,7 +340,7 @@
                                         @foreach (var punto in puntosEmisionDisponibles)
                                         {
                                             <label class="form-check soft-check">
-                                                <input class="form-check-input" type="checkbox" checked="@selectedPuntoEmisionIds.Contains(punto.Id)" @onchange="args => TogglePuntoEmision(punto.Id, args.Value)" />
+                                                <EmInput TValue="string" class="form-check-input" type="checkbox" checked="@selectedPuntoEmisionIds.Contains(punto.Id)" @onchange="args => TogglePuntoEmision(punto.Id, args.Value)" />
                                                 <span class="form-check-label">@punto.DisplayName</span>
                                             </label>
                                         }
@@ -356,17 +352,17 @@
                     </div>
 
                     <label class="form-check soft-check">
-                        <InputCheckbox class="form-check-input" @bind-Value="userRequest.IsActive" />
+                        <EmCheckbox class="form-check-input" @bind-Value="userRequest.IsActive" />
                         <span class="form-check-label">Usuario activo</span>
                     </label>
                 }
 
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     @if (editingUserId.HasValue || selectedPersonaForUser is not null || isManualUserEntry)
                     {
                         <button class="primary-action" type="submit" disabled="@isSaving">
-                            @(isSaving ? "Guardando..." : "Guardar")
+                            @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }
                         </button>
                     }
                 </footer>
@@ -393,14 +389,14 @@
 
                 <div class="form-field">
                     <label>Clave temporal</label>
-                    <InputText class="form-control" type="password" @bind-Value="resetPasswordRequest.TemporaryPassword" />
+                    <EmText class="form-control" type="password" @bind-Value="resetPasswordRequest.TemporaryPassword" />
                     <ValidationMessage For="@(() => resetPasswordRequest.TemporaryPassword)" />
                 </div>
 
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseResetModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseResetModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@isResettingPassword">
-                        @(isResettingPassword ? "Guardando..." : "Confirmar")
+                        @if (isResettingPassword) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Confirmar</span> }
                     </button>
                 </footer>
             </EditForm>
@@ -422,9 +418,9 @@
             </div>
 
             <footer class="modal-actions">
-                <button class="secondary-action" type="button" @onclick="CloseStateModal">Cerrar</button>
+                <button class="secondary-action" type="button" @onclick="CloseStateModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                 <button class="primary-action" type="button" @onclick="ConfirmStateChangeAsync" disabled="@isChangingState">
-                    @(isChangingState ? "Procesando..." : "Confirmar")
+                    @if (isChangingState) { <EmSkeleton Kind="inline" Label="Procesando" /> } else { <span>Confirmar</span> }
                 </button>
             </footer>
         </section>
@@ -445,9 +441,9 @@
             </div>
 
             <footer class="modal-actions">
-                <button class="secondary-action" type="button" @onclick="CloseUnlockModal">Cerrar</button>
+                <button class="secondary-action" type="button" @onclick="CloseUnlockModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                 <button class="primary-action" type="button" @onclick="ConfirmUnlockAsync" disabled="@isUnlocking">
-                    @(isUnlocking ? "Procesando..." : "Desbloquear")
+                    @if (isUnlocking) { <EmSkeleton Kind="inline" Label="Procesando" /> } else { <span>Desbloquear</span> }
                 </button>
             </footer>
         </section>
@@ -457,3 +453,11 @@
 
 
 
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
+}

@@ -15,7 +15,7 @@
             <p>Estructura jerárquica base por empresa para el núcleo contable multi-tenant.</p>
         </div>
         <button class="secondary-action rounded-xl-button" type="button" @onclick="LoadAsync" disabled="@isLoading">
-            @(isLoading ? "Actualizando..." : "Actualizar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Actualizando" /> } else { <span>Actualizar</span> }
         </button>
     </header>
 
@@ -24,7 +24,7 @@
         <div class="alert-message">@errorMessage</div>
     }
 
-    <section class="table-card plan-cuentas-card">
+    <EmSectionCollapse Id="PlanCuentas-1048" Title="Catálogo contable"><section class="table-card plan-cuentas-card">
         <header class="section-header compact-section-header">
             <div>
                 <h2>Catálogo contable</h2>
@@ -38,7 +38,7 @@
 
         @if (isLoading && cuentas.Count == 0)
         {
-            <div class="empty-state">Cargando estructura contable...</div>
+            <EmSkeleton Kind="card" />
         }
         else if (cuentas.Count == 0)
         {
@@ -55,7 +55,7 @@
                 </ul>
             </div>
         }
-    </section>
+    </section></EmSectionCollapse>
 </section>
 
 @code {

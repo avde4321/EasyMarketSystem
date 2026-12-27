@@ -1,0 +1,23 @@
+@typeparam TValue
+@using System.Globalization
+
+@if (ValueChanged.HasDelegate)
+{
+    <select @attributes="AdditionalAttributes" value="@Value" @onchange="ChangeAsync">@ChildContent</select>
+}
+else
+{
+    <select @attributes="AdditionalAttributes" value="@Value">@ChildContent</select>
+}
+
+@code {
+    [Parameter] public TValue? Value { get; set; }
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
+    private async Task ChangeAsync(ChangeEventArgs args)
+    {
+        if (BindConverter.TryConvertTo<TValue>(args.Value, CultureInfo.InvariantCulture, out var parsed))
+            await ValueChanged.InvokeAsync(parsed!);
+    }
+}

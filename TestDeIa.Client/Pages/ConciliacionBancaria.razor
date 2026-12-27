@@ -29,31 +29,32 @@
         <div class="success-message">@successMessage</div>
     }
 
-    <section class="filter-card">
+    <EmFilterDrawer ActiveCount="@((!Equals(fechaDesde, DateTime.Today.AddDays(-30)) ? 1 : 0) + (!Equals(fechaHasta, DateTime.Today) ? 1 : 0) + (!string.IsNullOrWhiteSpace(tipoMovimiento) ? 1 : 0) + (!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="filter-card">
         <div class="form-grid">
             <div class="form-field">
                 <label>Desde</label>
-                <InputDate class="form-control" @bind-Value="fechaDesde" />
+                <EmDate class="form-control" @bind-Value="fechaDesde" />
             </div>
             <div class="form-field">
                 <label>Hasta</label>
-                <InputDate class="form-control" @bind-Value="fechaHasta" />
+                <EmDate class="form-control" @bind-Value="fechaHasta" />
             </div>
             <div class="form-field">
                 <label>Tipo extracto</label>
-                <InputSelect class="form-control" @bind-Value="tipoMovimiento">
+                <EmFormSelect class="form-control" @bind-Value="tipoMovimiento">
                     <option value="">Todos</option>
                     <option value="1">Depósitos / Créditos</option>
                     <option value="2">Retiros / Débitos</option>
-                </InputSelect>
+                </EmFormSelect>
             </div>
             <div class="form-field">
                 <label>Buscar</label>
-                <InputText class="form-control" @bind-Value="searchTerm" placeholder="Referencia, concepto o beneficiario..." />
+                <EmText class="form-control" @bind-Value="searchTerm" placeholder="Referencia, concepto o beneficiario..." />
             </div>
         </div>
         <button class="secondary-action" type="button" @onclick="LoadAsync">Aplicar filtros</button>
-    </section>
+            <EmTemporalRange Start="@fechaDesde" End="@fechaHasta" Policy="Tesoreria.GetMovimientosPendientes" />
+    </section></EmFilterDrawer>
 
     <section class="split-reconciliation">
         <article class="reconciliation-column">
@@ -70,7 +71,7 @@
                         <span class="row-date">@item.Fecha.ToString("yyyy-MM-dd")</span>
                         <strong>@item.Beneficiario</strong>
                         <small>@item.TipoNombre</small>
-                        <b>@item.Monto.ToString("C2")</b>
+                        <b>@EmMoney.Format(item.Monto)</b>
                     </button>
                 }
             </div>
@@ -91,7 +92,7 @@
                         <span class="row-date">@item.FechaTransaccion.ToString("yyyy-MM-dd")</span>
                         <strong>@item.ConceptoDescripcion</strong>
                         <small>@item.NumeroDocumentoRef</small>
-                        <b>@item.Monto.ToString("C2")</b>
+                        <b>@EmMoney.Format(item.Monto)</b>
                         @if (suggestion is not null)
                         {
                             <em>@suggestion.Confianza% - @suggestion.Motivo</em>
@@ -105,17 +106,28 @@
     <div class="reconciliation-bottom-bar">
         <div>
             <span>Libro seleccionado</span>
-            <strong>@SelectedMovimientoTotal.ToString("C2")</strong>
+            <strong>@EmMoney.Format(SelectedMovimientoTotal)</strong>
         </div>
         <div>
             <span>Extracto seleccionado</span>
-            <strong>@SelectedExtractoTotal.ToString("C2")</strong>
+            <strong>@EmMoney.Format(SelectedExtractoTotal)</strong>
         </div>
         <div class="bar-diff">
             <span>Descuadre</span>
-            <strong>@(SelectedMovimientoTotal - SelectedExtractoTotal).ToString("C2")</strong>
+            <strong>@EmMoney.Format(SelectedMovimientoTotal - SelectedExtractoTotal)</strong>
         </div>
         <button class="primary-action" type="button" @onclick="ConciliarSeleccionAsync" disabled="@(!CanConciliarSeleccion || isBusy)">Conciliar Selección</button>
         <button class="secondary-action" type="button" @onclick="CrearNotaDebitoAsync" disabled="@(selectedExtracto is null || isBusy)">Crear Nota de Débito / Comisión</button>
     </div>
 </section>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        fechaDesde = DateTime.Today.AddDays(-30);
+        fechaHasta = DateTime.Today;
+        tipoMovimiento = string.Empty;
+        searchTerm = string.Empty;
+        await LoadAsync();
+    }
+}

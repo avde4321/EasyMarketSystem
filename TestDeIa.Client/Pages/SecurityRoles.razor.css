@@ -82,7 +82,7 @@
     cursor: pointer;
 }
 
-.role-permission-option input {
+.role-permission-option ::deep input {
     margin-top: 0.18rem;
 }
 

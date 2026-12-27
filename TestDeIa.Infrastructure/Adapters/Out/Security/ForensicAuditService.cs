@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TestDeIa.Application.Modules.Security.Ports.Out;
+using TestDeIa.Application.Common;
+using TestDeIa.Domain.Modules.Security;
 using TestDeIa.Domain.Modules.Caja.Entities;
 using TestDeIa.Domain.Modules.Facturacion.Entities;
 using TestDeIa.Infrastructure.Persistence;
@@ -84,16 +86,84 @@ public sealed class ForensicAuditService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<(Guid SupervisorId, string Nombre)> ValidateSupervisorAsync(AutorizarAccionRequest request, CancellationToken ct)
+    public async Task<IReadOnlyList<ContextualPinRecipient>> GetPinRecipientsAsync(CancellationToken ct)
+    {
+        var company = currentUser.GetRequiredEmpresaId();
+        if (!await UserCanApproveAsync(company, currentUser.GetRequiredUserId(), ct)) throw new UnauthorizedAccessException();
+        return await db.SecurityUsers.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.IsActive && x.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive))
+            .OrderBy(x => x.DisplayName).Select(x => new ContextualPinRecipient(x.Id, x.DisplayName)).ToListAsync(ct);
+    }
+
+    public async Task<ContextualPinResponse> CreateContextualPinAsync(CreateContextualPinRequest request, CancellationToken ct)
+    {
+        var company = currentUser.GetRequiredEmpresaId();
+        var supervisor = currentUser.GetRequiredUserId();
+        if (!await UserCanApproveAsync(company, supervisor, ct)) throw new UnauthorizedAccessException();
+        ContextualPinPolicy.ValidateIssue(request);
+        if (!await db.SecurityUsers.IgnoreQueryFilters().AsNoTracking().AnyAsync(x => x.Id == request.RecipientId && x.IsActive &&
+            x.EmpresasAcceso.Any(link => link.EmpresaId == company && link.IsActive), ct))
+            throw new ArgumentException("El destinatario no pertenece a la empresa activa.");
+        var now = DateTimeOffset.UtcNow;
+        var pin = new ContextualPinEntity { Id = Guid.NewGuid(), EmpresaId = company, SupervisorId = supervisor,
+            RecipientId = request.RecipientId, Purpose = request.Purpose, PinHash = passwordHashService.Hash(request.Pin),
+            CreatedAt = now, ExpiresAt = now.AddMinutes(request.DurationMinutes) };
+        db.ContextualPins.Add(pin);
+        await db.SaveChangesAsync(ct);
+        var name = await db.SecurityUsers.IgnoreQueryFilters().Where(x => x.Id == supervisor).Select(x => x.DisplayName).SingleAsync(ct);
+        return new(pin.Id, pin.Purpose, supervisor, name, pin.RecipientId, pin.ExpiresAt, "Vigente");
+    }
+
+    public async Task<IReadOnlyList<ContextualPinResponse>> GetContextualPinsAsync(string purpose, CancellationToken ct)
+    {
+        if (!ContextualPinPurpose.IsValid(purpose)) throw new ArgumentException("Propósito no válido.");
+        var company = currentUser.GetRequiredEmpresaId();
+        var recipient = currentUser.GetRequiredUserId();
+        var now = DateTimeOffset.UtcNow;
+        return await (from pin in db.ContextualPins.AsNoTracking()
+            join user in db.SecurityUsers.IgnoreQueryFilters() on pin.SupervisorId equals user.Id
+            where pin.EmpresaId == company && pin.RecipientId == recipient && pin.Purpose == purpose && pin.State == 0 && pin.ExpiresAt > now && user.IsActive
+            select new ContextualPinResponse(pin.Id, pin.Purpose, pin.SupervisorId, user.DisplayName, pin.RecipientId, pin.ExpiresAt, "Vigente")).ToListAsync(ct);
+    }
+
+    public async Task RevokeContextualPinAsync(Guid id, CancellationToken ct)
+    {
+        var company = currentUser.GetRequiredEmpresaId();
+        var supervisor = currentUser.GetRequiredUserId();
+        var pin = await db.ContextualPins.SingleOrDefaultAsync(x => x.Id == id && x.EmpresaId == company && x.SupervisorId == supervisor, ct)
+            ?? throw new UnauthorizedAccessException();
+        if (pin.State != 0) throw new InvalidOperationException("El PIN ya no está vigente.");
+        pin.State = 2;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ContextualPinResponse>> GetIssuedPinsAsync(CancellationToken ct)
+    {
+        var company = currentUser.GetRequiredEmpresaId();
+        var supervisor = currentUser.GetRequiredUserId();
+        var now = DateTimeOffset.UtcNow;
+        var name = await db.SecurityUsers.IgnoreQueryFilters().Where(x => x.Id == supervisor).Select(x => x.DisplayName).SingleAsync(ct);
+        var rows = await db.ContextualPins.AsNoTracking().Where(x => x.EmpresaId == company && x.SupervisorId == supervisor)
+            .OrderByDescending(x => x.CreatedAt).Take(50).ToListAsync(ct);
+        return rows.Select(x => new ContextualPinResponse(x.Id, x.Purpose, x.SupervisorId, name, x.RecipientId, x.ExpiresAt,
+            x.State == 1 ? "Usado" : x.State == 2 ? "Revocado" : x.ExpiresAt <= now ? "Expirado" : "Vigente")).ToArray();
+    }
+
+    private async Task<(Guid SupervisorId, string Nombre)> ConsumeContextualPinAsync(AutorizarAccionRequest request, string purpose, CancellationToken ct)
     {
         ValidatePinFormat(request.Pin);
         var companyId = currentUser.GetRequiredEmpresaId();
+        var recipient = currentUser.GetRequiredUserId();
         if (request.SupervisorUsuarioId == Guid.Empty || !await UserCanApproveAsync(companyId, request.SupervisorUsuarioId, ct))
             throw new UnauthorizedAccessException("El supervisor no tiene asignación y permiso activo en esta empresa.");
-        var pin = await db.EmpresaSupervisorPins.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.EmpresaId == companyId && x.UsuarioSupervisorId == request.SupervisorUsuarioId, ct);
-        if (pin is null || !passwordHashService.Verify(request.Pin, pin.PinHash).Succeeded)
-            throw new UnauthorizedAccessException("El PIN del supervisor no es válido.");
+        var pin = await db.ContextualPins.SingleOrDefaultAsync(x => x.Id == request.PinId && x.EmpresaId == companyId &&
+            x.RecipientId == recipient && x.SupervisorId == request.SupervisorUsuarioId && x.Purpose == purpose, ct);
+        if (pin is null || !ContextualPinRules.IsUsable(companyId, recipient, request.SupervisorUsuarioId, purpose, DateTimeOffset.UtcNow,
+            pin.EmpresaId, pin.RecipientId, pin.SupervisorId, pin.Purpose, pin.State, pin.ExpiresAt) || !passwordHashService.Verify(request.Pin, pin.PinHash).Succeeded)
+            throw new UnauthorizedAccessException("PIN inválido, vencido, usado o no autorizado para esta acción.");
+        // Saved with the business operation; State is an EF concurrency token.
+        pin.State = 1;
+        pin.UsedAt = DateTimeOffset.UtcNow;
         var name = await db.SecurityUsers.IgnoreQueryFilters().AsNoTracking()
             .Where(x => x.Id == request.SupervisorUsuarioId && x.IsActive)
             .Select(x => x.DisplayName)
@@ -153,7 +223,9 @@ public sealed class ForensicAuditService(
         {
             "CambioPrecio" => config?.RequerirPinParaCambioPrecio ?? true,
             "AjusteInventario" => config?.RequerirPinParaAjusteInventario ?? true,
+            ContextualPinPurpose.AprobacionConteo => config?.RequerirPinParaAjusteInventario ?? true,
             "Anulacion" => config?.RequerirPinParaAnulacion ?? true,
+            ContextualPinPurpose.Anulacion => config?.RequerirPinParaAnulacion ?? true,
             "DescuentoAlto" => true,
             _ => false
         };
@@ -165,7 +237,7 @@ public sealed class ForensicAuditService(
             return currentUser.GetRequiredUserId();
         if (authorization is null)
             throw new UnauthorizedAccessException("SUPERVISOR_PIN_REQUIRED: Esta acción requiere autorización de un supervisor mediante PIN.");
-        var supervisor = await ValidateSupervisorAsync(authorization, ct);
+        var supervisor = await ConsumeContextualPinAsync(authorization, action, ct);
         return supervisor.SupervisorId;
     }
 

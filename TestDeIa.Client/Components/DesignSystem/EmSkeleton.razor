@@ -1,0 +1,15 @@
+@if (Kind == "inline")
+{
+    <span class="em-skeleton-inline" role="status" aria-label="@Label" aria-busy="true"></span>
+}
+else
+{
+<div class="em-skeleton em-skeleton--@Kind" role="status" aria-label="@Label" aria-busy="true">
+    @for (var i = 0; i < Count; i++) { <span aria-hidden="true"></span> }
+</div>
+}
+@code {
+    [Parameter] public string Kind { get; set; } = "card";
+    [Parameter] public string Label { get; set; } = "Cargando contenido";
+    [Parameter] public int Count { get; set; } = 3;
+}

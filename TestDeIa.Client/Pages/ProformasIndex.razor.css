@@ -11,7 +11,7 @@
 }
 
 .table-card {
-    background: #ffffff;
+    background: var(--em-surface-1);
     border: 1px solid #d8ecf8;
     border-radius: 24px;
     box-shadow: 0 18px 45px rgba(20, 64, 92, 0.08);
@@ -67,7 +67,7 @@
     font-weight: 800;
 }
 
-.status-badge {
+::deep .status-badge {
     border-radius: 999px;
     display: inline-flex;
     font-size: .84rem;
@@ -121,8 +121,8 @@
     width: 48px;
 }
 
-.input-control {
-    background: #fff;
+::deep .input-control {
+    background: var(--em-surface-1);
     border: 1px solid #d2e2ee;
     border-radius: 18px;
     color: #103b5d;

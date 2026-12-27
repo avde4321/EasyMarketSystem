@@ -211,9 +211,18 @@ public sealed class InventarioController : ControllerBase
     [TestDeIa.Api.Security.RequirePlanModule(TestDeIa.Domain.Modules.Saas.Enums.SaasModule.KardexAvanzado)]
     [HttpGet("productos/{id:guid}/kardex")]
     [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
-    public async Task<IActionResult> GetKardex(Guid id, [FromQuery] Guid? bodegaId = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetKardex(Guid id, [FromQuery] Guid? bodegaId = null, [FromQuery] DateTime? desde = null, [FromQuery] DateTime? hasta = null, CancellationToken cancellationToken = default)
     {
-        var movimientos = await inventarioUseCase.GetKardexAsync(id, bodegaId, cancellationToken);
+        var today = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).Date;
+        var limit = TestDeIa.Api.Security.TemporalRangeFilter.Limits(HttpContext.RequestServices.GetRequiredService<IConfiguration>(), "Inventario.GetKardex").Days;
+        var start = DateTime.SpecifyKind((desde ?? today.AddDays(-Math.Min(30, limit) + 1)).Date, DateTimeKind.Unspecified);
+        var end = DateTime.SpecifyKind((hasta ?? today).Date, DateTimeKind.Unspecified);
+        var error = TestDeIa.Shared.Validation.TemporalRangePolicy.ValidateDays(start, end,
+            limit);
+        if (error is not null) return BadRequest(new { message = error });
+        var offset = TimeSpan.FromHours(-5);
+        var movimientos = await inventarioUseCase.GetKardexAsync(id, bodegaId, cancellationToken,
+            new DateTimeOffset(start, offset), new DateTimeOffset(end.AddDays(1), offset));
         return Ok(movimientos);
     }
 
@@ -472,7 +481,7 @@ public sealed class InventarioController : ControllerBase
         {
             var before = await inventarioUseCase.GetConteoInventarioAsync(id, cancellationToken);
             if (before is null) return NotFound();
-            var authorizedBy = await forensicAuditService.AuthorizeActionAsync("AjusteInventario", authorization, cancellationToken);
+            var authorizedBy = await forensicAuditService.AuthorizeActionAsync(ContextualPinPurpose.AprobacionConteo, authorization, cancellationToken);
             await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
             var conteo = await inventarioUseCase.AprobarConteoInventarioAsync(id, authorizedBy, cancellationToken);
             if (conteo is not null)

@@ -35,7 +35,7 @@
 }
 
 .warehouse-kpi-card strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: clamp(1.35rem, 2vw, 2rem);
 }
 
@@ -51,7 +51,7 @@
 
 .section-header h2 {
     margin: 0;
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .warehouse-grid {
@@ -87,7 +87,7 @@
 }
 
 .warehouse-card header strong {
-    color: #124a75;
+    color: var(--em-blue);
     font-size: 1.12rem;
 }
 
@@ -125,7 +125,7 @@
 
 .warehouse-stats strong,
 .movement-bars strong {
-    color: #124a75;
+    color: var(--em-blue);
 }
 
 .movement-bars {

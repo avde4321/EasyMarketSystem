@@ -12,19 +12,19 @@
             <h1>Analítica y proyecciones</h1>
             <p>Interpreta ventas, compras, rotación y temporadas con base en los movimientos reales de esta empresa.</p>
         </div>
-        <div class="predictive-filters">
+        <EmFilterDrawer ActiveCount="@((!Equals(mesesHistoricos, 12) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="predictive-filters">
             <label class="form-field compact-filter">
                 <span>Histórico</span>
-                <select class="form-control" @bind="mesesHistoricos">
+                <EmSelect class="form-control" @bind-Value="mesesHistoricos">
                     <option value="12">12 meses</option>
                     <option value="24">24 meses</option>
-                </select>
+                </EmSelect>
             </label>
             <button class="primary-action" type="button" @onclick="ConsultarAsync" disabled="@isLoading">
-                @if (isLoading) { <span class="inline-spinner" aria-hidden="true"></span><span>Analizando...</span> }
+                @if (isLoading) { <EmSkeleton Kind="inline" /> }
                 else { <span>Actualizar análisis</span> }
             </button>
-        </div>
+        </div></EmFilterDrawer>
     </header>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -34,13 +34,13 @@
 
     @if (isLoading && analisis is null)
     {
-        <section class="table-card predictive-empty"><span class="inline-spinner" aria-hidden="true"></span><p>Consultando el historial de la empresa...</p></section>
+        <section class="table-card predictive-empty"><EmSkeleton Kind="card" Label="Consultando historial de la empresa" /></section>
     }
     else if (analisis is not null)
     {
         <p class="predictive-period-note">Periodo analizado: <strong>@analisis.Desde.ToString("MM/yyyy") – @analisis.Hasta.ToString("MM/yyyy")</strong>. Los datos se recalculan desde las ventas autorizadas y compras registradas.</p>
 
-        <section class="summary-grid predictive-kpis">
+        <EmSectionCollapse Id="AnaliticaPredictiva-2031" Title="Indicadores y resumen"><section class="summary-grid predictive-kpis">
             <article class="summary-card"><span>Tendencia de ventas</span><strong class="@TrendClass(analisis.VariacionVentasPorcentual)">@analisis.TendenciaVentas</strong><small>@SignedPercent(analisis.VariacionVentasPorcentual) vs. los tres meses anteriores</small></article>
             <article class="summary-card"><span>Tendencia de compras</span><strong class="@TrendClass(analisis.VariacionComprasPorcentual)">@analisis.TendenciaCompras</strong><small>@SignedPercent(analisis.VariacionComprasPorcentual) vs. los tres meses anteriores</small></article>
             <article class="summary-card"><span>Ventas de productos físicos · 3 meses</span><strong>@Money(VentasProductosUltimosTresMeses)</strong><small>Separadas de los servicios</small></article>
@@ -48,9 +48,9 @@
             <article class="summary-card"><span>Productos con mayor rotación</span><strong>@analisis.MasVendidos.Count</strong><small>Ordenados por unidades vendidas en los últimos tres meses</small></article>
             <article class="summary-card"><span>Servicios analizados</span><strong>@analisis.ServiciosMasVendidos.Count</strong><small>Ordenados por facturación en los últimos tres meses</small></article>
             <article class="summary-card"><span>Reposición recomendada</span><strong>@analisis.ReposicionSugerida.Count</strong><small>Productos cuyo stock requiere atención</small></article>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card predictive-chart-card">
+        <EmSectionCollapse Id="AnaliticaPredictiva-3697" Title="Productos físicos, servicios y compras por mes"><section class="table-card predictive-chart-card">
             <header class="section-header">
                 <div><h2>Productos físicos, servicios y compras por mes</h2><p>Las ventas físicas y de servicios se grafican por separado. El nivel de actividad compara las ventas totales con el promedio del periodo.</p></div>
                 <div class="predictive-legend"><span><i class="physical-dot"></i>Productos físicos</span><span><i class="services-dot"></i>Servicios</span><span><i class="purchases-dot"></i>Compras</span></div>
@@ -82,9 +82,9 @@
                 </div>
                 <div class="activity-explainer"><span class="activity-high">Flujo alto</span> ≥20% sobre el promedio · <span class="activity-normal">Habitual</span> · <span class="activity-low">Flujo bajo</span> ≥20% bajo el promedio.</div>
             }
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card seasonal-card">
+        <EmSectionCollapse Id="AnaliticaPredictiva-6392" Title="Épocas y señales de calendario"><section class="table-card seasonal-card">
             <header class="section-header"><div><h2>Épocas y señales de calendario</h2><p>Una temporada recurrente requiere observar el mismo mes en al menos dos años y una diferencia de 20% o más frente al promedio mensual.</p></div></header>
             @if (analisis.PatronesEstacionales.Count == 0)
             {
@@ -103,10 +103,10 @@
                     }
                 </div>
             }
-        </section>
+        </section></EmSectionCollapse>
 
         <section class="predictive-tables">
-            <article class="table-card">
+            <EmSectionCollapse Id="AnaliticaPredictiva-7723" Title="Productos más vendidos"><article class="table-card">
                 <header class="section-header"><div><h2>Productos más vendidos</h2><p>Unidades vendidas durante los últimos tres meses.</p></div></header>
                 @if (analisis.MasVendidos.Count == 0) { <EmptyState Icon="box" Title="Sin ventas de productos" Message="No hay líneas autorizadas con productos inventariables en el periodo." /> }
                 else
@@ -115,8 +115,8 @@
                         @foreach (var product in analisis.MasVendidos) { <tr><td><strong>@product.Producto</strong><small class="product-code">@product.Codigo</small></td><td>@product.NaturalezaItem</td><td>@product.Bodega</td><td>@Qty(product.UnidadesVendidasUltimosTresMeses)</td><td>@product.Tendencia (@SignedPercent(product.VariacionVentasPorcentual))</td><td>@Qty(product.ProyeccionUnidades30Dias)</td><td>@Qty(product.ProyeccionUnidades60Dias)</td><td>@Qty(product.ProyeccionUnidades90Dias)</td><td>@product.Confianza</td></tr> }
                     </tbody></table></div>
                 }
-            </article>
-            <article class="table-card">
+            </article></EmSectionCollapse>
+            <EmSectionCollapse Id="AnaliticaPredictiva-9069" Title="Menor rotación"><article class="table-card">
                 <header class="section-header"><div><h2>Menor rotación</h2><p>Existencias con pocas o nulas ventas recientes; revisar antes de reabastecer.</p></div></header>
                 @if (analisis.MenorRotacion.Count == 0) { <EmptyState Icon="box" Title="Sin existencias de baja rotación" Message="No se encontraron productos con stock disponible en esta selección." /> }
                 else
@@ -125,8 +125,8 @@
                         @foreach (var product in analisis.MenorRotacion) { <tr><td><strong>@product.Producto</strong><small class="product-code">@product.Codigo</small></td><td>@product.Bodega</td><td>@Qty(product.StockActual)</td><td>@Qty(product.UnidadesVendidasUltimosTresMeses)</td><td>@product.Recomendacion</td></tr> }
                     </tbody></table></div>
                 }
-            </article>
-            <article class="table-card">
+            </article></EmSectionCollapse>
+            <EmSectionCollapse Id="AnaliticaPredictiva-10169" Title="Servicios con mayor facturación"><article class="table-card">
                 <header class="section-header"><div><h2>Servicios con mayor facturación</h2><p>Los servicios se ordenan por importe vendido, ya que su cantidad suele ser una unidad de prestación.</p></div></header>
                 @if (analisis.ServiciosMasVendidos.Count == 0) { <EmptyState Icon="receipt" Title="No hay servicios vendidos en el periodo" Message="Los servicios del catálogo aparecerán aquí cuando formen parte de facturas autorizadas." /> }
                 else
@@ -135,10 +135,10 @@
                         @foreach (var service in analisis.ServiciosMasVendidos) { <tr><td><strong>@service.Producto</strong><small class="product-code">@service.Codigo · @service.NaturalezaItem</small></td><td><strong>@Money(service.ImporteVentasUltimosTresMeses)</strong></td><td>@Qty(service.UnidadesVendidasUltimosTresMeses)</td><td>@service.Tendencia (@SignedPercent(service.VariacionVentasPorcentual))</td><td>@Qty(service.ProyeccionUnidades30Dias)</td><td>@Qty(service.ProyeccionUnidades60Dias)</td><td>@Qty(service.ProyeccionUnidades90Dias)</td><td>@service.Confianza</td></tr> }
                     </tbody></table></div>
                 }
-            </article>
+            </article></EmSectionCollapse>
         </section>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="AnaliticaPredictiva-11686" Title="Sugerencias de reposición"><section class="table-card">
             <header class="section-header"><div><h2>Sugerencias de reposición</h2><p>Estimación basada en rotación reciente, cobertura y plazo de entrega configurado.</p></div></header>
             @if (analisis.ReposicionSugerida.Count == 0) { <EmptyState Icon="check" Title="No se detecta reposición urgente" Message="Con los parámetros actuales no hay productos que requieran sugerencia de compra." /> }
             else
@@ -147,7 +147,7 @@
                     @foreach (var product in analisis.ReposicionSugerida) { <tr><td><strong>@product.Producto</strong><small class="product-code">@product.Codigo</small></td><td>@product.Bodega</td><td>@Qty(product.StockActual)</td><td>@Qty(product.DiasCobertura) días</td><td>@product.DiasEntregaProveedor días</td><td><strong>@Qty(product.CantidadSugeridaCompra)</strong><small class="product-code">@product.Recomendacion</small></td><td>@product.Confianza</td></tr> }
                 </tbody></table></div>
             }
-        </section>
+        </section></EmSectionCollapse>
 
         <p class="predictive-disclaimer">Estas proyecciones son estimaciones estadísticas para apoyar decisiones. No son órdenes automáticas ni garantizan ventas; valida promociones, cambios de precio, quiebres de stock y factores externos antes de comprar.</p>
     }
@@ -178,11 +178,19 @@
 
     private static decimal BarHeight(decimal amount, decimal max) => max <= 0m ? 0m : Math.Clamp(amount / max * 100m, 0m, 100m);
     private static string Qty(decimal value) => value.ToString("N2");
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
     private static string SignedPercent(decimal value) => $"{(value > 0 ? "+" : string.Empty)}{value:N1}%";
     private static string TrendClass(decimal value) => value > 0m ? "trend-positive" : value < 0m ? "trend-negative" : "trend-neutral";
     private static string ActivityClass(string activity) => activity == "Flujo alto" ? "activity-high" : activity == "Flujo bajo" ? "activity-low" : "activity-normal";
     private static string ShortMonth(int month) => month is >= 1 and <= 12 ? new[] { "", "Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic" }[month] : "—";
     private static string CompactMoney(decimal value) => value >= 1_000_000m ? $"${value / 1_000_000m:N1}m" : value >= 10_000m ? $"${value / 1_000m:N0}k" : value >= 1_000m ? $"${value / 1_000m:N1}k" : $"${value:N0}";
-    private static string ChartTooltip(AnalisisMensualResponse item) => $"{item.Periodo}: productos físicos {item.VentasProductos:C2}, servicios {item.VentasServicios:C2}, compras {item.Compras:C2}, actividad {item.NivelActividad}, variación {item.VariacionVsPromedioPorcentual:N1}%";
+    private static string ChartTooltip(AnalisisMensualResponse item) => $"{item.Periodo}: productos físicos {EmMoney.Format(item.VentasProductos)}, servicios {EmMoney.Format(item.VentasServicios)}, compras {EmMoney.Format(item.Compras)}, actividad {item.NivelActividad}, variación {item.VariacionVsPromedioPorcentual:N1}%";
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        mesesHistoricos = 12;
+        await ConsultarAsync();
+    }
 }

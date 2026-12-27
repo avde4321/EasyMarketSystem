@@ -20,13 +20,13 @@
     }
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, nombre, cargo, contrato, correo o telefono..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por identificacion, nombre, cargo, contrato, correo o telefono..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         @if (isLoading)
         {
-            <p><em>Cargando empleados...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (totalCount == 0)
         {
@@ -68,7 +68,7 @@
                                 <td data-label="Ingreso">@(empleado.FechaIngreso?.ToString("yyyy-MM-dd") ?? "-")</td>
                                 <td data-label="Contrato">@empleado.TipoContrato</td>
                                 <td data-label="Roles">@string.Join(", ", empleado.RolesPersona)</td>
-                                <td data-label="Estado"><span class="status-pill">@((empleado.IsActive ? "Activo" : "Inactivo"))</span></td>
+                                <td data-label="Estado"><EmBadge Class="status-pill">@((empleado.IsActive ? "Activo" : "Inactivo"))</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <button class="ghost-button" @onclick="() => OpenEditModal(empleado)">Editar</button>
                                     <button class="danger-button" @onclick="() => DeleteEmpleadoAsync(empleado.Id)">Eliminar</button>
@@ -113,12 +113,12 @@
                     </div>
 
                     <div class="role-search-row">
-                        <input class="form-control search-control"
+                        <EmInput TValue="string" class="form-control search-control"
                                value="@personaSearchTerm"
                                @oninput="OnPersonaSearchChangedAsync"
                                placeholder="Buscar persona por identificacion, nombres, correo o telefono..." />
                         <button class="secondary-action" type="button" @onclick="BuscarPersonasCoincidentesAsync" disabled="@(!HasPersonaSearchTerm || isSearchingPersonas)">
-                            @(isSearchingPersonas ? "Buscando..." : "Buscar")
+                            @if (isSearchingPersonas) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                         </button>
                     </div>
 
@@ -204,40 +204,40 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Tipo identificacion</label>
-                        <InputSelect class="form-control" @bind-Value="empleadoRequest.TipoIdentificacion">
+                        <EmFormSelect class="form-control" @bind-Value="empleadoRequest.TipoIdentificacion">
                             @foreach (var item in tiposIdentificacion)
                             {
                                 <option value="@item.Codigo">@item.Nombre</option>
                             }
-                        </InputSelect>
+                        </EmFormSelect>
                     </div>
                     <div class="form-field">
                         <label>Identificacion</label>
                         <div class="input-action-row">
-                            <InputText class="form-control" @bind-Value="empleadoRequest.Identificacion" />
+                            <EmText class="form-control" @bind-Value="empleadoRequest.Identificacion" />
                             <button class="secondary-action" type="button" @onclick="BuscarPersonaAsync" disabled="@isSearchingPersona">
-                                @(isSearchingPersona ? "Buscando..." : "Buscar")
+                                @if (isSearchingPersona) { <EmSkeleton Kind="inline" Label="Buscando" /> } else { <span>Buscar</span> }
                             </button>
                         </div>
                         <ValidationMessage For="@(() => empleadoRequest.Identificacion)" />
                     </div>
                     <div class="form-field full">
                         <label>Nombre completo</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.RazonSocialONombresCompletos" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.RazonSocialONombresCompletos" />
                         <ValidationMessage For="@(() => empleadoRequest.RazonSocialONombresCompletos)" />
                     </div>
                     <div class="form-field">
                         <label>Correo</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.CorreoElectronicoPrincipal" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.CorreoElectronicoPrincipal" />
                         <ValidationMessage For="@(() => empleadoRequest.CorreoElectronicoPrincipal)" />
                     </div>
                     <div class="form-field">
                         <label>Celular</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.TelefonoCelular" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.TelefonoCelular" />
                     </div>
                     <div class="form-field">
                         <label>Fecha nacimiento</label>
-                        <InputDate class="form-control" @bind-Value="empleadoRequest.FechaNacimiento" />
+                        <EmDate class="form-control" @bind-Value="empleadoRequest.FechaNacimiento" />
                     </div>
                     <div class="form-field full">
                         <label>Ubicacion</label>
@@ -248,7 +248,7 @@
                     </div>
                     <div class="form-field full">
                         <label>Direccion exacta / referencia</label>
-                        <InputTextArea class="form-control" @bind-Value="empleadoRequest.DireccionPrincipal" />
+                        <EmTextArea class="form-control" @bind-Value="empleadoRequest.DireccionPrincipal" />
                     </div>
                 </div>
                 }
@@ -256,52 +256,52 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Codigo empleado</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.CodigoEmpleado" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.CodigoEmpleado" />
                     </div>
                     <div class="form-field">
                         <label>Codigo biometrico</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.CodigoBiometrico" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.CodigoBiometrico" />
                     </div>
                     <div class="form-field">
                         <label>Fecha ingreso</label>
-                        <InputDate class="form-control" @bind-Value="empleadoRequest.FechaIngreso" />
+                        <EmDate class="form-control" @bind-Value="empleadoRequest.FechaIngreso" />
                     </div>
                     <div class="form-field">
                         <label>Fecha salida</label>
-                        <InputDate class="form-control" @bind-Value="empleadoRequest.FechaSalida" />
+                        <EmDate class="form-control" @bind-Value="empleadoRequest.FechaSalida" />
                     </div>
                     <div class="form-field">
                         <label>Tipo contrato</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.TipoContrato" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.TipoContrato" />
                     </div>
                     <div class="form-field">
                         <label>Cargo / puesto</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.CargoPuesto" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.CargoPuesto" />
                     </div>
                     <div class="form-field">
                         <label>Sueldo base</label>
-                        <InputNumber class="form-control" @bind-Value="empleadoRequest.SueldoBase" />
+                        <EmNumber class="form-control" @bind-Value="empleadoRequest.SueldoBase" />
                     </div>
                     <div class="form-field">
                         <label>% comision ventas</label>
-                        <InputNumber class="form-control" @bind-Value="empleadoRequest.PorcentajeComisionVentas" />
+                        <EmNumber class="form-control" @bind-Value="empleadoRequest.PorcentajeComisionVentas" />
                     </div>
                     <div class="form-field">
                         <label>Estado laboral</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.EstadoLaboral" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.EstadoLaboral" />
                     </div>
                     <div class="form-field">
                         <label>Contacto emergencia</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.NombreContactoEmergencia" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.NombreContactoEmergencia" />
                     </div>
                     <div class="form-field">
                         <label>Telefono emergencia</label>
-                        <InputText class="form-control" @bind-Value="empleadoRequest.TelefonoEmergencia" />
+                        <EmText class="form-control" @bind-Value="empleadoRequest.TelefonoEmergencia" />
                     </div>
                 </div>
 
                 <label class="form-check soft-check">
-                    <InputCheckbox class="form-check-input" @bind-Value="empleadoRequest.IsActive" />
+                    <EmCheckbox class="form-check-input" @bind-Value="empleadoRequest.IsActive" />
                     <span class="form-check-label">Empleado activo</span>
                 </label>
 
@@ -312,7 +312,7 @@
                         <button class="secondary-action" type="button" @onclick="VolverAConsultaPersonasEmpleado">Volver a personas</button>
                     }
                     <button class="primary-action" type="submit" disabled="@isSaving">
-                        @(isSaving ? "Guardando..." : "Guardar")
+                        @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }
                     </button>
                 </footer>
             </EditForm>
@@ -320,4 +320,12 @@
             }
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

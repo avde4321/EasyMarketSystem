@@ -68,10 +68,10 @@
     </section>
 
     <section class="table-card">
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar empresa por RUC, razón social, ambiente o puntos de emisión..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar empresa por RUC, razón social, ambiente o puntos de emisión..." />
             <button class="secondary-action" type="button" @onclick="SearchAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
         <div class="table-scroll">
             <table class="data-table responsive-table">
                 <thead>
@@ -104,9 +104,9 @@
                                     <small>@($"{empresa.PuntosEmision.Count} punto(s) configurado(s)")</small>
                                 </td>
                                 <td data-label="Estado">
-                                    <span class="status-pill @(empresa.IsActive ? "is-active" : "is-inactive")">
+                                    <EmBadge Class="@("status-pill " + (empresa.IsActive ? "is-active" : "is-inactive"))">
                                         @(empresa.IsActive ? "Activa" : "Inactiva")
-                                    </span>
+                                    </EmBadge>
                                 </td>
                                 <td data-label="Acciones">
                                     <div class="row-actions">
@@ -191,50 +191,50 @@
                                 {
                                     <div class="form-field full">
                                         <label>Plan para el primer registro</label>
-                                        <InputSelect class="form-control" @bind-Value="empresaRequest.PlanInicialId">
+                                        <EmFormSelect class="form-control" @bind-Value="empresaRequest.PlanInicialId">
                                             <option value="">Plan predeterminado</option>
                                             @foreach (var plan in planesIniciales) { <option value="@plan.Id">@plan.Nombre — @plan.LimiteUsuarios usuarios / @plan.LimiteSucursales puntos (0 = ilimitado)</option> }
-                                        </InputSelect>
+                                        </EmFormSelect>
                                         <small>Las empresas adicionales usan la suscripción principal. Business incluye varias empresas sin recargo; Básico permite una sola. Si ya tienes una suscripción, deja el plan predeterminado.</small>
                                     </div>
                                 }
                                 <div class="form-field full">
                                     <label>Razón social</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.RazonSocial" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.RazonSocial" />
                                     <ValidationMessage For="@(() => empresaRequest.RazonSocial)" />
                                 </div>
                                 <div class="form-field full">
                                     <label>Nombre comercial</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.NombreComercial" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.NombreComercial" />
                                 </div>
                                 <div class="form-field">
                                     <label>RUC</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.Ruc" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.Ruc" />
                                     <ValidationMessage For="@(() => empresaRequest.Ruc)" />
                                 </div>
                                 <div class="form-field">
                                     <label>Ambiente SRI</label>
-                                    <InputSelect class="form-control" @bind-Value="empresaRequest.AmbienteSri">
+                                    <EmFormSelect class="form-control" @bind-Value="empresaRequest.AmbienteSri">
                                         @foreach (var item in ambientesSri)
                                         {
                                             <option value="@item.Codigo">@item.Nombre</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                     <small class="file-hint">Pruebas usa código 1 y Producción usa código 2 en la clave de acceso.</small>
                                 </div>
                                 <div class="form-field">
                                     <label>Tipo de emisión</label>
-                                    <InputSelect class="form-control" @bind-Value="empresaRequest.TipoEmision">
+                                    <EmFormSelect class="form-control" @bind-Value="empresaRequest.TipoEmision">
                                         @foreach (var item in tiposEmision)
                                         {
                                             <option value="@item.Codigo">@item.Nombre</option>
                                         }
-                                    </InputSelect>
+                                    </EmFormSelect>
                                 </div>
                                 <div class="form-field">
                                     <label>Modo desarrollo interno</label>
                                     <label class="form-check soft-check">
-                                        <InputCheckbox class="form-check-input" @bind-Value="empresaRequest.ModoDesarrollo" />
+                                        <EmCheckbox class="form-check-input" @bind-Value="empresaRequest.ModoDesarrollo" />
                                         <span class="form-check-label">Mantener simulación interna activa</span>
                                     </label>
                                     <small class="file-hint">Si está activo, la empresa debe permanecer en ambiente de Pruebas.</small>
@@ -248,34 +248,34 @@
                                 </div>
                                 <div class="form-field full">
                                     <label>Dirección matriz exacta / referencia</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.DireccionMatriz" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.DireccionMatriz" />
                                     <ValidationMessage For="@(() => empresaRequest.DireccionMatriz)" />
                                 </div>
                                 <div class="form-field">
                                     <label>Obligado a llevar contabilidad</label>
                                     <label class="form-check soft-check">
-                                        <InputCheckbox class="form-check-input" @bind-Value="empresaRequest.ObligadoContabilidad" />
+                                        <EmCheckbox class="form-check-input" @bind-Value="empresaRequest.ObligadoContabilidad" />
                                         <span class="form-check-label">Sí</span>
                                     </label>
                                 </div>
                                 <div class="form-field">
                                     <label>Activo</label>
                                     <label class="form-check soft-check">
-                                        <InputCheckbox class="form-check-input" @bind-Value="empresaRequest.IsActive" />
+                                        <EmCheckbox class="form-check-input" @bind-Value="empresaRequest.IsActive" />
                                         <span class="form-check-label">Configuración activa</span>
                                     </label>
                                 </div>
                                 <div class="form-field">
                                     <label>Contribuyente especial</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.ContribuyenteEspecial" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.ContribuyenteEspecial" />
                                 </div>
                                 <div class="form-field">
                                     <label>Régimen RIMPE</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.RegimenRimpe" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.RegimenRimpe" />
                                 </div>
                                 <div class="form-field full">
                                     <label>Agente de retención</label>
-                                    <InputText class="form-control" @bind-Value="empresaRequest.AgenteRetencionResolucion" />
+                                    <EmText class="form-control" @bind-Value="empresaRequest.AgenteRetencionResolucion" />
                                 </div>
                                 <div class="form-field full company-logo-field">
                                     <label>Logo de la empresa</label>
@@ -286,7 +286,7 @@
                                             <small>Se mostrará en el sistema y en el encabezado de sus RIDE.</small>
                                         </div>
                                     </div>
-                                    <InputFile class="form-control" OnChange="OnLogoSelectedAsync" accept="image/png,image/jpeg,image/webp" />
+                                    <EmFile class="form-control" OnChange="OnLogoSelectedAsync" accept="image/png,image/jpeg,image/webp" />
                                     <small class="file-hint">PNG, JPG o WebP; máximo 2 MB. Recomendado: imagen horizontal de 800 × 300 px para una presentación nítida.</small>
                                     @if (!string.IsNullOrWhiteSpace(logoFileName))
                                     {
@@ -320,7 +320,7 @@
                             <div class="form-grid empresa-grid">
                                 <div class="form-field full">
                                     <label>Certificado .p12/.pfx</label>
-                                    <InputFile class="form-control" OnChange="OnCertificadoSelectedAsync" accept=".p12,.pfx" />
+                                    <EmFile class="form-control" OnChange="OnCertificadoSelectedAsync" accept=".p12,.pfx" />
                                     @if (!string.IsNullOrWhiteSpace(certificadoNombreArchivoActual))
                                     {
                                         <small class="file-hint">Archivo actual: @certificadoNombreArchivoActual</small>
@@ -328,7 +328,7 @@
                                 </div>
                                 <div class="form-field full">
                                     <label>Clave certificado .p12/.pfx</label>
-                                    <InputText class="form-control" type="password" @bind-Value="empresaRequest.CertificadoClave" />
+                                    <EmText class="form-control" type="password" @bind-Value="empresaRequest.CertificadoClave" />
                                     <small class="file-hint">En Producción no debería quedar vacía si la empresa va a emitir.</small>
                                 </div>
                             </div>
@@ -384,9 +384,9 @@
                                                         <td data-label="Bodega">@GetBodegaName(punto.BodegaId)</td>
                                                         <td data-label="Dirección">@(string.IsNullOrWhiteSpace(punto.DireccionEstablecimiento) ? "Sin dirección" : punto.DireccionEstablecimiento)</td>
                                                         <td data-label="Estado">
-                                                            <span class="status-pill @(punto.IsDefault ? "is-active" : string.Empty)">
+                                                            <EmBadge Class="@("status-pill " + (punto.IsDefault ? "is-active" : string.Empty))">
                                                                 @(punto.IsDefault ? "Predeterminado" : "Secundario")
-                                                            </span>
+                                                            </EmBadge>
                                                         </td>
                                                         <td data-label="Acciones">
                                                             <div class="row-actions">
@@ -407,7 +407,7 @@
                 </div>
 
                 <footer class="modal-actions workflow-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseWorkflowModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseWorkflowModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="ghost-button" type="button" @onclick="GoPreviousStep" disabled="@(CurrentStep == 1)">Anterior</button>
                     @if (CurrentStep < WorkflowSteps.Length)
                     {
@@ -416,7 +416,7 @@
                     else
                     {
                         <button class="primary-action" type="submit" disabled="@isSaving">
-                            @(isSaving ? "Guardando..." : (selectedEmpresaId.HasValue ? "Actualizar empresa" : "Crear empresa"))
+                            @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>@(selectedEmpresaId.HasValue ? "Actualizar empresa" : "Crear empresa")</span> }
                         </button>
                     }
                 </footer>
@@ -440,30 +440,30 @@
             <div class="form-grid point-grid">
                 <div class="form-field">
                     <label>Establecimiento</label>
-                    <InputText class="form-control" @bind-Value="puntoEmisionDraft.Establecimiento" />
+                    <EmText class="form-control" @bind-Value="puntoEmisionDraft.Establecimiento" />
                 </div>
                 <div class="form-field">
                     <label>Punto de emisión</label>
-                    <InputText class="form-control" @bind-Value="puntoEmisionDraft.PuntoEmision" />
+                    <EmText class="form-control" @bind-Value="puntoEmisionDraft.PuntoEmision" />
                 </div>
                 <div class="form-field full">
                     <label>Bodega de despacho por defecto</label>
-                    <InputSelect class="form-control" @bind-Value="puntoEmisionDraft.BodegaId">
+                    <EmFormSelect class="form-control" @bind-Value="puntoEmisionDraft.BodegaId">
                         <option value="">Sin bodega (asignar después)</option>
                         @foreach (var bodega in activeBodegas)
                         {
                             <option value="@bodega.Id">@bodega.Nombre</option>
                         }
-                    </InputSelect>
+                    </EmFormSelect>
                     <small class="file-hint">El POS descontará inventario desde esta bodega cuando opere con este punto.</small>
                 </div>
                 <div class="form-field full">
                     <label>Dirección establecimiento</label>
-                    <InputText class="form-control" @bind-Value="puntoEmisionDraft.DireccionEstablecimiento" />
+                    <EmText class="form-control" @bind-Value="puntoEmisionDraft.DireccionEstablecimiento" />
                 </div>
                 <div class="form-field full">
                     <label class="form-check soft-check">
-                        <InputCheckbox class="form-check-input" @bind-Value="puntoEmisionDraft.IsDefault" />
+                        <EmCheckbox class="form-check-input" @bind-Value="puntoEmisionDraft.IsDefault" />
                         <span class="form-check-label">Usar como punto predeterminado</span>
                     </label>
                 </div>
@@ -474,11 +474,19 @@
                 {
                     <button class="ghost-button" type="button" @onclick="ResetPuntoEmisionDraft">Cancelar edición</button>
                 }
-                <button class="secondary-action" type="button" @onclick="ClosePuntosEmisionModal">Cerrar</button>
+                <button class="secondary-action" type="button" @onclick="ClosePuntosEmisionModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                 <button class="primary-action" type="button" @onclick="AddPuntoEmision">
                     @(editingPuntoIndex.HasValue ? "Actualizar punto" : "Agregar punto")
                 </button>
             </footer>
         </section>
     </div>
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
 }

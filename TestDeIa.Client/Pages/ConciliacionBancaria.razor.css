@@ -4,7 +4,7 @@
 
 .filter-card,
 .reconciliation-column {
-    background: rgba(255, 255, 255, .94);
+    background: var(--em-surface-1);
     border: 1px solid #d7edf4;
     border-radius: 26px;
     box-shadow: 0 18px 40px rgba(15, 77, 105, .08);
@@ -106,7 +106,7 @@
 
 .reconciliation-bottom-bar {
     align-items: center;
-    background: rgba(255, 255, 255, .96);
+    background: var(--em-surface-1);
     border: 1px solid #cfe9f2;
     border-radius: 26px;
     bottom: 1rem;

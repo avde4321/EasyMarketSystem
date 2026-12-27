@@ -1,0 +1,83 @@
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider Authentication
+@inject IJSRuntime JS
+
+<CascadingValue Value="this" IsFixed="true">
+    @if (sections.Count > 0)
+    {
+        <div class="em-view-options">
+            <details>
+                <summary>Personalizar vista</summary>
+                <div class="em-view-menu">
+                    @foreach (var section in sections.OrderBy(x => x.Value, StringComparer.CurrentCulture))
+                    {
+                        <label><EmInput TValue="bool" type="checkbox" Value="@IsVisible(section.Key)" ValueChanged="@(value => SetVisibleAsync(section.Key, value))" /> @section.Value</label>
+                    }
+                    <button type="button" class="ghost-button" @onclick="RestoreAsync">Restaurar vista predeterminada</button>
+                </div>
+            </details>
+        </div>
+    }
+    @ChildContent
+</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    private readonly Dictionary<string, string> sections = new();
+    private HashSet<string> hidden = new();
+    private string? userKey;
+    private string? loadedKey;
+    private int generation;
+    private bool disposed;
+    public event Action? VisibilityChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += LocationChanged;
+        var identity = (await Authentication.GetAuthenticationStateAsync()).User;
+        userKey = identity.Identity?.IsAuthenticated == true
+            ? identity.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? identity.FindFirst("sub")?.Value ?? identity.Identity.Name
+            : null;
+    }
+    private void LocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
+    {
+        generation++; loadedKey = null; hidden = new();
+        VisibilityChanged?.Invoke();
+        _ = InvokeAsync(StateHasChanged);
+    }
+    private string? Key => userKey is null ? null : "em-view:" + userKey + ":" + new Uri(Navigation.Uri).AbsolutePath.ToLowerInvariant();
+    public bool IsVisible(string id) => !hidden.Contains(id);
+    public void Register(string id, string title) { sections[id] = title; Refresh(); }
+    public void Unregister(string id) { sections.Remove(id); Refresh(); }
+    private void Refresh() { if (!disposed) _ = InvokeAsync(StateHasChanged); }
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var key = Key;
+        if (key is null || loadedKey == key) return;
+        loadedKey = key;
+        var version = generation;
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("localStorage.getItem", key);
+            if (version != generation || disposed) return;
+            hidden = string.IsNullOrEmpty(json) ? new() : System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(json) ?? new();
+            VisibilityChanged?.Invoke(); StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or System.Text.Json.JsonException or InvalidOperationException) { }
+    }
+    private async Task SetVisibleAsync(string id, bool visible)
+    {
+        if (visible) hidden.Remove(id); else hidden.Add(id);
+        VisibilityChanged?.Invoke();
+        await PersistAsync();
+    }
+    private async Task RestoreAsync() { hidden.Clear(); VisibilityChanged?.Invoke(); await PersistAsync(); }
+    private async Task PersistAsync()
+    {
+        if (Key is not { } key) return;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", key, System.Text.Json.JsonSerializer.Serialize(hidden)); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+    public void Dispose() { disposed = true; Navigation.LocationChanged -= LocationChanged; }
+}

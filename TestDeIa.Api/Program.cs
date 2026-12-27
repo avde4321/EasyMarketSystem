@@ -53,7 +53,14 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
+builder.Services.AddScoped<TemporalRangeFilter>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<ContextualPinAttemptFilter>();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.AddService<TemporalRangeFilter>();
+    options.Filters.AddService<ContextualPinAttemptFilter>();
+});
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -258,6 +265,7 @@ app.UseMiddleware<TenantResolutionMiddleware>();
 app.UseMiddleware<PlatformOwnerBoundaryMiddleware>();
 app.UseMiddleware<RequireActiveSubscriptionMiddleware>();
 app.UseMiddleware<SaaSQuotaExceptionMiddleware>();
+app.UseMiddleware<ContextualPinConcurrencyMiddleware>();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();

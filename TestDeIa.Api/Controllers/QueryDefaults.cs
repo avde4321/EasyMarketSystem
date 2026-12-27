@@ -18,11 +18,6 @@ internal static class QueryDefaults
         var desde = fechaDesde ?? new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
         var hasta = fechaHasta ?? now;
 
-        if (hasta < desde)
-        {
-            (desde, hasta) = (hasta, desde);
-        }
-
         return (desde, hasta);
     }
 }

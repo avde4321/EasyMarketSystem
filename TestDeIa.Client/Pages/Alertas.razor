@@ -17,25 +17,33 @@
             <header class="section-header"><div><h2>Umbrales de aviso</h2><p>Parámetros internos de seguimiento; valida el plazo de retenciones con tu contadora.</p></div></header>
             <EditForm Model="configuration" OnValidSubmit="GuardarConfiguracionAsync">
                 <div class="form-grid">
-                    <label>Días de aviso de certificado <InputNumber class="form-control" @bind-Value="configuration.CertificadoAvisoDias" min="1" max="365" /></label>
-                    <label>Horas para alertar SRI pendiente <InputNumber class="form-control" @bind-Value="configuration.SriPendienteHoras" min="1" max="720" /></label>
-                    <label>Días para revisar retención <InputNumber class="form-control" @bind-Value="configuration.RetencionPlazoDias" min="1" max="90" /></label>
+                    <label>Días de aviso de certificado <EmNumber class="form-control" @bind-Value="configuration.CertificadoAvisoDias" min="1" max="365" /></label>
+                    <label>Horas para alertar SRI pendiente <EmNumber class="form-control" @bind-Value="configuration.SriPendienteHoras" min="1" max="720" /></label>
+                    <label>Días para revisar retención <EmNumber class="form-control" @bind-Value="configuration.RetencionPlazoDias" min="1" max="90" /></label>
                 </div>
-                <button class="primary-action" type="submit" disabled="@savingConfig">@(savingConfig ? "Guardando..." : "Guardar umbrales")</button>
+                <button class="primary-action" type="submit" disabled="@savingConfig">@if (savingConfig) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar umbrales</span> }</button>
             </EditForm>
         </section>
     }
-    @if (loading) { <div class="empty-state">Cargando alertas...</div> }
+    <EmFilterDrawer ActiveCount="@((string.IsNullOrEmpty(severityFilter) ? 0 : 1) + (string.IsNullOrEmpty(moduleFilter) ? 0 : 1) + (string.IsNullOrEmpty(stateFilter) ? 0 : 1))" OnClear="ClearFilters">
+        <div class="form-grid">
+            <label>Severidad <EmSelect class="input-control" @bind-Value="severityFilter"><option value="">Todas</option>@foreach (var value in alerts.Select(x => x.Severidad).Distinct().OrderBy(x => x)) { <option value="@value">@value</option> }</EmSelect></label>
+            <label>Módulo <EmSelect class="input-control" @bind-Value="moduleFilter"><option value="">Todos</option>@foreach (var value in alerts.Select(x => x.Modulo).Distinct().OrderBy(x => x)) { <option value="@value">@value</option> }</EmSelect></label>
+            <label>Estado <EmSelect class="input-control" @bind-Value="stateFilter"><option value="">Todos</option>@foreach (var value in alerts.Select(x => x.Estado).Distinct().OrderBy(x => x)) { <option value="@value">@value</option> }</EmSelect></label>
+        </div>
+    </EmFilterDrawer>
+    @if (loading) { <EmSkeleton Kind="card" /> }
     else if (alerts.Count == 0) { <div class="status-banner">No hay alertas activas. Todo está al día.</div> }
+    else if (!FilteredAlerts.Any()) { <div class="status-banner">No hay alertas que coincidan con los filtros.</div> }
     else
     {
         <section class="table-card">
             <div class="table-responsive"><table class="data-table">
                 <thead><tr><th>Severidad</th><th>Módulo</th><th>Incidencia</th><th>Detectada</th><th>Acciones</th></tr></thead>
-                <tbody>@foreach (var alert in alerts)
+                <tbody>@foreach (var alert in FilteredAlerts)
                 {
                     <tr>
-                        <td><span class="status-pill @SeverityClass(alert.Severidad)">@alert.Severidad</span></td>
+                        <td><EmBadge Class="@("status-pill " + SeverityClass(alert.Severidad))">@alert.Severidad</EmBadge></td>
                         <td>@alert.Modulo</td>
                         <td><strong>@alert.Titulo</strong><div>@alert.Detalle</div></td>
                         <td>@alert.DetectadaAt.ToLocalTime().ToString("g")</td>
@@ -51,6 +59,12 @@
 
 @code {
     private List<AlertaResponse> alerts = [];
+    private string severityFilter = "", moduleFilter = "", stateFilter = "";
+    private IEnumerable<AlertaResponse> FilteredAlerts => alerts.Where(x =>
+        (severityFilter.Length == 0 || x.Severidad == severityFilter) &&
+        (moduleFilter.Length == 0 || x.Modulo == moduleFilter) &&
+        (stateFilter.Length == 0 || x.Estado == stateFilter));
+    private void ClearFilters() { severityFilter = moduleFilter = stateFilter = ""; }
     private bool loading = true;
     private Guid? savingId;
     private AlertaConfiguracionForm? configuration;

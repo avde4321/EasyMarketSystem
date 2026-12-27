@@ -213,9 +213,9 @@ public sealed class InventarioUseCase : IInventarioUseCase
         return updated is null ? null : MapProducto(updated);
     }
 
-    public async Task<IReadOnlyCollection<KardexMovimientoResponse>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyCollection<KardexMovimientoResponse>> GetKardexAsync(Guid productoId, Guid? bodegaId = null, CancellationToken cancellationToken = default, DateTimeOffset? desde = null, DateTimeOffset? hastaExclusivo = null)
     {
-        var movimientos = await inventarioRepository.GetKardexAsync(productoId, bodegaId, cancellationToken);
+        var movimientos = await inventarioRepository.GetKardexAsync(productoId, bodegaId, cancellationToken, desde, hastaExclusivo);
         return movimientos.Select(MapKardex).ToArray();
     }
 

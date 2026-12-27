@@ -28,19 +28,20 @@
     </header>
 
     <section class="table-card">
-        <div class="table-toolbar consolidated-filters">
+        <EmFilterDrawer ActiveCount="@((!Equals(fechaInicio, new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) ? 1 : 0) + (!Equals(fechaFin, DateTime.Today) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar consolidated-filters">
             <label class="form-field compact-filter">
                 <span>Desde</span>
-                <InputDate class="form-control" @bind-Value="fechaInicio" />
+                <EmDate class="form-control" @bind-Value="fechaInicio" />
             </label>
             <label class="form-field compact-filter">
                 <span>Hasta</span>
-                <InputDate class="form-control" @bind-Value="fechaFin" />
+                <EmDate class="form-control" @bind-Value="fechaFin" />
             </label>
             <button class="primary-action" type="button" @onclick="ConsultarAsync" disabled="@(isLoading || !hasPurchaseReportAccess)">
-                @if (isLoading) { <span class="inline-spinner" aria-hidden="true"></span><span>Consultando...</span> } else { <span>Consultar consolidado</span> }
+                @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando consolidado" /> } else { <span>Consultar consolidado</span> }
             </button>
-        </div>
+            <EmTemporalRange Start="@fechaInicio" End="@fechaFin" Policy="ReporteriaVentas.GetVentas" />
+        </div></EmFilterDrawer>
         @if (!hasPurchaseReportAccess && !isCheckingAccess)
         {
             <div class="alert-message">Tu perfil necesita el permiso de consulta de Cuentas por Pagar para incluir compras en este consolidado. Solicita al administrador que habilite ese permiso.</div>
@@ -55,7 +56,7 @@
     {
         <div class="report-period-note">Periodo consultado: <strong>@fechaInicio.ToString("dd/MM/yyyy") – @fechaFin.ToString("dd/MM/yyyy")</strong>. La diferencia comercial es solo ventas facturadas menos compras registradas; no representa utilidad neta ni saldo de caja.</div>
 
-        <section class="summary-grid consolidated-kpis">
+        <EmSectionCollapse Id="ReporteComprasVentas-3187" Title="Indicadores y resumen"><section class="summary-grid consolidated-kpis">
             <article class="summary-card">
                 <span>Ventas facturadas</span>
                 <strong>@Money(reporteVentas.Resumen.TotalVentas)</strong>
@@ -86,9 +87,9 @@
                 <strong>@Money(DiferenciaComercial)</strong>
                 <small>Ventas facturadas menos compras registradas</small>
             </article>
-        </section>
+        </section></EmSectionCollapse>
 
-        <section class="table-card">
+        <EmSectionCollapse Id="ReporteComprasVentas-5098" Title="Comparativo mensual"><section class="table-card">
             <header class="section-header compact-section-header">
                 <div>
                     <h2>Comparativo mensual</h2>
@@ -122,18 +123,18 @@
                 </div>
                 <small class="report-footnote">* Indicador de volumen comercial. No descuenta costo de ventas, nómina, impuestos, gastos financieros ni otros costos; no debe interpretarse como utilidad contable.</small>
             }
-        </section>
+        </section></EmSectionCollapse>
 
         <section class="report-grid consolidated-detail-grid">
-            <article class="table-card">
+            <EmSectionCollapse Id="ReporteComprasVentas-7059" Title="Lectura de compras"><article class="table-card">
                 <h2>Lectura de compras</h2>
                 <p>IVA compras: <strong>@Money(reporteCompras.DimensionMonetaria.MontoIva)</strong></p>
                 <p>Base IVA 0%: <strong>@Money(reporteCompras.DimensionMonetaria.BaseIva0)</strong></p>
                 <p>Base IVA gravada: <strong>@Money(reporteCompras.DimensionMonetaria.BaseIva15)</strong></p>
                 <p>Abonos a CxP: <strong>@Money(reporteCompras.DimensionMonetaria.TotalAbonosCxP)</strong></p>
                 <p>Pasivo CxP acumulado: <strong>@Money(reporteCompras.DimensionMonetaria.PasivoAcumuladoCxP)</strong></p>
-            </article>
-            <article class="table-card">
+            </article></EmSectionCollapse>
+            <EmSectionCollapse Id="ReporteComprasVentas-7727" Title="Lectura de ventas"><article class="table-card">
                 <h2>Lectura de ventas</h2>
                 <p>Subtotal: <strong>@Money(reporteVentas.Resumen.Subtotal)</strong></p>
                 <p>IVA facturado: <strong>@Money(reporteVentas.Resumen.Iva)</strong></p>
@@ -141,7 +142,7 @@
                 <p>Ticket promedio: <strong>@Money(reporteVentas.Resumen.TicketPromedio)</strong></p>
                 <p>Costo y margen estimados: <strong>@Money(reporteVentas.Resumen.MargenEstimado)</strong></p>
                 <small>El costo/margen del reporte actual es estimado con el costo promedio vigente; no equivale a una valorización contable histórica.</small>
-            </article>
+            </article></EmSectionCollapse>
         </section>
     }
 </section>
@@ -233,7 +234,16 @@
         finally { isLoading = false; }
     }
 
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
 
     private sealed record PeriodoConsolidado(string Nombre, decimal Ventas, decimal Compras, decimal Desembolsos);
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        fechaInicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        fechaFin = DateTime.Today;
+        await ConsultarAsync();
+    }
 }

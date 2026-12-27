@@ -28,49 +28,41 @@ public sealed class ForensicAuditController(ForensicAuditService service) : Cont
         catch (ArgumentOutOfRangeException exception) { return BadRequest(new { message = exception.Message }); }
     }
 
-    [HttpPut("supervisor-pin")]
-    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
-    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
-    public async Task<IActionResult> SetPin(SupervisorPinRequest request, CancellationToken ct)
-    {
-        try
-        {
-            await service.SetCurrentSupervisorPinAsync(request.Pin, ct);
-            return NoContent();
-        }
-        catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
-        catch (UnauthorizedAccessException) { return Forbid(); }
-    }
-
     [HttpGet("supervisors")]
     public async Task<IActionResult> Supervisors(CancellationToken ct) => Ok(await service.GetSupervisorsAsync(ct));
 
-    [HttpPost("supervisor-pin/generate")]
+    [HttpGet("contextual-pins/recipients")]
     [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
-    [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> GeneratePin(CancellationToken ct)
+    public async Task<IActionResult> PinRecipients(CancellationToken ct) => Ok(await service.GetPinRecipientsAsync(ct));
+
+    [HttpGet("contextual-pins/issued")]
+    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
+    public async Task<IActionResult> IssuedPins(CancellationToken ct) => Ok(await service.GetIssuedPinsAsync(ct));
+
+    [HttpPost("contextual-pins")]
+    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
+    public async Task<IActionResult> CreatePin(CreateContextualPinRequest request, CancellationToken ct)
     {
-        var pin = TestDeIa.Shared.Security.SupervisorPinGenerator.Generate();
-        try
-        {
-            await service.CreateCurrentSupervisorPinAsync(pin, ct);
-            return Ok(new { pin });
-        }
+        try { return Ok(await service.CreateContextualPinAsync(request, ct)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
         catch (UnauthorizedAccessException) { return Forbid(); }
-        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
-    [HttpPost("validate-pin")]
-    public async Task<IActionResult> ValidatePin(AutorizarAccionRequest request, CancellationToken ct)
+    [HttpGet("contextual-pins")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ContextualPins([FromQuery] string purpose, CancellationToken ct)
     {
-        try
-        {
-            var supervisor = await service.ValidateSupervisorAsync(request, ct);
-            return Ok(new { Id = supervisor.SupervisorId, supervisor.Nombre });
-        }
-        catch (ArgumentException exception) { return BadRequest(new { message = exception.Message }); }
-        catch (UnauthorizedAccessException) { return BadRequest(new { message = "PIN inválido o supervisor sin acceso activo a esta empresa." }); }
+        try { return Ok(await service.GetContextualPinsAsync(purpose, ct)); }
+        catch (ArgumentException ex) { return BadRequest(new { message = ex.Message }); }
+    }
+
+    [HttpDelete("contextual-pins/{id:guid}")]
+    [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
+    public async Task<IActionResult> RevokePin(Guid id, CancellationToken ct)
+    {
+        try { await service.RevokeContextualPinAsync(id, ct); return NoContent(); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+        catch (InvalidOperationException ex) { return Conflict(new { message = ex.Message }); }
     }
 
     [HttpGet]

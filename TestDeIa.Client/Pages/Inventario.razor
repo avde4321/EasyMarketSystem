@@ -33,18 +33,18 @@
         <div class="inventory-context-bar">
             <div class="context-field">
                 <label>Bodega operativa</label>
-                <InputSelect class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
+                <EmFormSelect class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
                     @foreach (var bodega in activeBodegas)
                     {
                         <option value="@bodega.Id.ToString()">@BuildBodegaLabel(bodega)</option>
                     }
-                </InputSelect>
+                </EmFormSelect>
             </div>
 
             @if (selectedBodega is not null)
             {
                 <div class="context-summary">
-                    <span class="status-pill context-pill">Stock visible: @selectedBodega.Nombre</span>
+                    <EmBadge Class="status-pill context-pill">Stock visible: @selectedBodega.Nombre</EmBadge>
                     @if (!string.IsNullOrWhiteSpace(selectedBodega.Direccion))
                     {
                         <small>@selectedBodega.Direccion</small>
@@ -53,14 +53,14 @@
             }
         </div>
 
-        <div class="table-toolbar">
-            <InputText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por codigo, producto, descripcion o IVA..." />
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="table-toolbar">
+            <EmText class="form-control search-control" @bind-Value="searchTerm" placeholder="Buscar por codigo, producto, descripcion o IVA..." />
             <button class="secondary-action" type="button" @onclick="SearchProductsAsync">Buscar</button>
-        </div>
+        </div></EmFilterDrawer>
 
         @if (isLoading)
         {
-            <p><em>Cargando productos...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (totalCount == 0)
         {
@@ -98,16 +98,16 @@
                                     <small>@producto.Descripcion</small>
                                 </td>
                                 <td data-label="Tipo">
-                                    <span class="status-pill @(producto.ControlaStock ? string.Empty : "status-servicio")">
+                                    <EmBadge Class="@("status-pill " + (producto.ControlaStock ? string.Empty : "status-servicio"))">
                                         @(producto.ControlaStock ? "Inventariable" : "Servicio")
-                                    </span>
+                                    </EmBadge>
                                 </td>
                                 <td data-label="IVA">@producto.CodigoIva (@producto.PorcentajeIva.ToString("0.##")%)</td>
-                                <td data-label="PVP">@producto.PrecioVenta.ToString("0.00")</td>
+                                <td data-label="PVP">@EmMoney.Format(producto.PrecioVenta)</td>
                                 <td data-label="Stock bodega">@(producto.ControlaStock ? producto.StockActual.ToString("0.####") : "No aplica")</td>
                                 <td data-label="Minimo">@(producto.ControlaStock ? (producto.StockMinimo?.ToString("0.####") ?? "0") : "No aplica")</td>
                                 <td data-label="Costo prom.">@(producto.ControlaStock ? producto.CostoPromedio.ToString("0.######") : "No aplica")</td>
-                                <td data-label="Estado"><span class="status-pill">@((producto.IsActive ? "Activo" : "Inactivo"))</span></td>
+                                <td data-label="Estado"><EmBadge Class="status-pill">@((producto.IsActive ? "Activo" : "Inactivo"))</EmBadge></td>
                                 <td data-label="Acciones" class="row-actions">
                                     <button class="ghost-button" @onclick="() => OpenEditProductModal(producto)">Editar</button>
                                     <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
@@ -152,20 +152,27 @@
             }
             else
             {
-                <div class="table-toolbar kardex-toolbar">
-                    <InputText class="form-control search-control" @bind-Value="kardexSearchTerm" placeholder="Buscar por tipo, concepto, referencia o bodega..." />
-                    <InputSelect class="form-control compact-select" @bind-Value="selectedKardexBodegaIdString" @bind-Value:after="OnKardexBodegaChangedAsync">
+                <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(kardexSearchTerm) ? 1 : 0) + (!string.IsNullOrWhiteSpace(selectedKardexBodegaIdString) ? 1 : 0))" OnClear="ClearEmFilters1"><div class="table-toolbar kardex-toolbar">
+                    <EmText class="form-control search-control" @bind-Value="kardexSearchTerm" placeholder="Buscar por tipo, concepto, referencia o bodega..." />
+                    <EmFormSelect class="form-control compact-select" @bind-Value="selectedKardexBodegaIdString" @bind-Value:after="OnKardexBodegaChangedAsync">
                         <option value="">Bodega operativa seleccionada</option>
                         @foreach (var bodega in activeBodegas)
                         {
                             <option value="@bodega.Id.ToString()">@BuildBodegaLabel(bodega)</option>
                         }
-                    </InputSelect>
+                    </EmFormSelect>
+                </div></EmFilterDrawer>
+
+                <div class="form-grid">
+                    <label>Desde <EmDate @bind-Value="kardexDesde" /></label>
+                    <label>Hasta <EmDate @bind-Value="kardexHasta" /></label>
+                    <EmTemporalRange Start="@kardexDesde" End="@kardexHasta" Policy="Inventario.GetKardex" />
+                    <button type="button" class="secondary-action" @onclick="ReloadKardexRangeAsync">Consultar Kardex</button>
                 </div>
 
                 @if (isKardexLoading)
                 {
-                    <p><em>Cargando movimientos...</em></p>
+                    <EmSkeleton Kind="form" />
                 }
                 else if (kardex.Count == 0)
                 {
@@ -232,33 +239,33 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Codigo</label>
-                        <InputText class="form-control" @bind-Value="productoRequest.Codigo" />
+                        <EmText class="form-control" @bind-Value="productoRequest.Codigo" />
                         <ValidationMessage For="@(() => productoRequest.Codigo)" />
                     </div>
                     <div class="form-field">
                         <label>Nombre</label>
-                        <InputText class="form-control" @bind-Value="productoRequest.Nombre" />
+                        <EmText class="form-control" @bind-Value="productoRequest.Nombre" />
                         <ValidationMessage For="@(() => productoRequest.Nombre)" />
                     </div>
                     <div class="form-field full">
                         <label>Descripcion</label>
-                        <InputTextArea class="form-control" @bind-Value="productoRequest.Descripcion" />
+                        <EmTextArea class="form-control" @bind-Value="productoRequest.Descripcion" />
                     </div>
                     <div class="form-field">
                         <label>Codigo IVA</label>
-                        <InputText class="form-control" @bind-Value="productoRequest.CodigoIva" />
+                        <EmText class="form-control" @bind-Value="productoRequest.CodigoIva" />
                     </div>
                     <div class="form-field">
                         <label>% IVA</label>
-                        <InputNumber class="form-control" @bind-Value="productoRequest.PorcentajeIva" />
+                        <EmNumber class="form-control" @bind-Value="productoRequest.PorcentajeIva" />
                     </div>
                     <div class="form-field">
                         <label>PVP</label>
-                        <InputNumber class="form-control" @bind-Value="productoRequest.PrecioVenta" />
+                        <EmNumber class="form-control" @bind-Value="productoRequest.PrecioVenta" />
                     </div>
                     <div class="form-field full">
                         <label class="form-check soft-check inline-check">
-                            <InputCheckbox class="form-check-input"
+                            <EmCheckbox class="form-check-input"
                                            Value="productoRequest.ControlaStock"
                                            ValueChanged="OnControlaStockChanged"
                                            ValueExpression="@(() => productoRequest.ControlaStock)" />
@@ -269,29 +276,29 @@
                     {
                         <div class="form-field">
                             <label>Stock minimo</label>
-                            <InputNumber class="form-control" @bind-Value="productoRequest.StockMinimo" />
+                            <EmNumber class="form-control" @bind-Value="productoRequest.StockMinimo" />
                         </div>
 
                         @if (!editingProductId.HasValue)
                         {
                             <div class="form-field">
                                 <label>Stock inicial</label>
-                                <InputNumber class="form-control" @bind-Value="productoRequest.StockInicial" />
+                                <EmNumber class="form-control" @bind-Value="productoRequest.StockInicial" />
                             </div>
                             <div class="form-field">
                                 <label>Costo inicial</label>
-                                <InputNumber class="form-control" @bind-Value="productoRequest.CostoInicial" />
+                                <EmNumber class="form-control" @bind-Value="productoRequest.CostoInicial" />
                             </div>
                         }
                         else if (editingProductSnapshot is not null)
                         {
                             <div class="form-field">
                                 <label>Stock visible</label>
-                                <input class="form-control" value="@editingProductSnapshot.StockActual.ToString("0.####")" disabled />
+                                <EmInput TValue="string" class="form-control" value="@editingProductSnapshot.StockActual.ToString("0.####")" disabled />
                             </div>
                             <div class="form-field">
                                 <label>Costo promedio actual</label>
-                                <input class="form-control" value="@editingProductSnapshot.CostoPromedio.ToString("0.######")" disabled />
+                                <EmInput TValue="string" class="form-control" value="@editingProductSnapshot.CostoPromedio.ToString("0.######")" disabled />
                             </div>
                         }
                     }
@@ -305,13 +312,13 @@
                     }
                 </div>
                 <label class="form-check soft-check">
-                    <InputCheckbox class="form-check-input" @bind-Value="productoRequest.IsActive" />
+                    <EmCheckbox class="form-check-input" @bind-Value="productoRequest.IsActive" />
                     <span class="form-check-label">Producto activo</span>
                 </label>
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseProductModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseProductModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@isSaving">
-                        @if (isSaving) { <span class="inline-spinner" aria-hidden="true"></span><span>Guardando...</span> } else { <span>Guardar</span> }
+                        @if (isSaving) { <EmSkeleton Kind="inline" /> } else { <span>Guardar</span> }
                     </button>
                 </footer>
             </EditForm>
@@ -335,30 +342,30 @@
                 <div class="form-grid single">
                     <div class="form-field">
                         <label>Tipo</label>
-                        <InputSelect class="form-control" @bind-Value="ajusteRequest.TipoMovimiento">
+                        <EmFormSelect class="form-control" @bind-Value="ajusteRequest.TipoMovimiento">
                             <option value="Entrada">Entrada</option>
                             <option value="Salida">Salida</option>
-                        </InputSelect>
+                        </EmFormSelect>
                     </div>
                     <div class="form-field">
                         <label>Concepto</label>
-                        <InputText class="form-control" @bind-Value="ajusteRequest.Concepto" />
+                        <EmText class="form-control" @bind-Value="ajusteRequest.Concepto" />
                     </div>
                     <div class="form-field">
                         <label>Referencia</label>
-                        <InputText class="form-control" @bind-Value="ajusteRequest.Referencia" />
+                        <EmText class="form-control" @bind-Value="ajusteRequest.Referencia" />
                     </div>
                     <div class="form-field">
                         <label>Cantidad</label>
-                        <InputNumber class="form-control" @bind-Value="ajusteRequest.Cantidad" />
+                        <EmNumber class="form-control" @bind-Value="ajusteRequest.Cantidad" />
                     </div>
                     <div class="form-field">
                         <label>Costo unitario</label>
-                        <InputNumber class="form-control" @bind-Value="ajusteRequest.CostoUnitario" />
+                        <EmNumber class="form-control" @bind-Value="ajusteRequest.CostoUnitario" />
                     </div>
                 </div>
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseAdjustmentModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseAdjustmentModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@isSaving">
                         @(isSaving ? "Aplicando..." : "Aplicar ajuste")
                     </button>
@@ -377,6 +384,7 @@
                    OnConfirm="SaveAdjustmentAsync"
                    OnCancel="CancelAdjustmentConfirmation" />
 <SupervisorPinModal IsOpen="showSupervisorPin"
+                     Purpose="@(pendingSupervisorAction == "price" ? ContextualPinPurpose.CambioPrecio : ContextualPinPurpose.AjusteInventario)"
                      Description="@(pendingSupervisorAction == "price" ? "Autoriza el cambio del precio de venta." : "Autoriza el ajuste de existencias de inventario.")"
                      OnAuthorized="CompleteSupervisorActionAsync" OnCancel="CancelSupervisorAction" />
 
@@ -396,15 +404,15 @@
                 <div class="form-grid single">
                     <div class="form-field">
                         <label>Motivo</label>
-                        <InputText class="form-control" @bind-Value="mermaRequest.Motivo" />
+                        <EmText class="form-control" @bind-Value="mermaRequest.Motivo" />
                     </div>
                     <div class="form-field">
                         <label>Referencia</label>
-                        <InputText class="form-control" @bind-Value="mermaRequest.Referencia" />
+                        <EmText class="form-control" @bind-Value="mermaRequest.Referencia" />
                     </div>
                     <div class="form-field">
                         <label>Cantidad</label>
-                        <InputNumber class="form-control" @bind-Value="mermaRequest.Cantidad" />
+                        <EmNumber class="form-control" @bind-Value="mermaRequest.Cantidad" />
                         @if (!CanSubmitMerma)
                         {
                             <small class="field-hint danger-hint">La cantidad no puede dejar el stock de la bodega en negativo.</small>
@@ -412,7 +420,7 @@
                     </div>
                 </div>
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseMermaModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseMermaModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@(!CanSubmitMerma || isSaving)">
                         @(isSaving ? "Registrando..." : "Registrar merma")
                     </button>
@@ -438,21 +446,21 @@
                 <div class="form-grid single">
                     <div class="form-field">
                         <label>Bodega destino</label>
-                        <InputSelect class="form-control" @bind-Value="transferenciaDestinoIdString">
+                        <EmFormSelect class="form-control" @bind-Value="transferenciaDestinoIdString">
                             <option value="">Seleccione...</option>
                             @foreach (var bodega in destinationBodegas)
                             {
                                 <option value="@bodega.Id.ToString()">@BuildBodegaLabel(bodega)</option>
                             }
-                        </InputSelect>
+                        </EmFormSelect>
                     </div>
                     <div class="form-field">
                         <label>Referencia</label>
-                        <InputText class="form-control" @bind-Value="transferenciaRequest.Referencia" />
+                        <EmText class="form-control" @bind-Value="transferenciaRequest.Referencia" />
                     </div>
                     <div class="form-field">
                         <label>Cantidad</label>
-                        <InputNumber class="form-control" @bind-Value="transferenciaRequest.Cantidad" />
+                        <EmNumber class="form-control" @bind-Value="transferenciaRequest.Cantidad" />
                         @if (!CanSubmitTransfer)
                         {
                             <small class="field-hint danger-hint">Valida destino y cantidad para no dejar stock negativo.</small>
@@ -460,7 +468,7 @@
                     </div>
                 </div>
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseTransferModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseTransferModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@(!CanSubmitTransfer || isSaving)">
                         @(isSaving ? "Transfiriendo..." : "Transferir")
                     </button>
@@ -485,7 +493,7 @@
                 <div class="form-grid single">
                     <div class="form-field">
                         <label>Concepto</label>
-                        <InputText class="form-control" @bind-Value="tomaFisicaRequest.Concepto" />
+                        <EmText class="form-control" @bind-Value="tomaFisicaRequest.Concepto" />
                     </div>
                 </div>
 
@@ -508,12 +516,12 @@
                                     <td data-label="Producto">@row.Nombre</td>
                                     <td data-label="Stock sistema">@row.StockSistema.ToString("0.####")</td>
                                     <td data-label="Contado">
-                                        <InputNumber class="form-control compact-input" @bind-Value="row.CantidadContada" />
+                                        <EmNumber class="form-control compact-input" @bind-Value="row.CantidadContada" />
                                     </td>
                                     <td data-label="Diferencia">
-                                        <span class="status-pill @(row.Diferencia == 0 ? string.Empty : (row.Diferencia > 0 ? "is-active" : "status-servicio"))">
+                                        <EmBadge Class="@("status-pill " + (row.Diferencia == 0 ? string.Empty : (row.Diferencia > 0 ? "is-active" : "status-servicio")))">
                                             @row.Diferencia.ToString("0.####")
-                                        </span>
+                                        </EmBadge>
                                     </td>
                                 </tr>
                             }
@@ -522,7 +530,7 @@
                 </div>
 
                 <footer class="modal-actions">
-                    <button class="secondary-action" type="button" @onclick="CloseTomaFisicaModal">Cerrar</button>
+                    <button class="secondary-action" type="button" @onclick="CloseTomaFisicaModal" aria-label="Cerrar"><EmIcon Name="close" /></button>
                     <button class="primary-action" type="submit" disabled="@(!CanSubmitTomaFisica || isSaving)">
                         @(isSaving ? "Conciliando..." : "Aplicar toma fisica")
                     </button>
@@ -532,3 +540,20 @@
     </div>
 }
 
+
+@code {
+    private async Task ClearEmFilters1()
+    {
+        kardexSearchTerm = string.Empty;
+        selectedKardexBodegaIdString = string.Empty;
+        kardexDesde = DateTime.Today.AddDays(-29);
+        kardexHasta = DateTime.Today;
+        if (selectedProduct is not null) await LoadKardexAsync(selectedProduct, preserveCurrentFilter: true);
+    }
+
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await SearchProductsAsync();
+    }
+}

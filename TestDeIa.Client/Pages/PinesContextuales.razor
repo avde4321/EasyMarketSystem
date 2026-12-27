@@ -1,0 +1,75 @@
+@page "/seguridad/pines-contextuales"
+@attribute [Authorize(Policy = SecurityPolicyNames.SeguridadAprobarAcciones)]
+@using TestDeIa.Client.Services.Security
+@using System.Security.Cryptography
+@inject ForensicAuditApiClient Api
+
+<PageTitle>PIN contextuales</PageTitle>
+<section class="module-page">
+    <header class="module-header"><div><h1>PIN contextuales</h1><p>Autoriza una acción para un usuario de la empresa activa, una sola vez.</p></div></header>
+    <section class="table-card">
+        <EmSecurityAlert Title="Uso seguro">Comparte el código únicamente con el destinatario por un canal seguro. No se podrá recuperar desde el servidor.</EmSecurityAlert>
+        <EditForm Model="form" OnValidSubmit="CreateAsync">
+            <div class="form-grid">
+                <label>Propósito <EmSelect class="form-control" @bind-Value="form.Purpose">
+                    @foreach (var p in purposes) { <option value="@p.Key">@p.Value</option> }
+                </EmSelect></label>
+                <label>Usuario destinatario <EmSelect class="form-control" @bind-Value="form.Recipient">
+                    <option value="">Selecciona usuario</option>
+                    @foreach (var user in recipients) { <option value="@user.Id.ToString()">@user.Name</option> }
+                </EmSelect></label>
+                <label>Vigencia (minutos) <EmNumber class="form-control" @bind-Value="form.Minutes" min="1" max="60" /></label>
+            </div>
+            <button type="submit" class="primary-action" disabled="@busy">Generar autorización</button>
+        </EditForm>
+        @if (error is not null) { <p class="alert-message" role="alert">@error</p> }
+        @if (displayPin is not null)
+        {
+            <EmSecurityAlert Title="Código disponible solo en esta pantalla">PIN: <strong>@displayPin</strong></EmSecurityAlert>
+            <button type="button" class="ghost-button" @onclick="HidePin">Ocultar código</button>
+        }
+    </section>
+    <section class="table-card"><h2>Mis autorizaciones recientes</h2>
+        <div class="table-responsive"><table class="data-table"><thead><tr><th>Propósito</th><th>Destinatario</th><th>Vence</th><th>Estado</th><th>Acción</th></tr></thead>
+        <tbody>@foreach (var item in issued)
+        {
+            <tr><td>@item.Purpose</td><td>@(recipients.FirstOrDefault(x => x.Id == item.RecipientId)?.Name ?? item.RecipientId.ToString())</td>
+                <td>@item.ExpiresAt.ToLocalTime().ToString("g")</td><td><EmBadge>@item.Status</EmBadge></td>
+                <td>@if (item.Status == "Vigente") { <button type="button" class="ghost-button" disabled="@busy" @onclick="() => RevokeAsync(item.Id)">Revocar</button> }</td></tr>
+        }</tbody></table></div>
+    </section>
+</section>
+
+@code {
+    private sealed class Form { public string Purpose { get; set; } = ContextualPinPurpose.AjusteInventario; public string Recipient { get; set; } = ""; public int Minutes { get; set; } = 10; }
+    private readonly Form form = new();
+    private readonly Dictionary<string, string> purposes = new() { [ContextualPinPurpose.AjusteInventario] = "Ajuste de inventario", [ContextualPinPurpose.AprobacionConteo] = "Aprobación de conteo físico", [ContextualPinPurpose.CambioPrecio] = "Cambio de precio", [ContextualPinPurpose.Anulacion] = "Anulación de proforma", [ContextualPinPurpose.DescuentoAlto] = "Descuento alto en factura" };
+    private IReadOnlyList<ContextualPinRecipient> recipients = [];
+    private IReadOnlyList<ContextualPinResponse> issued = [];
+    private bool busy;
+    private string? error, displayPin;
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+    private async Task LoadAsync()
+    {
+        try { recipients = await Api.GetPinRecipientsAsync(); issued = await Api.GetIssuedPinsAsync(); }
+        catch (HttpRequestException) { error = "No se pudieron cargar las autorizaciones."; }
+    }
+    private async Task CreateAsync()
+    {
+        HidePin(); error = null;
+        if (!Guid.TryParse(form.Recipient, out var recipient) || form.Minutes is < 1 or > 60) { error = "Selecciona un usuario y una vigencia de 1 a 60 minutos."; return; }
+        busy = true;
+        var pin = string.Concat(Enumerable.Range(0, 8).Select(_ => RandomNumberGenerator.GetInt32(10).ToString()));
+        try { await Api.CreateContextualPinAsync(new(form.Purpose, recipient, form.Minutes, pin)); displayPin = pin; await LoadAsync(); }
+        catch (HttpRequestException) { error = "No se pudo crear la autorización. Verifica permisos y destinatario."; }
+        finally { busy = false; }
+    }
+    private void HidePin() => displayPin = null;
+    private async Task RevokeAsync(Guid id)
+    {
+        busy = true; error = null; HidePin();
+        try { await Api.RevokePinAsync(id); await LoadAsync(); }
+        catch (HttpRequestException) { error = "No se pudo revocar la autorización."; }
+        finally { busy = false; }
+    }
+}

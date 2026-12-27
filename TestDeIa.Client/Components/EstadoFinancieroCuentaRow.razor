@@ -12,7 +12,7 @@
         <span>@Cuenta.Nombre</span>
     </td>
     <td>@Cuenta.TipoCuenta</td>
-    <td class="amount-cell">@Cuenta.Saldo.ToString("N2")</td>
+    <td class="amount-cell">@EmMoney.Format(Cuenta.Saldo)</td>
 </tr>
 
 @if (HasChildren && IsExpanded)

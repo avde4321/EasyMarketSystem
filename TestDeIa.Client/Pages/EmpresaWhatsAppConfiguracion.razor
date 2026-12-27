@@ -22,8 +22,8 @@
     }
     <section class="filter-card whatsapp-query-card">
         <div class="whatsapp-query-heading"><div><h2>Consulta de configuraciones</h2><p>Se carga automáticamente al entrar a esta pantalla.</p></div><span class="whatsapp-count">@empresas.Count empresa(s)</span></div>
-        <div class="whatsapp-query-tools"><label for="whatsapp-filter">Filtrar por empresa, RUC o número</label><input id="whatsapp-filter" class="form-control" @bind="searchTerm" @bind:event="oninput" placeholder="Escribe para filtrar…" disabled="@isLoading" /><button class="secondary-action" type="button" @onclick="CargarAsync" disabled="@isLoading">Actualizar consulta</button></div>
-        @if (isLoading) { <div class="whatsapp-table-empty">Cargando empresas…</div> }
+        <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="whatsapp-query-tools"><label for="whatsapp-filter">Filtrar por empresa, RUC o número</label><EmInput id="whatsapp-filter" class="form-control" @bind-Value="searchTerm" UpdateOnInput="true" placeholder="Escribe para filtrar…" disabled="@isLoading" /><button class="secondary-action" type="button" @onclick="CargarAsync" disabled="@isLoading">Actualizar consulta</button></div></EmFilterDrawer>
+        @if (isLoading) { <EmSkeleton Kind="card" /> }
         else if (Filtradas.Count == 0) { <EmptyState Title="No hay resultados" Description="No encontramos empresas con ese criterio o no hay empresas asignadas a tu usuario." /> }
         else
         {
@@ -36,7 +36,7 @@
                             <td><strong>@item.EmpresaNombre</strong><small>RUC @item.EmpresaRuc</small></td>
                             <td>@(item.DisplayPhoneNumber ?? "Sin verificar")<small>@(string.IsNullOrWhiteSpace(item.PhoneNumberId) ? "Phone Number ID pendiente" : $"Phone Number ID: {item.PhoneNumberId}")</small></td>
                             <td>@(item.BusinessAccountId ?? "No indicada")</td>
-                            <td><span class="status-pill @(item.Habilitado ? "success" : "neutral")">@(item.Habilitado ? "Habilitado" : item.TokenConfigurado ? "Pausado" : "Sin configurar")</span><small>@(item.TokenConfigurado ? "Token protegido" : "Falta credencial")</small></td>
+                            <td><EmBadge Class="@("status-pill " + (item.Habilitado ? "success" : "neutral"))">@(item.Habilitado ? "Habilitado" : item.TokenConfigurado ? "Pausado" : "Sin configurar")</EmBadge><small>@(item.TokenConfigurado ? "Token protegido" : "Falta credencial")</small></td>
                             <td class="whatsapp-policy-summary"><span>@(item.EnviarComprobantesAutomaticamente ? "Comprobantes: Sí" : "Comprobantes: No")</span><span>@(item.PermitirRecordatoriosCobro ? "Recordatorios: Sí" : "Recordatorios: No")</span></td>
                             <td>@(item.Actualizado?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Sin cambios")</td>
                             <td><button class="secondary-action" type="button" @onclick="() => AbrirEdicionAsync(item)">@(item.ConfiguracionRegistrada ? "Actualizar" : "Configurar")</button></td>
@@ -52,7 +52,7 @@
 {
     <div class="whatsapp-modal-backdrop" role="presentation" @onclick="CerrarWizard">
         <section class="whatsapp-wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-title" @onclick:stopPropagation="true">
-            <header class="whatsapp-wizard-header"><div><p class="whatsapp-eyebrow">@(isEdit ? "ACTUALIZAR INTEGRACIÓN" : "NUEVA INTEGRACIÓN")</p><h2 id="wizard-title">@(isEdit ? "Actualizar WhatsApp" : "Configurar WhatsApp")</h2><p>@(modalEmpresaNombre ?? "Selecciona la empresa.")</p></div><button class="whatsapp-close-button" type="button" aria-label="Cerrar" @onclick="CerrarWizard">×</button></header>
+            <header class="whatsapp-wizard-header"><div><p class="whatsapp-eyebrow">@(isEdit ? "ACTUALIZAR INTEGRACIÓN" : "NUEVA INTEGRACIÓN")</p><h2 id="wizard-title">@(isEdit ? "Actualizar WhatsApp" : "Configurar WhatsApp")</h2><p>@(modalEmpresaNombre ?? "Selecciona la empresa.")</p></div><button class="whatsapp-close-button" type="button" aria-label="Cerrar" @onclick="CerrarWizard"><EmIcon Name="close" /></button></header>
             <nav class="whatsapp-carousel-indicators" aria-label="Pasos">
                 @for (var i = 0; i < StepTitles.Length; i++) { var n = i; <button type="button" class="@(currentStep == n ? "active" : currentStep > n ? "complete" : "")" aria-current="@(currentStep == n ? "step" : null)" @onclick="() => IrPasoAsync(n)" disabled="@(isSaving || isTesting)"><span>@(n + 1)</span><strong>@StepTitles[n]</strong></button> }
             </nav>
@@ -63,11 +63,11 @@
                 {
                     <div class="whatsapp-carousel-slide">
                         <h3>1. Empresa y conexión Meta</h3><p>Los datos de esta conexión se guardan ligados a la empresa seleccionada.</p>
-                        @if (!isEdit) { <label class="form-field"><span>Empresa</span><select class="form-control" value="@modalEmpresaId" @onchange="OnEmpresaModalChanged" disabled="@(isSaving || isTesting)"><option value="">Selecciona una empresa pendiente</option>@foreach (var e in EmpresasSinConfigurar) { <option value="@e.EmpresaId">@e.EmpresaNombre — @e.EmpresaRuc</option> }</select></label> }
+                        @if (!isEdit) { <label class="form-field"><span>Empresa</span><EmSelect TValue="string" class="form-control" value="@modalEmpresaId" @onchange="OnEmpresaModalChanged" disabled="@(isSaving || isTesting)"><option value="">Selecciona una empresa pendiente</option>@foreach (var e in EmpresasSinConfigurar) { <option value="@e.EmpresaId">@e.EmpresaNombre — @e.EmpresaRuc</option> }</EmSelect></label> }
                         <div class="whatsapp-wizard-grid">
-                            <label class="form-field whatsapp-wide-field"><span>Token de acceso Meta</span><InputText class="form-control" @bind-Value="form.AccessToken" type="password" autocomplete="new-password" placeholder="@(modalConfig?.TokenConfigurado == true ? "•••••••• · Vacío conserva el token" : "Pega el token de acceso")" disabled="@(isSaving || isTesting)" /><small>Se cifra en el servidor; nunca se devuelve al formulario.</small></label>
-                            <label class="form-field"><span>Phone Number ID</span><InputText class="form-control" @bind-Value="form.PhoneNumberId" inputmode="numeric" placeholder="ID técnico de Meta" disabled="@(isSaving || isTesting)" /><small>No es el número telefónico visible.</small></label>
-                            <label class="form-field"><span>WhatsApp Business Account ID</span><InputText class="form-control" @bind-Value="form.BusinessAccountId" inputmode="numeric" placeholder="WABA ID (opcional)" disabled="@(isSaving || isTesting)" /></label>
+                            <label class="form-field whatsapp-wide-field"><span>Token de acceso Meta</span><EmText class="form-control" @bind-Value="form.AccessToken" type="password" autocomplete="new-password" placeholder="@(modalConfig?.TokenConfigurado == true ? "•••••••• · Vacío conserva el token" : "Pega el token de acceso")" disabled="@(isSaving || isTesting)" /><small>Se cifra en el servidor; nunca se devuelve al formulario.</small></label>
+                            <label class="form-field"><span>Phone Number ID</span><EmText class="form-control" @bind-Value="form.PhoneNumberId" inputmode="numeric" placeholder="ID técnico de Meta" disabled="@(isSaving || isTesting)" /><small>No es el número telefónico visible.</small></label>
+                            <label class="form-field"><span>WhatsApp Business Account ID</span><EmText class="form-control" @bind-Value="form.BusinessAccountId" inputmode="numeric" placeholder="WABA ID (opcional)" disabled="@(isSaving || isTesting)" /></label>
                         </div>
                         <div class="whatsapp-meta-note"><strong>Permisos necesarios en Meta</strong><span>El token requiere <code>whatsapp_business_messaging</code> y <code>whatsapp_business_management</code>. Se conceden en Meta, no en EasyMarket.</span></div>
                     </div>
@@ -76,7 +76,7 @@
                 {
                     <div class="whatsapp-carousel-slide">
                         <h3>2. Plantillas aprobadas</h3><p>Escribe exactamente los nombres técnicos aprobados en WhatsApp Manager.</p>
-                        <div class="whatsapp-wizard-grid"><label class="form-field"><span>Plantilla de comprobante</span><InputText class="form-control" @bind-Value="form.ComprobanteTemplateName" placeholder="easy_market_comprobante" disabled="@(isSaving || isTesting)" /></label><label class="form-field"><span>Plantilla de recordatorio de cobro</span><InputText class="form-control" @bind-Value="form.RecordatorioPagoTemplateName" placeholder="easy_market_recordatorio_pago" disabled="@(isSaving || isTesting)" /></label></div>
+                        <div class="whatsapp-wizard-grid"><label class="form-field"><span>Plantilla de comprobante</span><EmText class="form-control" @bind-Value="form.ComprobanteTemplateName" placeholder="easy_market_comprobante" disabled="@(isSaving || isTesting)" /></label><label class="form-field"><span>Plantilla de recordatorio de cobro</span><EmText class="form-control" @bind-Value="form.RecordatorioPagoTemplateName" placeholder="easy_market_recordatorio_pago" disabled="@(isSaving || isTesting)" /></label></div>
                         <div class="whatsapp-meta-note"><strong>Orden de variables</strong><span>Comprobante: cliente, tipo, enlace PDF, enlace XML y cierre. Recordatorio: cliente, saldo, enlace de pago y cierre.</span></div>
                         <p class="whatsapp-inline-hint">La conexión valida credenciales y número; la aprobación y el orden de variables se revisan en Meta.</p>
                     </div>
@@ -85,9 +85,9 @@
                 {
                     <div class="whatsapp-carousel-slide">
                         <h3>3. Políticas de envío</h3><p>Elige qué acciones quedan permitidas para esta empresa.</p>
-                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.Habilitado" disabled="@(isSaving || isTesting)" /><span><strong>Habilitar WhatsApp</strong><small>Interruptor general de la integración.</small></span></label>
-                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.EnviarComprobantesAutomaticamente" disabled="@(isSaving || isTesting)" /><span><strong>Enviar comprobantes automáticamente</strong><small>Tras la autorización SRI de la factura.</small></span></label>
-                        <label class="whatsapp-policy-option"><InputCheckbox @bind-Value="form.PermitirRecordatoriosCobro" disabled="@(isSaving || isTesting)" /><span><strong>Permitir recordatorios de cobro</strong><small>Para facturas con saldo pendiente.</small></span></label>
+                        <label class="whatsapp-policy-option"><EmCheckbox @bind-Value="form.Habilitado" disabled="@(isSaving || isTesting)" /><span><strong>Habilitar WhatsApp</strong><small>Interruptor general de la integración.</small></span></label>
+                        <label class="whatsapp-policy-option"><EmCheckbox @bind-Value="form.EnviarComprobantesAutomaticamente" disabled="@(isSaving || isTesting)" /><span><strong>Enviar comprobantes automáticamente</strong><small>Tras la autorización SRI de la factura.</small></span></label>
+                        <label class="whatsapp-policy-option"><EmCheckbox @bind-Value="form.PermitirRecordatoriosCobro" disabled="@(isSaving || isTesting)" /><span><strong>Permitir recordatorios de cobro</strong><small>Para facturas con saldo pendiente.</small></span></label>
                         <div class="whatsapp-meta-note"><strong>Número conectado</strong><span>@(modalConfig?.DisplayPhoneNumber ?? "Meta lo devolverá y guardará al probar la conexión.")</span></div>
                         @if (!string.IsNullOrWhiteSpace(formError)) { <div class="alert-message" role="alert">@formError</div> }<ValidationSummary />
                         @if (testResult is not null) { <div class="whatsapp-test-result" role="status"><strong>@testResult.Message</strong><span>@(testResult.VerifiedName ?? "Nombre no informado") · @(testResult.DisplayPhoneNumber ?? "Número no informado")</span></div> }
@@ -199,4 +199,12 @@
 
     private void CerrarWizard() { if (!isSaving && !isTesting) showWizard = false; }
     private static bool NombrePlantillaValido(string? value) => !string.IsNullOrWhiteSpace(value) && value.Length <= 100 && value.All(c => char.IsAsciiLetterLower(c) || char.IsDigit(c) || c == '_');
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await CargarAsync();
+    }
 }

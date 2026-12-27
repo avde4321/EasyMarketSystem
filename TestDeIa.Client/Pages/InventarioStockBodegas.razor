@@ -12,29 +12,29 @@
             <p>Consulta las cantidades disponibles en las bodegas de la empresa activa. La pantalla se actualiza automáticamente cada 30 segundos y es de solo lectura.</p>
         </div>
         <button class="secondary-action" type="button" @onclick="RefreshAsync" disabled="@isLoading">
-            @(isLoading ? "Actualizando..." : "Actualizar stock")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Actualizando" /> } else { <span>Actualizar stock</span> }
         </button>
     </header>
 
-    <section class="stock-branch-filters">
+    <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(selectedBodegaIdString) ? 1 : 0) + (!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="stock-branch-filters">
         <div class="context-field">
             <label for="stock-branch-filter">Bodega</label>
-            <InputSelect id="stock-branch-filter" class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
+            <EmFormSelect id="stock-branch-filter" class="form-control" @bind-Value="selectedBodegaIdString" @bind-Value:after="OnBodegaChangedAsync">
                 <option value="">Todas las bodegas (stock consolidado)</option>
                 @foreach (var bodega in bodegas)
                 {
                     <option value="@bodega.Id">@bodega.Codigo - @bodega.Nombre@(bodega.EsPrincipal ? " (Principal)" : string.Empty)</option>
                 }
-            </InputSelect>
+            </EmFormSelect>
         </div>
         <div class="context-field stock-search-field">
             <label for="stock-product-search">Producto</label>
             <div class="stock-search-row">
-                <InputText id="stock-product-search" class="form-control" @bind-Value="searchTerm" placeholder="Buscar por código o nombre" @onkeydown="HandleSearchKeyDownAsync" />
+                <EmText id="stock-product-search" class="form-control" @bind-Value="searchTerm" placeholder="Buscar por código o nombre" @onkeydown="HandleSearchKeyDownAsync" />
                 <button class="primary-action" type="button" @onclick="SearchAsync" disabled="@isLoading">Buscar</button>
             </div>
         </div>
-    </section>
+    </section></EmFilterDrawer>
 
     <section class="table-card">
         @if (!string.IsNullOrWhiteSpace(errorMessage))
@@ -85,3 +85,12 @@
         }
     </section>
 </section>
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        selectedBodegaIdString = string.Empty;
+        searchTerm = string.Empty;
+        await SearchAsync();
+    }
+}

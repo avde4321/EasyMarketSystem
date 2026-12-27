@@ -1,19 +1,29 @@
 using System.Net.Http.Json;
 using TestDeIa.Shared.Requests.Auditoria;
 using TestDeIa.Shared.Responses.Auditoria;
+using TestDeIa.Shared.Security;
 
 namespace TestDeIa.Client.Services.Security;
 
 public sealed class ForensicAuditApiClient(HttpClient http)
 {
-    private sealed record GeneratedPin(string Pin);
-
-    public async Task<string> GeneratePinAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ContextualPinResponse>> GetIssuedPinsAsync(CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<ContextualPinResponse>>("api/forensic-audit/contextual-pins/issued", ct) ?? [];
+    public async Task RevokePinAsync(Guid id, CancellationToken ct = default)
     {
-        using var response = await http.PostAsync("api/forensic-audit/supervisor-pin/generate", null, ct);
+        using var response = await http.DeleteAsync($"api/forensic-audit/contextual-pins/{id}", ct);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<GeneratedPin>(cancellationToken: ct))?.Pin
-            ?? throw new HttpRequestException("No se recibió el PIN.");
+    }
+    public async Task<IReadOnlyList<ContextualPinRecipient>> GetPinRecipientsAsync(CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<ContextualPinRecipient>>("api/forensic-audit/contextual-pins/recipients", ct) ?? [];
+    public async Task<IReadOnlyList<ContextualPinResponse>> GetContextualPinsAsync(string purpose, CancellationToken ct = default) =>
+        await http.GetFromJsonAsync<List<ContextualPinResponse>>($"api/forensic-audit/contextual-pins?purpose={Uri.EscapeDataString(purpose)}", ct) ?? [];
+    public async Task<ContextualPinResponse> CreateContextualPinAsync(CreateContextualPinRequest request, CancellationToken ct = default)
+    {
+        using var response = await http.PostAsJsonAsync("api/forensic-audit/contextual-pins", request, ct);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<ContextualPinResponse>(cancellationToken: ct)
+            ?? throw new HttpRequestException("No se recibió la autorización.");
     }
     public async Task<AuditoriaConfiguracionResponse> GetConfigurationAsync(CancellationToken ct = default) =>
         await http.GetFromJsonAsync<AuditoriaConfiguracionResponse>("api/forensic-audit/configuration", ct)
@@ -25,20 +35,8 @@ public sealed class ForensicAuditApiClient(HttpClient http)
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task SetPinAsync(string pin, CancellationToken ct = default)
-    {
-        using var response = await http.PutAsJsonAsync("api/forensic-audit/supervisor-pin", new SupervisorPinRequest { Pin = pin }, ct);
-        response.EnsureSuccessStatusCode();
-    }
-
     public async Task<IReadOnlyList<SupervisorResponse>> GetSupervisorsAsync(CancellationToken ct = default) =>
         await http.GetFromJsonAsync<List<SupervisorResponse>>("api/forensic-audit/supervisors", ct) ?? [];
-
-    public async Task ValidatePinAsync(AutorizarAccionRequest request, CancellationToken ct = default)
-    {
-        using var response = await http.PostAsJsonAsync("api/forensic-audit/validate-pin", request, ct);
-        response.EnsureSuccessStatusCode();
-    }
 
     public async Task<IReadOnlyList<AuditoriaForenseResponse>> GetAuditAsync(string query, CancellationToken ct = default) =>
         await http.GetFromJsonAsync<List<AuditoriaForenseResponse>>($"api/forensic-audit{query}", ct) ?? [];

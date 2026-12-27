@@ -37,7 +37,7 @@
             </div>
             <label class="primary-action">
                 @(isImporting ? "Importando..." : "Seleccionar archivos")
-                <InputFile multiple class="hidden-file-input" OnChange="ImportAsync" accept=".txt,.xml,.zip" disabled="@isImporting" />
+                <EmFile multiple class="hidden-file-input" OnChange="ImportAsync" accept=".txt,.xml,.zip" disabled="@isImporting" />
             </label>
         </div>
         @if (importResult is not null)
@@ -50,10 +50,10 @@
         }
     </section>
 
-    <section class="filter-card">
+    <EmFilterDrawer ActiveCount="@((!Equals(selectedStatus, null) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="filter-card">
         <label class="form-field">
             Estado de conciliación
-            <InputSelect class="form-control" @bind-Value="selectedStatus" @bind-Value:after="LoadAsync">
+            <EmFormSelect class="form-control" @bind-Value="selectedStatus" @bind-Value:after="LoadAsync">
                 <option value="">Todos</option>
                 <option value="0">Pendiente de registrar</option>
                 <option value="1">Registrado en compras</option>
@@ -63,10 +63,10 @@
                 <option value="5">Pendiente de XML</option>
                 <option value="6">Retención generada pendiente</option>
                 <option value="7">Retención recibida conciliada</option>
-            </InputSelect>
+            </EmFormSelect>
         </label>
-        <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@(isLoading ? "Consultando..." : "Actualizar")</button>
-    </section>
+        <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">@if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Actualizar</span> }</button>
+    </section></EmFilterDrawer>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -87,9 +87,9 @@
                             <td><strong>@item.TipoDocumentoNombre</strong><br />@item.RazonSocialEmisor<br /><small>@item.RucEmisor</small></td>
                             <td>@item.NumeroDocumento</td>
                             <td class="access-key">@item.ClaveAcceso</td>
-                            <td>@item.RetencionIvaRecibida.ToString("C2")</td>
-                            <td>@item.Total.ToString("C2")</td>
-                            <td><span class="status-badge @GetStatusClass(item.Estado)">@item.EstadoNombre</span><br /><small>@item.ObservacionConciliacion</small></td>
+                            <td>@EmMoney.Format(item.RetencionIvaRecibida)</td>
+                            <td>@EmMoney.Format(item.Total)</td>
+                            <td><EmBadge Class="@("status-badge " + GetStatusClass(item.Estado))">@item.EstadoNombre</EmBadge><br /><small>@item.ObservacionConciliacion</small></td>
                             <td class="row-actions">
                                 @if (item.PuedeRegistrarCompra)
                                 {
@@ -248,4 +248,12 @@
     private async Task PreviousAsync() { skip = Math.Max(0, skip - take); await LoadAsync(); }
     private async Task NextAsync() { skip += take; await LoadAsync(); }
     private static string GetStatusClass(byte status) => status switch { 1 or 7 => "success", 2 or 6 => "pending", 3 or 4 => "danger", _ => "neutral" };
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        selectedStatus = null;
+        await LoadAsync();
+    }
 }

@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IProveedorUseCase, ProveedorUseCase>();
         services.AddScoped<ICompraBackgroundCoordinator, CompraBackgroundCoordinator>();
         services.AddScoped<IDashboardUseCase, DashboardUseCase>();
+        services.AddScoped<TestDeIa.Application.Modules.Onboarding.OnboardingService>();
         services.AddScoped<IEmpleadoUseCase, EmpleadoUseCase>();
         services.AddScoped<IEmpresaUseCase, EmpresaUseCase>();
         services.AddScoped<ICertificadoDigitalEmpresaUseCase, CertificadoDigitalEmpresaUseCase>();

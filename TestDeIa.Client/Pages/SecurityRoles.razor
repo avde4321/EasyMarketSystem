@@ -38,7 +38,7 @@
     <section class="table-card">
         @if (isLoading)
         {
-            <p>Cargando perfiles y permisos...</p>
+            <EmSkeleton Kind="form" />
         }
         else if (roles.Count == 0)
         {
@@ -64,7 +64,7 @@
                                 <td data-label="Perfil"><strong>@role.Name</strong></td>
                                 <td data-label="Tipo">@(role.IsSystem ? "Estándar" : "Personalizado")</td>
                                 <td data-label="Permisos">@role.Permissions.Count permiso(s)</td>
-                                <td data-label="Estado"><span class="status-pill @(role.IsActive ? "success" : "neutral")">@(role.IsActive ? "Activo" : "Inactivo")</span></td>
+                                <td data-label="Estado"><EmBadge Class="@("status-pill " + (role.IsActive ? "success" : "neutral"))">@(role.IsActive ? "Activo" : "Inactivo")</EmBadge></td>
                                 <td data-label="Acciones">
                                     @if (role.IsSystem)
                                     {
@@ -96,7 +96,7 @@
                     <span class="eyebrow">Perfil personalizado</span>
                     <h2 id="role-editor-title">@(editingRoleId.HasValue ? "Editar perfil" : "Crear perfil")</h2>
                 </div>
-                <button class="icon-button" type="button" @onclick="CloseEditor" disabled="@isSaving" aria-label="Cerrar">×</button>
+                <button class="icon-button" type="button" @onclick="CloseEditor" disabled="@isSaving" aria-label="Cerrar"><EmIcon Name="close" /></button>
             </header>
 
             <div class="role-editor-content">
@@ -107,7 +107,7 @@
 
                 <label class="form-field">
                     <span>Nombre del perfil</span>
-                    <input class="form-control" maxlength="80" @bind="request.Name" placeholder="Ej. Supervisor de ventas" />
+                    <EmInput class="form-control" maxlength="80" @bind-Value="request.Name" placeholder="Ej. Supervisor de ventas" />
                 </label>
 
                 <div class="role-permission-heading">
@@ -115,7 +115,7 @@
                         <h3>Acceso a páginas y funciones</h3>
                         <p>Marca cada acción que este perfil podrá ejecutar. Los cambios revocan las sesiones actuales del perfil.</p>
                     </div>
-                    <span class="status-pill">@selectedPermissions.Count seleccionados</span>
+                    <EmBadge Class="status-pill">@selectedPermissions.Count seleccionados</EmBadge>
                 </div>
 
                 @if (permissionCatalog.Count == 0)
@@ -132,7 +132,7 @@
                                 @foreach (var permission in module.OrderBy(item => item.Description))
                                 {
                                     <label class="role-permission-option">
-                                        <input type="checkbox" checked="@selectedPermissions.Contains(permission.Id)" @onchange="args => TogglePermission(permission.Id, args)" />
+                                        <EmInput TValue="string" type="checkbox" checked="@selectedPermissions.Contains(permission.Id)" @onchange="args => TogglePermission(permission.Id, args)" />
                                         <span>
                                             <strong>@permission.Description</strong>
                                             <small>@permission.Id</small>
@@ -148,7 +148,7 @@
             <footer class="modal-actions">
                 <button class="secondary-action" type="button" @onclick="CloseEditor" disabled="@isSaving">Cancelar</button>
                 <button class="primary-action" type="button" @onclick="SaveAsync" disabled="@isSaving">
-                    @(isSaving ? "Guardando..." : "Guardar perfil")
+                    @if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar perfil</span> }
                 </button>
             </footer>
         </section>

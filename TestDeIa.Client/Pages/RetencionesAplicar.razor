@@ -23,11 +23,11 @@
         <span>Confirma que los códigos de retención del proveedor apliquen a esta compra. Al continuar, el sistema valida, firma y transmite el comprobante al SRI; si la conexión falla, queda pendiente para seguimiento.</span>
     </section>
 
-    <section class="filter-card withholding-filter">
-        <input class="input-control" placeholder="Buscar proveedor, RUC o número de comprobante" @bind="term" @bind:event="oninput" @onkeydown="HandleSearchKeyDown" />
+    <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(term) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="filter-card withholding-filter">
+        <EmInput class="input-control" placeholder="Buscar proveedor, RUC o número de comprobante" @bind-Value="term" UpdateOnInput="true" @onkeydown="HandleSearchKeyDown" />
         <button class="ghost-button" type="button" @onclick="SearchAsync" disabled="@isLoading">Buscar</button>
         <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">Actualizar</button>
-    </section>
+    </section></EmFilterDrawer>
 
     <section class="table-card">
         <div class="withholding-table-scroll">
@@ -47,7 +47,7 @@
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="8">Cargando compras pendientes...</td></tr>
+                        <tr><td colspan="8"><EmSkeleton Kind="table" /></td></tr>
                     }
                     else if (!purchases.Items.Any())
                     {
@@ -84,7 +84,7 @@
 {
     <div class="easy-modal-backdrop">
         <section class="easy-modal-card withholding-modal" role="dialog" aria-modal="true" aria-labelledby="apply-retention-title">
-            <button class="easy-modal-close" type="button" @onclick="CancelApply" disabled="@isProcessing" aria-label="Cerrar">×</button>
+            <button class="easy-modal-close" type="button" @onclick="CancelApply" disabled="@isProcessing" aria-label="Cerrar"><EmIcon Name="close" /></button>
             <span class="eyebrow">Confirmación</span>
             <h2 id="apply-retention-title">Emitir retención electrónica</h2>
             <p>Se aplicará a <strong>@purchaseToApply.ProveedorNombre</strong>, RUC/identificación @purchaseToApply.ProveedorIdentificacion, sobre la compra @purchaseToApply.NumeroComprobante.</p>
@@ -107,7 +107,7 @@
 {
     <div class="easy-modal-backdrop">
         <section class="easy-modal-card withholding-modal" role="dialog" aria-modal="true" aria-labelledby="retention-created-title">
-            <button class="easy-modal-close" type="button" @onclick="CloseCreated" aria-label="Cerrar">×</button>
+            <button class="easy-modal-close" type="button" @onclick="CloseCreated" aria-label="Cerrar"><EmIcon Name="close" /></button>
             <span class="eyebrow">@createdRetention.EstadoSRINombre</span>
             <h2 id="retention-created-title">Retención @createdRetention.Establecimiento-@createdRetention.PuntoEmision-@createdRetention.Secuencial</h2>
             <p>Proveedor: <strong>@createdRetention.ProveedorNombre</strong> · Total retenido: <strong>@Money(createdRetention.TotalRetenido)</strong></p>
@@ -212,5 +212,13 @@
     private async Task NextPage() { if (skip + take < purchases.TotalCount) { skip += take; await LoadAsync(); } }
     private void GoToMonitor() => Navigation.NavigateTo("/retenciones");
     private static string CodeLabel(string? code) => string.IsNullOrWhiteSpace(code) || code.Trim() == "0" ? "No configurada" : $"Código {code.Trim()}";
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        term = string.Empty;
+        await SearchAsync();
+    }
 }

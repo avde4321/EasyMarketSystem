@@ -47,7 +47,7 @@
 .whatsapp-meta-note strong { color: var(--brand-blue); }
 .whatsapp-meta-note code { color: var(--brand-blue); }
 .whatsapp-policy-option { display: flex; align-items: flex-start; gap: .7rem; padding: .85rem 1rem; border: 1px solid var(--line-soft); border-radius: .75rem; background: var(--surface-2); cursor: pointer; }
-.whatsapp-policy-option input { margin-top: .25rem; accent-color: var(--brand-teal); }
+.whatsapp-policy-option ::deep input { margin-top: .25rem; accent-color: var(--brand-teal); }
 .whatsapp-policy-option span { display: grid; gap: .2rem; }
 .whatsapp-policy-option strong { color: var(--text-strong); }
 .whatsapp-policy-option small { color: var(--text-muted); }

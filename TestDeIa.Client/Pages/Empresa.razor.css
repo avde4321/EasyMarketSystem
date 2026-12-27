@@ -19,7 +19,7 @@
 .reauthentication-link {
     display: inline-block;
     margin-left: 0.35rem;
-    color: #124a75;
+    color: var(--em-blue);
     font-weight: 800;
     text-decoration: underline;
     text-underline-offset: 0.15em;

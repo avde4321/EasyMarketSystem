@@ -7,22 +7,23 @@
     <meta name="referrer" content="no-referrer" />
     <title>EasyMarket Systems CRM</title>
     <base href="/" />
+    <script src="em-theme.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="css/app.css?v=__RELEASE_VERSION__" />
+    <link rel="stylesheet" href="css/em-design-system.css?v=__RELEASE_VERSION__" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <link href="TestDeIa.Client.styles.css?v=__RELEASE_VERSION__" rel="stylesheet" />
 </head>
 
 <body>
     <div id="app">
-        <svg class="loading-progress">
-            <circle r="40%" cx="50%" cy="50%" />
-            <circle r="40%" cx="50%" cy="50%" />
-        </svg>
-        <div class="loading-progress-text"></div>
+        <div class="em-splash" role="status" aria-label="Iniciando EasyMarket Systems">
+            <img src="brand/easymarket-wordmark.svg" alt="EasyMarket Systems" />
+            <div class="em-splash-line" aria-hidden="true"></div>
+        </div>
     </div>
 
     <div id="blazor-error-ui">

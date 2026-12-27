@@ -2,7 +2,7 @@
 .register-panel { max-width: 1040px; margin: auto; padding: clamp(1.2rem, 4vw, 2.5rem); background: #fbfdff; border: 1px solid #d7e8f4; border-radius: 2rem; box-shadow: 0 18px 50px #14324c0d; }
 .register-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 2rem; }
 .register-header img { width: min(18rem, 70%); }
-.register-header h1 { width: 100%; margin: .5rem 0 0; color: #14324c; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.register-header h1 { width: 100%; margin: .5rem 0 0; color: var(--em-text); font-size: clamp(1.6rem, 4vw, 2.2rem); }
 .register-header p { margin: 0; color: #607d98; }
 .register-panel fieldset { min-width: 0; margin: 0 0 1.5rem; padding: 1.3rem; border: 1px solid #d7e8f4; border-radius: 1.3rem; }
 .register-panel legend { float: none; width: auto; padding: 0 .5rem; font-size: 1.1rem; color: #154c70; font-weight: 700; }

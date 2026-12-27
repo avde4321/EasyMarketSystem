@@ -26,13 +26,13 @@
         </AuthorizeView>
     </div>
 
-    <div class="filter-card">
-        <input class="input-control" placeholder="Buscar por cliente, secuencial o estado..." @bind="searchTerm" @bind:event="oninput" />
+    <EmFilterDrawer ActiveCount="@((!string.IsNullOrWhiteSpace(searchTerm) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="filter-card">
+        <EmInput class="input-control" placeholder="Buscar por cliente, secuencial o estado..." @bind-Value="searchTerm" UpdateOnInput="true" />
         <button class="ghost-button" type="button" @onclick="LoadAsync" disabled="@isLoading">Buscar</button>
-    </div>
+    </div></EmFilterDrawer>
 
     <div class="table-card">
-        <table class="data-table">
+        <div class="em-table-scroll"><table class="data-table">
             <thead>
                 <tr>
                     <th>Secuencial</th>
@@ -47,7 +47,7 @@
             <tbody>
                 @if (isLoading)
                 {
-                    <tr><td colspan="7">Cargando proformas...</td></tr>
+                    <tr><td colspan="7"><EmSkeleton Kind="table" /></td></tr>
                 }
                 else if (!proformas.Items.Any())
                 {
@@ -62,7 +62,7 @@
                             <td>@proforma.FechaEmision.ToString("dd/MM/yyyy")</td>
                             <td>@Display(proforma.ClienteNombre, proforma.ClienteId.ToString("N")[..8])</td>
                             <td>@Display(proforma.BodegaNombre, "Bodega")</td>
-                            <td><span class="status-badge @GetStatusClass(proforma.Estado)">@proforma.EstadoNombre</span></td>
+                            <td><EmBadge Class="@("status-badge " + GetStatusClass(proforma.Estado))">@proforma.EstadoNombre</EmBadge></td>
                             <td>@Money(proforma.Total)</td>
                             <td class="row-actions">
                                 <AuthorizeView Policy="@SecurityPolicyNames.ProformasEditar">
@@ -87,7 +87,7 @@
                     }
                 }
             </tbody>
-        </table>
+        </table></div>
 
         <div class="pager">
             <button type="button" class="ghost-button" @onclick="PreviousPage" disabled="@(skip == 0 || isLoading)">Anterior</button>
@@ -114,7 +114,7 @@
                    IsBusy="@isProcessing"
                    OnConfirm="ConfirmAnularAsync"
                    OnCancel="CancelAnulacion" />
-<SupervisorPinModal IsOpen="showSupervisorPin" Description="Autoriza la anulación de esta proforma."
+<SupervisorPinModal IsOpen="showSupervisorPin" Purpose="@ContextualPinPurpose.Anulacion" Description="Autoriza la anulación de esta proforma."
                      OnAuthorized="ExecuteAnulacionAsync" OnCancel="CloseSupervisorPin" />
 
 <ProcessingOverlay IsVisible="@(isProcessing)" Title="Procesando" Message="Espera hasta que termine la operación." />
@@ -245,7 +245,7 @@
         await LoadAsync();
     }
 
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
 
     private static string Display(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
 
@@ -257,4 +257,12 @@
         3 => "danger",
         _ => "neutral"
     };
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        searchTerm = string.Empty;
+        await LoadAsync();
+    }
 }

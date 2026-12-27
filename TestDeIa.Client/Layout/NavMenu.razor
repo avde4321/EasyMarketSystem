@@ -745,6 +745,13 @@
                                     </span>
                                     <span class="nav-text">Compras y ventas</span>
                                 </NavLink>
+                                <AuthorizeView Policy="@SecurityPolicyNames.SeguridadAprobarAcciones">
+                                    <Authorized Context="contextualPinAuth">
+                                        <NavLink class="@SubLinkClass("seguridad/pines-contextuales")" Match="NavLinkMatch.All" href="seguridad/pines-contextuales" title="PIN contextuales">
+                                            <span class="nav-icon nav-icon-sub" aria-hidden="true"><EmIcon Name="lock" /></span><span class="nav-text">PIN contextuales</span>
+                                        </NavLink>
+                                    </Authorized>
+                                </AuthorizeView>
                                 <AuthorizeView Policy="@SecurityPolicyNames.DatosSensiblesEmpresa">
                                     <NavLink class="@SubLinkClass("reporteria/analitica-predictiva")" Match="NavLinkMatch.All" href="reporteria/analitica-predictiva" title="Analítica predictiva">
                                         <span class="nav-icon nav-icon-sub" aria-hidden="true">

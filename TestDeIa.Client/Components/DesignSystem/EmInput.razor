@@ -1,0 +1,46 @@
+@typeparam TValue
+@using System.Globalization
+
+@if (ValueChanged.HasDelegate)
+{
+    @if (IsCheckbox)
+    {
+        <input @attributes="AdditionalAttributes" @ref="element" checked="@(Value is true)" @onchange="ChangeAsync" />
+    }
+    else if (UpdateOnInput)
+    {
+        <input @attributes="AdditionalAttributes" @ref="element" value="@FormattedValue" @oninput="ChangeAsync" />
+    }
+    else
+    {
+        <input @attributes="AdditionalAttributes" @ref="element" value="@FormattedValue" @onchange="ChangeAsync" />
+    }
+}
+else
+{
+    <input @attributes="AdditionalAttributes" @ref="element" value="@FormattedValue" />
+}
+
+@code {
+    [Parameter] public TValue? Value { get; set; }
+    [Parameter] public EventCallback<TValue> ValueChanged { get; set; }
+    [Parameter] public bool UpdateOnInput { get; set; }
+    [Parameter] public Action<ElementReference>? ElementCapture { get; set; }
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? AdditionalAttributes { get; set; }
+    private ElementReference element;
+    private bool IsCheckbox => AdditionalAttributes?.TryGetValue("type", out var type) == true && Equals(type, "checkbox");
+    private string? FormattedValue => Value switch
+    {
+        DateTime date when AdditionalAttributes?.GetValueOrDefault("type") as string == "date" => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        DateTime date when AdditionalAttributes?.GetValueOrDefault("type") as string == "datetime-local" => date.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture),
+        DateOnly date => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+        _ => Value?.ToString()
+    };
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) ElementCapture?.Invoke(element); }
+    private async Task ChangeAsync(ChangeEventArgs args)
+    {
+        if (BindConverter.TryConvertTo<TValue>(args.Value, CultureInfo.InvariantCulture, out var parsed))
+            await ValueChanged.InvokeAsync(parsed!);
+    }
+}

@@ -1,0 +1,11 @@
+<svg class="em-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch (Name)
+    {
+        case "close": <path d="M6 6l12 12M18 6 6 18" /> break;
+        case "check": <path d="m5 12 4 4L19 6" /> break;
+        case "shield": <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" /> break;
+        case "warning": <path d="M12 3 2 21h20L12 3Zm0 6v5m0 3h.01" /> break;
+        default: <circle cx="12" cy="12" r="9" /> break;
+    }
+</svg>
+@code { [Parameter] public string Name { get; set; } = "info"; }

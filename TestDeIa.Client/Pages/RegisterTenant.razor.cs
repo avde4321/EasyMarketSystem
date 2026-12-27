@@ -22,8 +22,6 @@ public partial class RegisterTenant : IDisposable
     private bool isLoadingPlans = true;
     private bool isBusy;
     private bool registrationCompleted;
-    private string? initialSupervisorPin;
-    private bool sessionReady;
     private string? errorMessage;
     private string? plansError;
     private SaasPlanResponse? SelectedPlan => plans.FirstOrDefault(x => x.Id == request.PlanId);
@@ -38,7 +36,7 @@ public partial class RegisterTenant : IDisposable
         plansError = null;
         try
         {
-            plans = (await PublicApi.GetPlansAsync(lifetime.Token)).Where(x => x.EsActivo).ToArray();
+            plans = (await PublicApi.GetPlansAsync(lifetime.Token)).Where(x => x.EsActivo && x.Id is 1 or 2).ToArray();
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -49,7 +47,7 @@ public partial class RegisterTenant : IDisposable
 
     private async Task RegisterAsync()
     {
-        if (isBusy || registrationCompleted || SelectedPlan is null) return;
+        if (isBusy || registrationCompleted || (!request.EsDemo && SelectedPlan is null)) return;
         isBusy = true;
         errorMessage = null;
         try
@@ -70,12 +68,7 @@ public partial class RegisterTenant : IDisposable
             }
             await EmpresaSession.SetEmpresaIdAsync(response.ActiveEmpresaId.Value);
             await Authentication.MarkUserAsAuthenticatedAsync(response.Token);
-            if (!string.IsNullOrWhiteSpace(response.InitialSupervisorPin))
-            {
-                initialSupervisorPin = response.InitialSupervisorPin;
-                sessionReady = true;
-            }
-            else Navigation.NavigateTo("/empresa/activacion", replace: true);
+            Navigation.NavigateTo("/empresa/activacion", replace: true);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -89,10 +82,9 @@ public partial class RegisterTenant : IDisposable
         finally { isBusy = false; }
     }
 
-    private void ContinueToDashboard()
+    private void OnSubscriptionModeChanged()
     {
-        initialSupervisorPin = null;
-        Navigation.NavigateTo("/empresa/activacion", replace: true);
+        if (request.EsDemo) request.PlanId = 0;
     }
 
     public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }

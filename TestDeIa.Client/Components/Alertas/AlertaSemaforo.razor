@@ -9,7 +9,7 @@
     </header>
     @if (loading)
     {
-        <div class="empty-state">Actualizando alertas...</div>
+        <EmSkeleton Kind="card" Label="Actualizando alertas" />
     }
     else if (!string.IsNullOrWhiteSpace(error))
     {

@@ -40,6 +40,12 @@ public partial class Inventario
     private string? errorMessage;
     private string searchTerm = string.Empty;
     private string kardexSearchTerm = string.Empty;
+    private DateTime kardexDesde = DateTime.Today.AddDays(-29), kardexHasta = DateTime.Today;
+    private async Task ReloadKardexRangeAsync()
+    {
+        if (selectedProduct is null || TestDeIa.Shared.Validation.TemporalRangePolicy.ValidateDays(kardexDesde, kardexHasta, 3660) is not null) return;
+        await LoadKardexAsync(selectedProduct, preserveCurrentFilter: true);
+    }
     private string selectedBodegaIdString = string.Empty;
     private string selectedKardexBodegaIdString = string.Empty;
     private string transferenciaDestinoIdString = string.Empty;
@@ -163,7 +169,7 @@ public partial class Inventario
         try
         {
             kardex.Clear();
-            kardex.AddRange(await InventarioApiClient.GetKardexAsync(producto.Id, selectedKardexBodegaId));
+            kardex.AddRange(await InventarioApiClient.GetKardexAsync(producto.Id, selectedKardexBodegaId, kardexDesde, kardexHasta));
         }
         catch (HttpRequestException)
         {

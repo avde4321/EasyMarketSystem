@@ -24,8 +24,12 @@ public sealed class DashboardUseCase : IDashboardUseCase
         var now = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5));
         var desde = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
         var hasta = desde.AddMonths(1);
-        var resumen = await dashboardAnalyticsRepository.GetResumenMensualAsync(desde, hasta, cancellationToken);
-        var result = await dashboardAnalyticsRepository.GetOperationalSignalsAsync(empresaId, desde, hasta, cancellationToken);
+        var resumenTask = dashboardAnalyticsRepository.GetResumenMensualAsync(desde, hasta, cancellationToken);
+        var signalsTask = dashboardAnalyticsRepository.GetOperationalSignalsAsync(empresaId, desde, hasta, cancellationToken);
+        var productivityTask = dashboardAnalyticsRepository.GetProductividadUsuariosAsync(desde, hasta, 8, cancellationToken);
+        await Task.WhenAll(resumenTask, signalsTask, productivityTask);
+        var resumen = await resumenTask;
+        var result = await signalsTask;
         result.Desde = desde;
         result.Hasta = hasta;
         result.Resumen = new DashboardFinancialSummaryResponse
@@ -34,11 +38,24 @@ public sealed class DashboardUseCase : IDashboardUseCase
             IngresosPorServicios = resumen.IngresosPorServicios, TotalComprasRegistradas = resumen.TotalComprasRegistradas,
             MargenGananciaEstimado = resumen.MargenGananciaEstimado
         };
-        result.Productividad = await dashboardAnalyticsRepository.GetProductividadUsuariosAsync(desde, hasta, 8, cancellationToken);
+        result.Productividad = await productivityTask;
         return result;
     }
 
-    public async Task<DashboardOverviewResponse> GetOverviewAsync(CancellationToken cancellationToken = default)
+    public async Task<DashboardFinancialSummaryResponse> GetResumenAsync(CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.Now;
+        var start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
+        var r = await dashboardAnalyticsRepository.GetResumenMensualAsync(start, start.AddMonths(1), cancellationToken);
+        return new() { TotalVentasFacturadas = r.TotalVentasFacturadas, VentasInventario = r.VentasInventario,
+            IngresosPorServicios = r.IngresosPorServicios, TotalComprasRegistradas = r.TotalComprasRegistradas,
+            MargenGananciaEstimado = r.MargenGananciaEstimado };
+    }
+
+    public Task<DashboardOverviewResponse> GetOverviewAsync(CancellationToken cancellationToken = default) => BuildOverviewAsync(true, cancellationToken);
+    public Task<DashboardOverviewResponse> GetInsightsAsync(CancellationToken cancellationToken = default) => BuildOverviewAsync(false, cancellationToken);
+
+    private async Task<DashboardOverviewResponse> BuildOverviewAsync(bool fullSummary, CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.Now;
         var periodoInicio = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
@@ -47,13 +64,22 @@ public sealed class DashboardUseCase : IDashboardUseCase
         var periodoInteranualFin = periodoFin.AddYears(-1);
         var periodoPrediccionInicio = periodoInicio.AddDays(-60);
 
-        var resumen = await dashboardAnalyticsRepository.GetResumenMensualAsync(periodoInicio, periodoFin, cancellationToken);
-        var topProductos = await dashboardAnalyticsRepository.GetTopProductosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
-        var topServicios = await dashboardAnalyticsRepository.GetTopServiciosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
-        var historial = await dashboardAnalyticsRepository.GetConsumoHistoricoAsync(periodoPrediccionInicio, periodoFin, 15, cancellationToken);
+        var resumenTask = fullSummary
+            ? dashboardAnalyticsRepository.GetResumenMensualAsync(periodoInicio, periodoFin, cancellationToken)
+            : GetSalesSummaryAsync(periodoInicio, periodoFin, cancellationToken);
+        var productosTask = dashboardAnalyticsRepository.GetTopProductosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
+        var serviciosTask = dashboardAnalyticsRepository.GetTopServiciosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
+        var historialTask = dashboardAnalyticsRepository.GetConsumoHistoricoAsync(periodoPrediccionInicio, periodoFin, 15, cancellationToken);
+        var anteriorTask = GetTotalVentasSeguroAsync(periodoInteranualInicio, periodoInteranualFin, cancellationToken);
+        var productividadTask = GetProductividadUsuariosSeguroAsync(periodoInicio, periodoFin, 8, cancellationToken);
+        await Task.WhenAll(resumenTask, productosTask, serviciosTask, historialTask, anteriorTask, productividadTask);
+        var resumen = await resumenTask;
+        var topProductos = await productosTask;
+        var topServicios = await serviciosTask;
+        var historial = await historialTask;
         var alertas = await inventarioPredictivoService.PredecirAlertasAsync(historial, cancellationToken);
-        var ventasInteranual = await GetTotalVentasSeguroAsync(periodoInteranualInicio, periodoInteranualFin, cancellationToken);
-        var productividad = await GetProductividadUsuariosSeguroAsync(periodoInicio, periodoFin, 8, cancellationToken);
+        var ventasInteranual = await anteriorTask;
+        var productividad = await productividadTask;
 
         return new DashboardOverviewResponse
         {
@@ -78,6 +104,9 @@ public sealed class DashboardUseCase : IDashboardUseCase
             EstrategiasNegocio = BuildEstrategias(topProductos, alertas)
         };
     }
+
+    private async Task<DashboardResumenFinanciero> GetSalesSummaryAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct) =>
+        new() { TotalVentasFacturadas = await dashboardAnalyticsRepository.GetTotalVentasAsync(from, to, ct) };
 
     public Task<DashboardCajeroOverviewResponse> GetCajeroOverviewAsync(Guid usuarioId, CancellationToken cancellationToken = default)
     {

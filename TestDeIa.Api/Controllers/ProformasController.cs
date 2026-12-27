@@ -69,7 +69,7 @@ public sealed class ProformasController(IProformaService proformaService, Forens
         {
             var before = await proformaService.GetByIdAsync(id, cancellationToken);
             if (before is null) return NotFound();
-            var authorizedBy = await forensicAuditService.AuthorizeActionAsync("Anulacion", request.AutorizacionSupervisor, cancellationToken);
+            var authorizedBy = await forensicAuditService.AuthorizeActionAsync(ContextualPinPurpose.Anulacion, request.AutorizacionSupervisor, cancellationToken);
             if (!await proformaService.AnularAsync(id, authorizedBy, HttpContext.Connection.RemoteIpAddress?.ToString(), cancellationToken)) return NotFound();
             return NoContent();
         }

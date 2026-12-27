@@ -17,20 +17,21 @@
             <p>Asientos posteados ordenados cronológicamente por empresa activa.</p>
         </div>
         <button class="primary-action rounded-xl-button" type="button" @onclick="LoadAsync" disabled="@isLoading">
-            @(isLoading ? "Consultando..." : "Consultar")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Consultar</span> }
         </button>
     </header>
 
-    <section class="form-card financial-filters">
+    <EmFilterDrawer ActiveCount="@((!Equals(desde, new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) ? 1 : 0) + (!Equals(hasta, DateTime.Today) ? 1 : 0))" OnClear="ClearEmFilters0"><section class="form-card financial-filters">
         <label>
             Desde
-            <InputDate class="soft-input" @bind-Value="desde" />
+            <EmDate class="soft-input" @bind-Value="desde" />
         </label>
         <label>
             Hasta
-            <InputDate class="soft-input" @bind-Value="hasta" />
+            <EmDate class="soft-input" @bind-Value="hasta" />
         </label>
-    </section>
+            <EmTemporalRange Start="@desde" End="@hasta" Policy="Contabilidad.GetLibroDiarioOficial" />
+    </section></EmFilterDrawer>
 
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -69,7 +70,7 @@
                 <tbody>
                     @if (isLoading)
                     {
-                        <tr><td colspan="9" class="empty-state">Cargando libro diario...</td></tr>
+                        <tr><td colspan="9" class="empty-state"><EmSkeleton Kind="table" /></td></tr>
                     }
                     else if (lineas.Count == 0)
                     {
@@ -80,14 +81,14 @@
                         @foreach (var linea in lineas)
                         {
                             <tr>
-                                <td><input type="checkbox" aria-label="Seleccionar asiento @linea.NumeroAsiento" checked="@selectedAsientoIds.Contains(linea.AsientoId)" @onchange="() => ToggleAsiento(linea.AsientoId)" /></td>
+                                <td><EmInput TValue="object" type="checkbox" aria-label="@($"Seleccionar asiento {linea.NumeroAsiento}")" checked="@selectedAsientoIds.Contains(linea.AsientoId)" @onchange="() => ToggleAsiento(linea.AsientoId)" /></td>
                                 <td>@linea.FechaContable.ToString("dd/MM/yyyy")</td>
                                 <td>@linea.NumeroAsiento</td>
                                 <td><strong>@linea.CuentaCodigo</strong> @linea.CuentaNombre</td>
                                 <td>@linea.Concepto</td>
                                 <td>@(linea.DocumentoSoporte ?? "—")</td>
-                                <td class="amount-cell">@linea.Debe.ToString("N2")</td>
-                                <td class="amount-cell">@linea.Haber.ToString("N2")</td>
+                                <td class="amount-cell">@EmMoney.Format(linea.Debe)</td>
+                                <td class="amount-cell">@EmMoney.Format(linea.Haber)</td>
                                 <td><button class="ghost-button" type="button" @onclick="() => ExportAsientoAsync(linea.AsientoId)">TXT</button></td>
                             </tr>
                         }
@@ -156,5 +157,14 @@
         var selected = source.ToArray();
         if (selected.Length == 0) return;
         await JsRuntime.InvokeVoidAsync("easyMarketDownload.saveFileFromBytes", ContabilidadTxtExport.CreateFileName(name), "text/plain;charset=utf-8", Convert.ToBase64String(ContabilidadTxtExport.FromLibroDiario(selected)));
+    }
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        hasta = DateTime.Today;
+        await LoadAsync();
     }
 }

@@ -14,35 +14,36 @@
             <p>Consolida inventario, activos, IVA, desembolsos y pasivos de proveedores por empresa activa.</p>
         </div>
         <button class="primary-action" type="button" @onclick="ConsultarAsync" disabled="@isLoading">
-            @(isLoading ? "Consultando..." : "Consultar reporte")
+            @if (isLoading) { <EmSkeleton Kind="inline" Label="Consultando" /> } else { <span>Consultar reporte</span> }
         </button>
     </header>
 
     <section class="table-card">
-        <div class="form-grid report-filter-grid">
+        <EmFilterDrawer ActiveCount="@((!Equals(fechaInicio, new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)) ? 1 : 0) + (!Equals(fechaFin, DateTime.Today) ? 1 : 0) + (!string.IsNullOrWhiteSpace(naturalezaSeleccionada) ? 1 : 0))" OnClear="ClearEmFilters0"><div class="form-grid report-filter-grid">
             <div class="form-field">
                 <label>Fecha inicio</label>
-                <InputDate class="form-control" @bind-Value="fechaInicio" />
+                <EmDate class="form-control" @bind-Value="fechaInicio" />
             </div>
             <div class="form-field">
                 <label>Fecha fin</label>
-                <InputDate class="form-control" @bind-Value="fechaFin" />
+                <EmDate class="form-control" @bind-Value="fechaFin" />
             </div>
             <div class="form-field">
                 <label>Naturaleza</label>
-                <InputSelect class="form-control" @bind-Value="naturalezaSeleccionada">
+                <EmFormSelect class="form-control" @bind-Value="naturalezaSeleccionada">
                     <option value="">Todos</option>
                     <option value="@NaturalezaCompra.MercaderiaInventario">Inventario</option>
                     <option value="@NaturalezaCompra.ActivoFijo">Activo fijo</option>
                     <option value="@NaturalezaCompra.GastoServicio">Gastos</option>
-                </InputSelect>
+                </EmFormSelect>
             </div>
-        </div>
+            <EmTemporalRange Start="@fechaInicio" End="@fechaFin" Policy="Compras.ConsultarReporteFisicoFinanciero" />
+        </div></EmFilterDrawer>
     </section>
 
     @if (reporte is not null)
     {
-        <section class="summary-grid">
+        <EmSectionCollapse Id="ReporteComprasFisicoFinanciero-2243" Title="Indicadores y resumen"><section class="summary-grid">
             <article class="summary-card">
                 <span>Total compras</span>
                 <strong>@Money(reporte.DimensionMonetaria.TotalCompras)</strong>
@@ -63,7 +64,7 @@
                 <strong>@Money(reporte.DimensionMonetaria.PasivoAcumuladoCxP)</strong>
                 <small>Abonos: @Money(reporte.DimensionMonetaria.TotalAbonosCxP)</small>
             </article>
-        </section>
+        </section></EmSectionCollapse>
 
         <section class="table-card report-tabs-card">
             <div class="tab-strip" role="tablist" aria-label="Dimensiones del reporte">
@@ -108,7 +109,7 @@
                                 {
                                     <tr>
                                         <td>@movimiento.Fecha.ToString("dd/MM/yyyy")</td>
-                                        <td><span class="status-badge">@movimiento.Tipo</span></td>
+                                        <td><EmBadge Class="status-badge">@movimiento.Tipo</EmBadge></td>
                                         <td>
                                             <strong>@movimiento.Descripcion</strong>
                                             <small>@movimiento.Codigo · @movimiento.NaturalezaCompra</small>
@@ -173,7 +174,7 @@
                                 {
                                     <tr>
                                         <td>@flujo.Fecha.ToString("dd/MM/yyyy")</td>
-                                        <td><span class="status-badge">@flujo.Tipo</span></td>
+                                        <td><EmBadge Class="status-badge">@flujo.Tipo</EmBadge></td>
                                         <td>@flujo.Proveedor</td>
                                         <td>
                                             <strong>@flujo.Documento</strong>
@@ -244,5 +245,15 @@
         }
     }
 
-    private static string Money(decimal value) => value.ToString("C2");
+    private static string Money(decimal value) => EmMoney.Format(value);
+}
+
+@code {
+    private async Task ClearEmFilters0()
+    {
+        fechaInicio = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        fechaFin = DateTime.Today;
+        naturalezaSeleccionada = string.Empty;
+        await ConsultarAsync();
+    }
 }

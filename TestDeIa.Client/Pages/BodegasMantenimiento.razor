@@ -21,7 +21,7 @@
     <section class="table-card">
         @if (isLoading)
         {
-            <p><em>Cargando bodegas...</em></p>
+            <EmSkeleton Kind="form" />
         }
         else if (bodegas.Count == 0)
         {
@@ -49,10 +49,10 @@
                                 <td data-label="Nombre">@bodega.Nombre</td>
                                 <td data-label="Direccion">@(string.IsNullOrWhiteSpace(bodega.Direccion) ? "Sin direccion" : bodega.Direccion)</td>
                                 <td data-label="Principal">
-                                    <span class="status-pill @(bodega.EsPrincipal ? "status-principal" : "status-muted")">@(bodega.EsPrincipal ? "Principal" : "Secundaria")</span>
+                                    <EmBadge Class="@("status-pill " + (bodega.EsPrincipal ? "status-principal" : "status-muted"))">@(bodega.EsPrincipal ? "Principal" : "Secundaria")</EmBadge>
                                 </td>
                                 <td data-label="Estado">
-                                    <span class="status-pill @(bodega.IsActive ? string.Empty : "status-muted")">@(bodega.IsActive ? "Activa" : "Inactiva")</span>
+                                    <EmBadge Class="@("status-pill " + (bodega.IsActive ? string.Empty : "status-muted"))">@(bodega.IsActive ? "Activa" : "Inactiva")</EmBadge>
                                 </td>
                                 <td data-label="Acciones" class="row-actions">
                                     <AuthorizeView Policy="@SecurityPolicyNames.InventarioManage">
@@ -87,27 +87,27 @@
                 <div class="form-grid">
                     <div class="form-field">
                         <label>Codigo</label>
-                        <InputText class="form-control" @bind-Value="bodegaRequest.Codigo" maxlength="3" />
+                        <EmText class="form-control" @bind-Value="bodegaRequest.Codigo" maxlength="3" />
                         <ValidationMessage For="@(() => bodegaRequest.Codigo)" />
                     </div>
                     <div class="form-field">
                         <label>Nombre</label>
-                        <InputText class="form-control" @bind-Value="bodegaRequest.Nombre" />
+                        <EmText class="form-control" @bind-Value="bodegaRequest.Nombre" />
                         <ValidationMessage For="@(() => bodegaRequest.Nombre)" />
                     </div>
                     <div class="form-field form-field-wide">
                         <label>Direccion</label>
-                        <InputText class="form-control" @bind-Value="bodegaRequest.Direccion" />
+                        <EmText class="form-control" @bind-Value="bodegaRequest.Direccion" />
                     </div>
                     <div class="form-field switch-field">
                         <label>
-                            <InputCheckbox @bind-Value="bodegaRequest.EsPrincipal" />
+                            <EmCheckbox @bind-Value="bodegaRequest.EsPrincipal" />
                             Marcar como bodega principal
                         </label>
                     </div>
                     <div class="form-field switch-field">
                         <label>
-                            <InputCheckbox @bind-Value="bodegaRequest.IsActive" />
+                            <EmCheckbox @bind-Value="bodegaRequest.IsActive" />
                             Bodega activa
                         </label>
                     </div>
@@ -120,7 +120,7 @@
 
                 <footer class="modal-actions">
                     <button class="secondary-action" type="button" @onclick="CloseModal">Cancelar</button>
-                    <button class="primary-action" type="submit" disabled="@isSaving">@(isSaving ? "Guardando..." : "Guardar")</button>
+                    <button class="primary-action" type="submit" disabled="@isSaving">@if (isSaving) { <EmSkeleton Kind="inline" Label="Guardando" /> } else { <span>Guardar</span> }</button>
                 </footer>
             </section>
         </EditForm>
