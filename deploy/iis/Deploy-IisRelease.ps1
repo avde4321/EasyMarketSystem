@@ -64,7 +64,7 @@ function Test-PublishedVersion([string] $Url, [string] $Commit) {
 function Install-DashboardMigration([string] $ApiRelease) {
     # Reutilizar la configuración del pool sin escribir ni mostrar secretos.
     Add-Type -Path (Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll')
-    $manager = New-Object Microsoft.Web.Administration.ServerManager
+    $manager = [Microsoft.Web.Administration.ServerManager]::new()
     $vars = @{}
     try {
         $pool = $manager.ApplicationPools['EasyMarketApiPool']
@@ -117,7 +117,11 @@ Mirror $api $apiBackup
 Mirror $client $clientBackup
 # La migración V1 solo agrega el procedimiento; ejecutarla antes de sustituir la API.
 # Si falla, no se publica una API que dependa de un SP inexistente.
-Install-DashboardMigration $apiSource
+try { Install-DashboardMigration $apiSource }
+catch {
+    Write-Host "Falló la preparación de migración en línea $($_.InvocationInfo.ScriptLineNumber) ($($_.Exception.GetType().Name))."
+    throw 'No se desplegó la API: revise la preparación de migración.'
+}
 $changed = $false
 $removeOffline = $false
 try {
