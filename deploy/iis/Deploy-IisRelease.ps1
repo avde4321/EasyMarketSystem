@@ -67,9 +67,10 @@ function Install-DashboardMigration([string] $ApiRelease) {
     $manager = [Microsoft.Web.Administration.ServerManager]::new()
     $vars = @{}
     try {
-        $pool = $manager.ApplicationPools['EasyMarketApiPool']
-        if (-not $pool) { throw 'No se encontró el pool API.' }
-        foreach ($entry in $pool.GetCollection('environmentVariables')) {
+        $section = $manager.GetApplicationHostConfiguration().GetSection('system.applicationHost/applicationPools')
+        $pools = @($section.GetCollection() | Where-Object { $_.GetAttributeValue('name') -eq 'EasyMarketApiPool' })
+        if ($pools.Count -ne 1) { throw 'No se encontró un único pool API.' }
+        foreach ($entry in $pools[0].GetCollection('environmentVariables')) {
             $vars[[string]$entry.GetAttributeValue('name')] = [string]$entry.GetAttributeValue('value')
         }
     } finally { $manager.Dispose() }
