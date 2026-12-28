@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TestDeIa.Application.Common;
 using TestDeIa.Domain.Modules.Caja.Entities;
 using TestDeIa.Application.Modules.Dashboard.Ports.Out;
 using TestDeIa.Domain.Modules.Dashboard.Entities;
@@ -13,10 +14,26 @@ namespace TestDeIa.Infrastructure.Adapters.Out.Dashboard;
 public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsRepository
 {
     private readonly TestDeIaDbContext dbContext;
+    private readonly ITenantContextAccessor? tenant;
 
-    public EfDashboardAnalyticsRepository(TestDeIaDbContext dbContext)
+    public EfDashboardAnalyticsRepository(TestDeIaDbContext dbContext, ITenantContextAccessor? tenant = null)
     {
         this.dbContext = dbContext;
+        this.tenant = tenant;
+    }
+
+    public Task<TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialDatos> GetGerencialAsync(
+        DateTimeOffset desde, DateTimeOffset hasta, bool completo, CancellationToken cancellationToken = default) =>
+        TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialReferencia.CargarAsync(
+            this, desde, hasta, completo, false, cancellationToken);
+
+    public Task<TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialDatos> GetGerencialSqlAsync(
+        Guid empresaId, DateTimeOffset desde, DateTimeOffset hasta, bool completo, bool soloResumen, int timeout, CancellationToken ct)
+    {
+        if (empresaId == Guid.Empty || hasta <= desde) throw new ArgumentException("Empresa o período inválido.");
+        if (tenant is null || tenant.IsPlatformOwner || tenant.EmpresaId != empresaId)
+            throw new UnauthorizedAccessException("Empresa activa inválida para el dashboard.");
+        return DashboardGerencialSqlReader.ReadAsync(dbContext, empresaId, desde, hasta, completo, soloResumen, timeout, ct);
     }
 
     public async Task<DashboardOperativoResponse> GetOperationalSignalsAsync(Guid empresaId, DateTimeOffset desde, DateTimeOffset hasta, CancellationToken cancellationToken = default)

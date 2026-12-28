@@ -16,17 +16,33 @@ if (!args.Contains("--execute") || !Guid.TryParse(Environment.GetEnvironmentVari
 
 var tenant = new TenantContextAccessor { EmpresaId = empresaId, IsSystemContext = false, IsPlatformOwner = false };
 var trace = new SqlTrace(args.Contains("--include-parameters"));
+var capturePathIndex = Array.IndexOf(args, "--capture-ssms");
+if (capturePathIndex >= 0 && (capturePathIndex + 1 >= args.Length || args.Contains("--compare")))
+{
+    Console.Error.WriteLine("Use --capture-ssms <archivo.sql> sin --compare.");
+    return 1;
+}
+var capture = new DashboardSqlCapture();
 var options = new DbContextOptionsBuilder<TestDeIaDbContext>()
-    .UseSqlServer(Environment.GetEnvironmentVariable("EASYMARKET_READONLY_CONNECTION")!)
-    .AddInterceptors(trace).Options;
+    .UseSqlServer(Environment.GetEnvironmentVariable("EASYMARKET_READONLY_CONNECTION")!);
+if (capturePathIndex >= 0) options.AddInterceptors(capture);
+else if (!args.Contains("--compare")) options.AddInterceptors(trace);
 try
 {
-    using var db = new TestDeIaDbContext(options, tenant);
+    using var db = new TestDeIaDbContext(options.Options, tenant);
+    if (args.Contains("--compare")) return await DashboardBenchmark.RunAsync(db, empresaId);
     var repo = new EfDashboardAnalyticsRepository(db);
     var now = DateTimeOffset.Now;
     var start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
     var end = start.AddMonths(1);
     var ct = CancellationToken.None;
+    if (capturePathIndex >= 0)
+    {
+        await TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialReferencia.CargarAsync(repo, start, end, true, false, ct);
+        await capture.WriteAsync(args[capturePathIndex + 1], empresaId, start, end);
+        Console.WriteLine("Script BEFORE (SQL real de EF) / AFTER (SP) generado. Contiene identificadores; guárdelo de forma privada.");
+        return 0;
+    }
     Console.WriteLine("-- Resumen financiero");
     await repo.GetResumenMensualAsync(start, end, ct);
     Console.WriteLine("-- Ventas del mes para insights");

@@ -61,13 +61,50 @@ function Test-PublishedVersion([string] $Url, [string] $Commit) {
     throw 'El dominio no está sirviendo la versión publicada esperada.'
 }
 
+function Install-DashboardMigration([string] $ApiRelease) {
+    # Reutilizar la configuración del pool sin escribir ni mostrar secretos.
+    Add-Type -AssemblyName Microsoft.Web.Administration
+    $manager = New-Object Microsoft.Web.Administration.ServerManager
+    $vars = @{}
+    try {
+        $pool = $manager.ApplicationPools['EasyMarketApiPool']
+        if (-not $pool) { throw 'No se encontró el pool API.' }
+        foreach ($entry in $pool.GetCollection('environmentVariables')) {
+            $vars[[string]$entry.GetAttributeValue('name')] = [string]$entry.GetAttributeValue('value')
+        }
+    } finally { $manager.Dispose() }
+    foreach ($key in @('ConnectionStrings__DefaultConnection', 'DataProtection__KeysPath')) {
+        if (-not $vars[$key]) { throw "Falta $key en el pool API." }
+    }
+    if ($vars.ContainsKey('DashboardSql__Enabled') -and $vars['DashboardSql__Enabled'] -ne 'true') {
+        throw 'El pool API deshabilita la ruta SQL del dashboard.'
+    }
+    $names = @('ConnectionStrings__DefaultConnection', 'DataProtection__KeysPath', 'ASPNETCORE_ENVIRONMENT', 'DOTNET_ENVIRONMENT')
+    $previous = @{}
+    foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    try {
+        $env:ConnectionStrings__DefaultConnection = $vars['ConnectionStrings__DefaultConnection']
+        $env:DataProtection__KeysPath = $vars['DataProtection__KeysPath']
+        $env:ASPNETCORE_ENVIRONMENT = 'Production'
+        $env:DOTNET_ENVIRONMENT = 'Production'
+        Push-Location -LiteralPath $ApiRelease
+        try {
+            & dotnet (Join-Path $ApiRelease 'TestDeIa.Api.dll') --deploy-dashboard-migration
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar/verificar la migración. Revise permisos SQL del runner.' }
+        } finally { Pop-Location }
+    } finally {
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
+        $vars.Clear()
+    }
+}
+
 Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
 $rewrite = Join-Path $env:windir 'System32\inetsrv\rewrite.dll'
 if (-not (Test-Path -LiteralPath $rewrite -PathType Leaf)) {
     throw 'Falta IIS URL Rewrite 2.1 x64. Instale el modulo en el VPS antes de desplegar.'
 }
 foreach ($file in @((Join-Path $apiSource 'web.config'), (Join-Path $clientSource 'wwwroot\index.html'),
-    (Join-Path $clientSource 'web.config'), $api, $client)) {
+    (Join-Path $apiSource 'TestDeIa.Api.dll'), (Join-Path $clientSource 'web.config'), $api, $client)) {
     if (-not (Test-Path -LiteralPath $file)) { throw "Falta $file" }
 }
 if ((Test-Path -LiteralPath $offline) -or (Test-Path -LiteralPath $clientOffline)) { throw 'Un sitio ya está en mantenimiento; revise app_offline.htm.' }
@@ -78,6 +115,9 @@ $clientBackup = Join-Path $backup 'cliente'
 New-Item -ItemType Directory -Path $apiBackup, $clientBackup -Force | Out-Null
 Mirror $api $apiBackup
 Mirror $client $clientBackup
+# La migración V1 solo agrega el procedimiento; ejecutarla antes de sustituir la API.
+# Si falla, no se publica una API que dependa de un SP inexistente.
+Install-DashboardMigration $apiSource
 $changed = $false
 $removeOffline = $false
 try {

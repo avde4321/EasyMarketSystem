@@ -74,7 +74,7 @@ jobs:
             throw 'Configure EASYMARKET_CLIENT_HEALTH_URL con la URL HTTPS pública del cliente.'
           }
           # Keep the existing IIS pool origins; add the public client as a separately validated origin.
-          @{ Cors = @{ PublicOrigin = $clientUri.GetLeftPart([UriPartial]::Authority); LocalClientOrigins = @('http://127.0.0.1:8081', 'http://localhost:8081') } } |
+          @{ Cors = @{ PublicOrigin = $clientUri.GetLeftPart([UriPartial]::Authority); LocalClientOrigins = @('http://127.0.0.1:8081', 'http://localhost:8081') }; DashboardSql = @{ Enabled = $true; CacheSeconds = 30; CommandTimeoutSeconds = 30 } } |
             ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $apiRoot 'appsettings.Production.json') -Encoding utf8
 
       - name: Publish Blazor client

@@ -60,26 +60,13 @@ public sealed class DashboardUseCase : IDashboardUseCase
         var now = DateTimeOffset.Now;
         var periodoInicio = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
         var periodoFin = periodoInicio.AddMonths(1);
-        var periodoInteranualInicio = periodoInicio.AddYears(-1);
-        var periodoInteranualFin = periodoFin.AddYears(-1);
-        var periodoPrediccionInicio = periodoInicio.AddDays(-60);
-
-        var resumenTask = fullSummary
-            ? dashboardAnalyticsRepository.GetResumenMensualAsync(periodoInicio, periodoFin, cancellationToken)
-            : GetSalesSummaryAsync(periodoInicio, periodoFin, cancellationToken);
-        var productosTask = dashboardAnalyticsRepository.GetTopProductosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
-        var serviciosTask = dashboardAnalyticsRepository.GetTopServiciosVendidosAsync(periodoInicio, periodoFin, 5, cancellationToken);
-        var historialTask = dashboardAnalyticsRepository.GetConsumoHistoricoAsync(periodoPrediccionInicio, periodoFin, 15, cancellationToken);
-        var anteriorTask = GetTotalVentasSeguroAsync(periodoInteranualInicio, periodoInteranualFin, cancellationToken);
-        var productividadTask = GetProductividadUsuariosSeguroAsync(periodoInicio, periodoFin, 8, cancellationToken);
-        await Task.WhenAll(resumenTask, productosTask, serviciosTask, historialTask, anteriorTask, productividadTask);
-        var resumen = await resumenTask;
-        var topProductos = await productosTask;
-        var topServicios = await serviciosTask;
-        var historial = await historialTask;
-        var alertas = await inventarioPredictivoService.PredecirAlertasAsync(historial, cancellationToken);
-        var ventasInteranual = await anteriorTask;
-        var productividad = await productividadTask;
+        var datos = await dashboardAnalyticsRepository.GetGerencialAsync(periodoInicio, periodoFin, fullSummary, cancellationToken);
+        var resumen = datos.Resumen;
+        var topProductos = datos.Productos;
+        var topServicios = datos.Servicios;
+        var alertas = await inventarioPredictivoService.PredecirAlertasAsync(datos.Historial, cancellationToken);
+        var ventasInteranual = datos.VentasAnterior;
+        var productividad = datos.Productividad;
 
         return new DashboardOverviewResponse
         {

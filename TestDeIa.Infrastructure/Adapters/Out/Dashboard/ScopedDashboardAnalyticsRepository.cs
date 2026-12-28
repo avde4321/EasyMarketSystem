@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using System.Runtime.CompilerServices;
 using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Dashboard.Ports.Out;
@@ -8,7 +10,8 @@ using TestDeIa.Shared.Responses.Dashboard;
 namespace TestDeIa.Infrastructure.Adapters.Out.Dashboard;
 
 // Each branch owns its DbContext; EF contexts must never be used concurrently.
-public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scopes, ITenantContextAccessor tenant, DashboardQueryGovernor governor)
+public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scopes, ITenantContextAccessor tenant,
+    DashboardQueryGovernor governor, IOptions<DashboardSqlOptions> options, IMemoryCache cache)
     : IDashboardAnalyticsRepository
 {
     private Task<T> RunAsync<T>(Func<EfDashboardAnalyticsRepository, Task<T>> query, CancellationToken ct,
@@ -30,8 +33,31 @@ public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scop
         }, ct);
     }
 
+    private sealed record CacheKey(Guid EmpresaId, DateTimeOffset Desde, DateTimeOffset Hasta, bool Completo, bool SoloResumen, string Zona);
+
+    private async Task<DashboardGerencialDatos> SqlAsync(DateTimeOffset from, DateTimeOffset to, bool completo, bool solo, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (tenant.IsPlatformOwner || tenant.EmpresaId is not Guid id || id == Guid.Empty)
+            throw new UnauthorizedAccessException("Se requiere una empresa activa para el dashboard.");
+        var key = new CacheKey(id, from, to, completo, solo, TimeZoneInfo.Local.Id);
+        if (options.Value.CacheSeconds > 0 && cache.TryGetValue(key, out DashboardGerencialDatos? cached) && cached is not null)
+            return cached;
+        var result = await RunAsync(r => r.GetGerencialSqlAsync(id, from, to, completo, solo,
+            options.Value.CommandTimeoutSeconds, ct), ct, solo ? "ResumenSql" : "GerencialSql");
+        // Solo resultados completos y exitosos; TTL absoluto, nunca errores.
+        if (options.Value.CacheSeconds > 0)
+            cache.Set(key, result, TimeSpan.FromSeconds(Math.Clamp(options.Value.CacheSeconds, 1, 60)));
+        return result;
+    }
+
+    public Task<DashboardGerencialDatos> GetGerencialAsync(DateTimeOffset from, DateTimeOffset to, bool completo, CancellationToken ct = default) =>
+        options.Value.Enabled ? SqlAsync(from, to, completo, false, ct)
+            : DashboardGerencialReferencia.CargarAsync(this, from, to, completo, true, ct);
+
     public Task<DashboardOperativoResponse> GetOperationalSignalsAsync(Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) => RunAsync(r => r.GetOperationalSignalsAsync(id, from, to, ct), ct);
-    public Task<DashboardResumenFinanciero> GetResumenMensualAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) => RunAsync(r => r.GetResumenMensualAsync(from, to, ct), ct);
+    public async Task<DashboardResumenFinanciero> GetResumenMensualAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        options.Value.Enabled ? (await SqlAsync(from, to, true, true, ct)).Resumen : await RunAsync(r => r.GetResumenMensualAsync(from, to, ct), ct);
     public Task<IReadOnlyCollection<DashboardTopProducto>> GetTopProductosVendidosAsync(DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct = default) => RunAsync(r => r.GetTopProductosVendidosAsync(from, to, take, ct), ct);
     public Task<IReadOnlyCollection<DashboardTopProducto>> GetTopServiciosVendidosAsync(DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct = default) => RunAsync(r => r.GetTopServiciosVendidosAsync(from, to, take, ct), ct);
     public Task<IReadOnlyCollection<ProductoBodegaConsumoHistorico>> GetConsumoHistoricoAsync(DateTimeOffset from, DateTimeOffset to, int take, CancellationToken ct = default) => RunAsync(r => r.GetConsumoHistoricoAsync(from, to, take, ct), ct);

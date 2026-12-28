@@ -24,7 +24,12 @@ if (args.Contains("--reset-saas-superadmin", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(a => !string.Equals(a, "--deploy-dashboard-migration", StringComparison.OrdinalIgnoreCase)).ToArray());
+if (args.Contains("--deploy-dashboard-migration", StringComparer.OrdinalIgnoreCase))
+{
+    // El instalador no debe emitir parámetros SQL ni configuración en los logs.
+    builder.Logging.ClearProviders();
+}
 
 // SMTP and WhatsApp credentials use ASP.NET Core Data Protection. Keep the key ring outside
 // ephemeral deployment folders in non-development environments and share it
@@ -53,6 +58,22 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+if (args.Contains("--deploy-dashboard-migration", StringComparer.OrdinalIgnoreCase))
+{
+    await using var installer = builder.Build();
+    await using var scope = installer.Services.CreateAsyncScope();
+    try
+    {
+        await TestDeIa.Api.Configuration.DashboardMigrationInstaller.RunAsync(
+            scope.ServiceProvider.GetRequiredService<TestDeIaDbContext>(), builder.Configuration);
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Migración del dashboard no completada ({ex.GetType().Name}). Revise permisos y estado SQL localmente.");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 builder.Services.AddScoped<TemporalRangeFilter>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ContextualPinAttemptFilter>();
