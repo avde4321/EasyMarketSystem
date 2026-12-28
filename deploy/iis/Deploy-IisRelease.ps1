@@ -63,7 +63,7 @@ function Test-PublishedVersion([string] $Url, [string] $Commit) {
 
 function Install-DashboardMigration([string] $ApiRelease) {
     # Reutilizar la configuración del pool sin escribir ni mostrar secretos.
-    Add-Type -AssemblyName Microsoft.Web.Administration
+    Add-Type -Path (Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll')
     $manager = New-Object Microsoft.Web.Administration.ServerManager
     $vars = @{}
     try {
