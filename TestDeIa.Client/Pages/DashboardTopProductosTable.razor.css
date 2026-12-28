@@ -1,0 +1,32 @@
+.product-ranking { container: ranking / inline-size; min-width: 0; }
+.ranking-table { overflow-x: auto; }
+.ranking-table th, .ranking-table td { padding: .8rem .6rem; }
+.ranking-table :is(th, td):not(:first-child) {
+    white-space: nowrap;
+    word-break: normal;
+    font-variant-numeric: tabular-nums;
+}
+.ranking-cards { display: none; }
+.ranking-card {
+    padding: 1rem;
+    border: 1px solid var(--em-line);
+    border-radius: var(--em-radius-md);
+    background: var(--em-surface-2);
+    min-width: 0;
+}
+.ranking-card header { display: grid; gap: .15rem; }
+.ranking-card small, .ranking-card dt { color: var(--em-muted); }
+.ranking-card dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem;
+    margin: .75rem 0 0;
+}
+.ranking-card dd { margin: 0; font-weight: 700; color: var(--em-text); font-variant-numeric: tabular-nums; }
+@container ranking (max-width: 40rem) {
+    .ranking-table { display: none; }
+    .ranking-cards { display: grid; gap: .75rem; }
+}
+@container ranking (max-width: 19rem) {
+    .ranking-card dl { grid-template-columns: minmax(0, 1fr); }
+}

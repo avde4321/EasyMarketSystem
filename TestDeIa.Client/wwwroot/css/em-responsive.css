@@ -1,0 +1,30 @@
+/* Escala compartida de pantalla: XS <576, SM 576, MD 768, LG 992,
+   XL 1200 y XXL 1600 px. Las grillas internas responden al espacio real. */
+:root {
+    --em-screen-gutter: .65rem;
+    --em-screen-gap: .85rem;
+    --em-screen-card-padding: .9rem;
+    --font-size-body: .9375rem;
+    --font-size-table: .875rem;
+    --font-size-table-heading: .75rem;
+}
+@media (min-width: 576px) {
+    :root { --em-screen-gutter: .9rem; --em-screen-gap: 1rem; --em-screen-card-padding: 1rem; }
+}
+@media (min-width: 768px) {
+    :root { --em-screen-gutter: 1.25rem; --em-screen-gap: 1.15rem; --em-screen-card-padding: 1.15rem; --font-size-body: 1rem; }
+}
+@media (min-width: 992px) {
+    :root { --em-screen-gutter: 1.5rem; --em-screen-gap: 1.35rem; --em-screen-card-padding: 1.3rem; --font-size-table: .9375rem; }
+}
+@media (min-width: 1200px) {
+    :root { --em-screen-gutter: 1.75rem; --em-screen-gap: 1.5rem; --em-screen-card-padding: 1.5rem; --font-size-table-heading: .8125rem; }
+}
+@media (min-width: 1600px) {
+    :root { --em-screen-gutter: 2rem; --em-screen-gap: 1.65rem; --em-screen-card-padding: 1.6rem; --font-size-body: 1.0625rem; }
+}
+.page > main { padding-inline: var(--em-screen-gutter); }
+.content .module-page, .content .dashboard-page { gap: var(--em-screen-gap); min-width: 0; }
+.content .table-card { padding: var(--em-screen-card-padding); }
+.content :is(.module-header, .section-header) :is(h1, h2, h3) { line-height: 1.25; }
+.content :is(.module-header, .section-header) p { line-height: 1.5; }

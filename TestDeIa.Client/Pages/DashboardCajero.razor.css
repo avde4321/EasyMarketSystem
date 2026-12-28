@@ -130,3 +130,9 @@
 .kpi-card, .dashboard-section { padding: clamp(.8rem, 1.4vw, 1.2rem); min-width: 0; }
 .kpi-card strong { font-size: clamp(1.2rem, 1.8vw, 1.7rem); }
 .dashboard-main-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.dashboard-page { container: cajero / inline-size; }
+.dashboard-main-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+@container cajero (min-width: 58rem) {
+    .dashboard-main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

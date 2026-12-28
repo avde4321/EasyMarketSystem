@@ -6,8 +6,9 @@
 }
 else
 {
-    <div class="table-scroll">
-        <table class="data-table responsive-table">
+    <div class="product-ranking">
+      <div class="table-scroll ranking-table">
+        <table class="data-table">
             <thead>
                 <tr>
                     <th>Producto</th>
@@ -33,6 +34,21 @@ else
                 }
             </tbody>
         </table>
+      </div>
+      <div class="ranking-cards">
+        @foreach (var producto in Productos)
+        {
+            <article class="ranking-card">
+                <header><strong>@producto.Nombre</strong><small>@producto.Codigo</small></header>
+                <dl>
+                    <div><dt>Cantidad</dt><dd>@producto.CantidadVendida.ToString("0.##")</dd></div>
+                    <div><dt>Venta</dt><dd>@EmMoney.Format(producto.TotalVendido)</dd></div>
+                    <div><dt>Costo</dt><dd>@EmMoney.Format(producto.CostoEstimado)</dd></div>
+                    <div><dt>Margen</dt><dd>@EmMoney.Format(producto.MargenEstimado)</dd></div>
+                </dl>
+            </article>
+        }
+      </div>
     </div>
 }
 

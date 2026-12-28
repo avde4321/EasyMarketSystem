@@ -16,3 +16,9 @@
 .productivity-list article { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .productivity-list small { display: block; }
 @media (max-width: 850px) { .dashboard-main-grid { grid-template-columns: 1fr; } .section-header { flex-wrap: wrap; } }
+.dashboard-page { container: operativo / inline-size; }
+.dashboard-main-grid { grid-template-columns: minmax(0, 1fr); align-items: start; }
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+@container operativo (min-width: 58rem) {
+    .dashboard-main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

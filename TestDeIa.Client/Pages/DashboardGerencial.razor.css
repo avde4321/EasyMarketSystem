@@ -378,4 +378,28 @@
 }
 ::deep .kpi-card, .dashboard-section { padding: clamp(.8rem, 1.4vw, 1.2rem); min-width: 0; }
 ::deep .kpi-card strong { font-size: clamp(1.2rem, 1.8vw, 1.7rem); }
-.dashboard-main-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+/* Dos paneles anchos como máximo. El ancho real del contenido manda, incluso
+   cuando el menú o el zoom cambian el espacio disponible. */
+.dashboard-page { container: gerencial / inline-size; }
+.kpi-grid, .kpi-grid-extended {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.dashboard-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(1rem, 1.5vw, 1.5rem);
+}
+.dashboard-main-grid .section-header h2 {
+    font-size: clamp(1.2rem, 1.5vw, 1.65rem);
+    line-height: 1.25;
+}
+.dashboard-main-grid .section-header p { font-size: 1rem; line-height: 1.5; }
+.productivity-list article, .service-bar-head { align-items: center; flex-wrap: wrap; }
+.productivity-list article > *, .service-bar-head > * { min-width: 0; }
+.productivity-list article > span, .service-bar-head > span, .bar-row strong, .seller-row strong {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+@container gerencial (min-width: 58rem) {
+    .dashboard-main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
