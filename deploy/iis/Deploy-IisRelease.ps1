@@ -61,44 +61,6 @@ function Test-PublishedVersion([string] $Url, [string] $Commit) {
     throw 'El dominio no está sirviendo la versión publicada esperada.'
 }
 
-function Install-DashboardMigration([string] $ApiRelease) {
-    # Reutilizar la configuración del pool sin escribir ni mostrar secretos.
-    Add-Type -Path (Join-Path $env:windir 'System32\inetsrv\Microsoft.Web.Administration.dll')
-    $manager = [Microsoft.Web.Administration.ServerManager]::new()
-    $vars = @{}
-    try {
-        $section = $manager.GetApplicationHostConfiguration().GetSection('system.applicationHost/applicationPools')
-        $pools = @($section.GetCollection() | Where-Object { $_.GetAttributeValue('name') -eq 'EasyMarketApiPool' })
-        if ($pools.Count -ne 1) { throw 'No se encontró un único pool API.' }
-        foreach ($entry in $pools[0].GetCollection('environmentVariables')) {
-            $vars[[string]$entry.GetAttributeValue('name')] = [string]$entry.GetAttributeValue('value')
-        }
-    } finally { $manager.Dispose() }
-    foreach ($key in @('ConnectionStrings__DefaultConnection', 'DataProtection__KeysPath')) {
-        if (-not $vars[$key]) { throw "Falta $key en el pool API." }
-    }
-    if ($vars.ContainsKey('DashboardSql__Enabled') -and $vars['DashboardSql__Enabled'] -ne 'true') {
-        throw 'El pool API deshabilita la ruta SQL del dashboard.'
-    }
-    $names = @('ConnectionStrings__DefaultConnection', 'DataProtection__KeysPath', 'ASPNETCORE_ENVIRONMENT', 'DOTNET_ENVIRONMENT')
-    $previous = @{}
-    foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
-    try {
-        $env:ConnectionStrings__DefaultConnection = $vars['ConnectionStrings__DefaultConnection']
-        $env:DataProtection__KeysPath = $vars['DataProtection__KeysPath']
-        $env:ASPNETCORE_ENVIRONMENT = 'Production'
-        $env:DOTNET_ENVIRONMENT = 'Production'
-        Push-Location -LiteralPath $ApiRelease
-        try {
-            & dotnet (Join-Path $ApiRelease 'TestDeIa.Api.dll') --deploy-dashboard-migration
-            if ($LASTEXITCODE -ne 0) { throw 'No se pudo aplicar/verificar la migración. Revise permisos SQL del runner.' }
-        } finally { Pop-Location }
-    } finally {
-        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
-        $vars.Clear()
-    }
-}
-
 Assert-Https $env:EASYMARKET_CLIENT_HEALTH_URL
 $rewrite = Join-Path $env:windir 'System32\inetsrv\rewrite.dll'
 if (-not (Test-Path -LiteralPath $rewrite -PathType Leaf)) {
@@ -116,13 +78,8 @@ $clientBackup = Join-Path $backup 'cliente'
 New-Item -ItemType Directory -Path $apiBackup, $clientBackup -Force | Out-Null
 Mirror $api $apiBackup
 Mirror $client $clientBackup
-# La migración V1 solo agrega el procedimiento; ejecutarla antes de sustituir la API.
-# Si falla, no se publica una API que dependa de un SP inexistente.
-try { Install-DashboardMigration $apiSource }
-catch {
-    Write-Host "Falló la preparación de migración en línea $($_.InvocationInfo.ScriptLineNumber) ($($_.Exception.GetType().Name))."
-    throw 'No se desplegó la API: revise la preparación de migración.'
-}
+# La API aplica la migración aditiva al arrancar bajo su identidad IIS.
+# El health check impide completar la publicación si el SP no está disponible.
 $changed = $false
 $removeOffline = $false
 try {

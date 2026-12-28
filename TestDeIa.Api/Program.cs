@@ -24,12 +24,7 @@ if (args.Contains("--reset-saas-superadmin", StringComparer.OrdinalIgnoreCase))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args.Where(a => !string.Equals(a, "--deploy-dashboard-migration", StringComparison.OrdinalIgnoreCase)).ToArray());
-if (args.Contains("--deploy-dashboard-migration", StringComparer.OrdinalIgnoreCase))
-{
-    // El instalador no debe emitir parámetros SQL ni configuración en los logs.
-    builder.Logging.ClearProviders();
-}
+var builder = WebApplication.CreateBuilder(args);
 
 // SMTP and WhatsApp credentials use ASP.NET Core Data Protection. Keep the key ring outside
 // ephemeral deployment folders in non-development environments and share it
@@ -58,22 +53,6 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-if (args.Contains("--deploy-dashboard-migration", StringComparer.OrdinalIgnoreCase))
-{
-    await using var installer = builder.Build();
-    await using var scope = installer.Services.CreateAsyncScope();
-    try
-    {
-        await TestDeIa.Api.Configuration.DashboardMigrationInstaller.RunAsync(
-            scope.ServiceProvider.GetRequiredService<TestDeIaDbContext>(), builder.Configuration);
-    }
-    catch (Exception ex)
-    {
-        Console.Error.WriteLine($"Migración del dashboard no completada ({ex.GetType().Name}). Revise permisos y estado SQL localmente.");
-        Environment.ExitCode = 1;
-    }
-    return;
-}
 builder.Services.AddScoped<TemporalRangeFilter>();
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<ContextualPinAttemptFilter>();
@@ -254,6 +233,18 @@ if (!builder.Environment.IsEnvironment("Testing"))
 }
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("DashboardSql:ApplyMigrationOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    try
+    {
+        await DashboardMigrationInstaller.RunAsync(scope.ServiceProvider.GetRequiredService<TestDeIaDbContext>(), app.Configuration);
+    }
+    catch (Exception ex)
+    {
+        throw new InvalidOperationException($"No se pudo aplicar o verificar el SP del dashboard ({ex.GetType().Name}).");
+    }
+}
 
 // Must run before HSTS/HTTPS redirection so the app recognizes TLS terminated by local Nginx.
 app.UseForwardedHeaders();

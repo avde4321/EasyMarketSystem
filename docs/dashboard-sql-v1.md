@@ -6,7 +6,7 @@
 
 La ruta nueva está desactivada por defecto en desarrollo; el flujo de publicación IIS la habilita en producción después de instalar y verificar la migración. No se midieron lecturas, planes ni tiempos reales del VPS. No se agregan hints de recompilación ni índices sin planes que los justifiquen. Se reutilizan los índices cubiertos de `OptimizeDashboardIndexes`.
 
-El runner IIS ejecuta `--deploy-dashboard-migration` con la configuración del pool, antes de sustituir los archivos. Solo admite la migración V1 pendiente; si hay otras pendientes, falla sin desplegar. El runner necesita permisos SQL para migrar y la identidad del pool necesita `EXECUTE` sobre el SP. El health check de la API verifica existencia y permiso de ejecución cuando la ruta está habilitada. La migración es aditiva; restaurar archivos IIS no revierte cambios de base.
+El flujo IIS activa `DashboardSql:ApplyMigrationOnStartup` en producción. La API aplica y verifica V1 al arrancar con su propia identidad SQL. Solo admite la migración V1 pendiente; si hay otras pendientes, falla el arranque y el despliegue restaura los archivos anteriores. La identidad del pool necesita permisos para migrar y `EXECUTE` sobre el SP. El health check verifica existencia y permiso de ejecución. La migración es aditiva; restaurar archivos IIS no revierte cambios de base.
 
 | Bloque | Antes | V1 | Medición real |
 |---|---|---|---|
