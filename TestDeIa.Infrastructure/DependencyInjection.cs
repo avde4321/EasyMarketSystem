@@ -112,6 +112,9 @@ public static class DependencyInjection
         services.AddScoped<IEstudioMercadoRepository, EfEstudioMercadoRepository>();
         services.AddScoped<ICuentaPorPagarRepository, EfCuentaPorPagarRepository>();
         services.AddScoped<EfDashboardAnalyticsRepository>();
+        services.Configure<DashboardQueryGovernorOptions>(configuration.GetSection("DashboardQueryGovernor"));
+        services.AddSingleton<IDashboardResourceSampler, DashboardResourceSampler>();
+        services.AddSingleton<DashboardQueryGovernor>();
         services.AddScoped<IDashboardAnalyticsRepository, ScopedDashboardAnalyticsRepository>();
         services.AddSingleton<ICompraBackgroundQueue, CompraBackgroundQueue>();
         services.AddSingleton<IInventarioPredictivoService, InventarioPredictivoService>();

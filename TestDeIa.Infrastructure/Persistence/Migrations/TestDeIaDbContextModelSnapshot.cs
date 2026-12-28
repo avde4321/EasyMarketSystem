@@ -1756,6 +1756,8 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EmpresaId", "EstadoCompra", "FechaEmision");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("EmpresaId", "EstadoCompra", "FechaEmision"), new[] { "ImporteTotal" });
+
                     b.HasIndex("EmpresaId", "ProveedorId", "EstadoCompra");
 
                     b.HasIndex("EmpresaId", "ProveedorId", "FechaEmision");
@@ -2176,6 +2178,8 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConteoInventarioId", "ProductoId")
                         .IsUnique();
+
+                    b.HasIndex("EmpresaId", "ConteoInventarioId");
 
                     b.ToTable("ConteosInventarioDetalle", (string)null);
                 });
@@ -3226,9 +3230,6 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UsuarioSupervisorId");
 
-                    b.HasIndex("EmpresaId", "UsuarioSupervisorId")
-                        .IsUnique();
-
                     b.ToTable("EmpresaSupervisorPins", (string)null);
                 });
 
@@ -3544,9 +3545,13 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FacturaId");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("FacturaId"), new[] { "ProductoId", "Cantidad", "Total", "CostoHistoricoTotal", "CodigoProducto", "NombreProducto" });
+
                     b.HasIndex("UsuarioIdOperador");
 
                     b.HasIndex("ProductoId", "FacturaId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("ProductoId", "FacturaId"), new[] { "Cantidad", "Total", "CostoHistoricoTotal" });
 
                     b.ToTable("FacturaDetalles", (string)null);
                 });
@@ -3800,6 +3805,10 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasIndex("EmpresaId", "CajaSesionId", "CreatedAt");
 
                     b.HasIndex("EmpresaId", "Estado", "CreatedAt");
+
+                    b.HasIndex("EmpresaId", "Estado", "FechaEmision");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("EmpresaId", "Estado", "FechaEmision"), new[] { "Total", "UsuarioId" });
 
                     b.HasIndex("EmpresaId", "AmbienteSri", "Establecimiento", "PuntoEmision", "Secuencial")
                         .IsUnique();
@@ -4174,6 +4183,10 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TransferenciaInventarioId");
 
+                    b.HasIndex("EmpresaId", "TipoMovimiento", "FechaMovimiento");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("EmpresaId", "TipoMovimiento", "FechaMovimiento"), new[] { "CostoTotal", "CantidadSalida", "ProductoId", "BodegaId", "Concepto" });
+
                     b.HasIndex("ProductoId", "BodegaId", "FechaMovimiento");
 
                     b.HasIndex("EmpresaId", "BodegaId", "ProductoId", "FechaMovimiento");
@@ -4441,6 +4454,8 @@ namespace TestDeIa.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrdenCompraBorradorId");
 
                     b.HasIndex("ProductoId");
+
+                    b.HasIndex("EmpresaId", "OrdenCompraBorradorId");
 
                     b.ToTable("OrdenesCompraBorradorDetalle", (string)null);
                 });

@@ -22,6 +22,7 @@ public sealed class OrdenCompraBorradorEntityConfiguration : IEntityTypeConfigur
         builder.HasKey(x => x.Id);
         builder.Property(x => x.EmpresaId).IsRequired();
         builder.Property(x => x.CantidadSugerida).HasPrecision(18, 4);
+        builder.HasIndex(x => new { x.EmpresaId, x.OrdenCompraBorradorId });
         builder.HasOne<ProductoEntity>().WithMany().HasForeignKey(x => x.ProductoId).OnDelete(DeleteBehavior.Restrict);
     }
 }

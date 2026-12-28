@@ -36,7 +36,11 @@ public sealed class FacturaDetalleEntityConfiguration : IEntityTypeConfiguration
         builder.Property(detalle => detalle.MontoComisionCalculado).HasPrecision(18, 2);
 
         builder.HasIndex(detalle => detalle.UsuarioIdOperador);
-        builder.HasIndex(detalle => new { detalle.ProductoId, detalle.FacturaId });
+        builder.HasIndex(detalle => detalle.FacturaId)
+            .IncludeProperties(detalle => new { detalle.ProductoId, detalle.Cantidad, detalle.Total,
+                detalle.CostoHistoricoTotal, detalle.CodigoProducto, detalle.NombreProducto });
+        builder.HasIndex(detalle => new { detalle.ProductoId, detalle.FacturaId })
+            .IncludeProperties(detalle => new { detalle.Cantidad, detalle.Total, detalle.CostoHistoricoTotal });
 
         builder.HasOne(detalle => detalle.Factura)
             .WithMany(factura => factura.Detalles)

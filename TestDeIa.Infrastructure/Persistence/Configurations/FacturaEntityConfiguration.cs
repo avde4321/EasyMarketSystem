@@ -159,6 +159,8 @@ public sealed class FacturaEntityConfiguration : IEntityTypeConfiguration<Factur
 
         builder.HasIndex(factura => new { factura.EmpresaId, factura.FechaEmision });
         builder.HasIndex(factura => new { factura.EmpresaId, factura.Estado });
+        builder.HasIndex(factura => new { factura.EmpresaId, factura.Estado, factura.FechaEmision })
+            .IncludeProperties(factura => new { factura.Total, factura.UsuarioId });
         builder.HasIndex(factura => new { factura.EmpresaId, factura.Secuencial });
         builder.HasIndex(factura => new { factura.EmpresaId, factura.ClienteId });
         builder.HasIndex(factura => new { factura.EmpresaId, factura.Estado, factura.CreatedAt });

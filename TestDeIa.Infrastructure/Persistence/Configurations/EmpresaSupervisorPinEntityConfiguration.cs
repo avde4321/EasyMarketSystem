@@ -11,7 +11,6 @@ public sealed class EmpresaSupervisorPinEntityConfiguration : IEntityTypeConfigu
         builder.ToTable("EmpresaSupervisorPins");
         builder.HasKey(item => new { item.EmpresaId, item.UsuarioSupervisorId });
         builder.Property(item => item.PinHash).HasMaxLength(512).IsRequired();
-        builder.HasIndex(item => new { item.EmpresaId, item.UsuarioSupervisorId }).IsUnique();
         builder.HasOne<EmpresaEmisoraEntity>().WithMany().HasForeignKey(item => item.EmpresaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<SecurityUserEntity>().WithMany().HasForeignKey(item => item.UsuarioSupervisorId).OnDelete(DeleteBehavior.Restrict);
     }

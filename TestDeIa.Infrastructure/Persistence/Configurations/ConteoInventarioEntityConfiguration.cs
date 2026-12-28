@@ -30,5 +30,6 @@ public sealed class ConteoInventarioEntityConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.Diferencia).HasPrecision(18, 4);
         builder.HasOne(x => x.Producto).WithMany().HasForeignKey(x => x.ProductoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.ConteoInventarioId, x.ProductoId }).IsUnique();
+        builder.HasIndex(x => new { x.EmpresaId, x.ConteoInventarioId });
     }
 }

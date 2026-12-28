@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using System.Runtime.CompilerServices;
 using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Dashboard.Ports.Out;
 using TestDeIa.Domain.Modules.Dashboard.Entities;
@@ -7,20 +8,18 @@ using TestDeIa.Shared.Responses.Dashboard;
 namespace TestDeIa.Infrastructure.Adapters.Out.Dashboard;
 
 // Each branch owns its DbContext; EF contexts must never be used concurrently.
-public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scopes, ITenantContextAccessor tenant)
+public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scopes, ITenantContextAccessor tenant, DashboardQueryGovernor governor)
     : IDashboardAnalyticsRepository
 {
-    private static readonly SemaphoreSlim Slots = new(4, 4);
-
-    private async Task<T> RunAsync<T>(Func<EfDashboardAnalyticsRepository, Task<T>> query, CancellationToken ct)
+    private Task<T> RunAsync<T>(Func<EfDashboardAnalyticsRepository, Task<T>> query, CancellationToken ct,
+        [CallerMemberName] string operation = "")
     {
         var empresaId = tenant.EmpresaId;
         if (tenant.IsPlatformOwner || empresaId is null || empresaId == Guid.Empty)
             throw new UnauthorizedAccessException("Se requiere una empresa activa para el dashboard.");
         var userId = tenant.UserId;
         var apiKey = tenant.IsApiKeyContext;
-        await Slots.WaitAsync(ct);
-        try
+        return governor.RunAsync(empresaId.Value, operation, async () =>
         {
             await using var scope = scopes.CreateAsyncScope();
             var context = scope.ServiceProvider.GetRequiredService<ITenantContextAccessor>();
@@ -28,8 +27,7 @@ public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scop
             context.IsPlatformOwner = false; context.IsApiKeyContext = apiKey;
             var repository = scope.ServiceProvider.GetRequiredService<EfDashboardAnalyticsRepository>();
             return await query(repository);
-        }
-        finally { Slots.Release(); }
+        }, ct);
     }
 
     public Task<DashboardOperativoResponse> GetOperationalSignalsAsync(Guid id, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) => RunAsync(r => r.GetOperationalSignalsAsync(id, from, to, ct), ct);

@@ -266,6 +266,7 @@ app.UseMiddleware<PlatformOwnerBoundaryMiddleware>();
 app.UseMiddleware<RequireActiveSubscriptionMiddleware>();
 app.UseMiddleware<SaaSQuotaExceptionMiddleware>();
 app.UseMiddleware<ContextualPinConcurrencyMiddleware>();
+app.UseMiddleware<DashboardQueueMiddleware>();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();

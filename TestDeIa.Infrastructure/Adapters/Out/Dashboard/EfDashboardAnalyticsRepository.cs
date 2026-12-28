@@ -196,13 +196,18 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
 
         var existencias = await dbContext.ProductosBodega
             .AsNoTracking()
-            .Include(current => current.Producto)
-            .Include(current => current.Bodega)
             .Where(current =>
                 productIds.Contains(current.ProductoId) &&
                 current.Producto.IsActive &&
                 current.Producto.ControlaStock &&
                 current.Bodega.IsActive)
+            .Select(current => new
+            {
+                current.ProductoId, current.BodegaId, current.StockActual,
+                current.Producto.Codigo, current.Producto.Nombre,
+                BodegaNombre = current.Bodega.Nombre,
+                current.Producto.StockMinimo, current.Producto.CostoPromedio
+            })
             .ToListAsync(cancellationToken);
 
         if (existencias.Count == 0)
@@ -218,13 +223,14 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
                 current.FechaMovimiento < periodoFin &&
                 (current.TipoMovimiento == TipoMovimientoInventario.SalidaVenta || current.TipoMovimiento == "Salida") &&
                 current.Concepto.Contains("Factura"))
+            .Select(current => new { current.ProductoId, current.BodegaId, current.FechaMovimiento, current.CantidadSalida })
             .ToListAsync(cancellationToken);
 
+        var movementsByStock = movements.ToLookup(current => (current.ProductoId, current.BodegaId));
         return existencias
             .Select(existencia =>
             {
-                var consumos = movements
-                    .Where(current => current.ProductoId == existencia.ProductoId && current.BodegaId == existencia.BodegaId)
+                var consumos = movementsByStock[(existencia.ProductoId, existencia.BodegaId)]
                     .GroupBy(current => DateOnly.FromDateTime(current.FechaMovimiento.LocalDateTime.Date))
                     .OrderBy(current => current.Key)
                     .Select(current => new ConsumoDiarioHistorico
@@ -238,12 +244,12 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
                 {
                     ProductoId = existencia.ProductoId,
                     BodegaId = existencia.BodegaId,
-                    CodigoProducto = existencia.Producto.Codigo,
-                    NombreProducto = existencia.Producto.Nombre,
-                    BodegaNombre = existencia.Bodega.Nombre,
+                    CodigoProducto = existencia.Codigo,
+                    NombreProducto = existencia.Nombre,
+                    BodegaNombre = existencia.BodegaNombre,
                     StockActual = existencia.StockActual,
-                    StockMinimo = existencia.Producto.StockMinimo ?? 0,
-                    CostoPromedio = existencia.Producto.CostoPromedio,
+                    StockMinimo = existencia.StockMinimo ?? 0,
+                    CostoPromedio = existencia.CostoPromedio,
                     ConsumosDiarios = consumos
                 };
             })
@@ -394,7 +400,6 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
         var bodegaIds = bodegas.Select(current => current.Id).ToArray();
         var stockPorBodega = await dbContext.ProductosBodega
             .AsNoTracking()
-            .Include(current => current.Producto)
             .Where(current => bodegaIds.Contains(current.BodegaId) && current.Producto.IsActive && current.Producto.ControlaStock)
             .GroupBy(current => current.BodegaId)
             .Select(grouped => new

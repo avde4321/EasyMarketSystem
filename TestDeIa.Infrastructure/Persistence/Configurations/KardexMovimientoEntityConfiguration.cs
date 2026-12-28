@@ -94,5 +94,8 @@ public sealed class KardexMovimientoEntityConfiguration : IEntityTypeConfigurati
         builder.HasIndex(movimiento => new { movimiento.ProductoId, movimiento.BodegaId, movimiento.FechaMovimiento });
         builder.HasIndex(movimiento => new { movimiento.EmpresaId, movimiento.FechaMovimiento, movimiento.BodegaId, movimiento.ProductoId });
         builder.HasIndex(movimiento => new { movimiento.EmpresaId, movimiento.BodegaId, movimiento.ProductoId, movimiento.FechaMovimiento });
+        builder.HasIndex(movimiento => new { movimiento.EmpresaId, movimiento.TipoMovimiento, movimiento.FechaMovimiento })
+            .IncludeProperties(movimiento => new { movimiento.CostoTotal, movimiento.CantidadSalida,
+                movimiento.ProductoId, movimiento.BodegaId, movimiento.Concepto });
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TestDeIa.Infrastructure.Adapters.Out.Dashboard;
 using TestDeIa.Application.Common;
 using TestDeIa.Application.Modules.Alertas.Ports.In;
 using TestDeIa.Domain.Modules.Alertas;
@@ -9,11 +10,21 @@ using TestDeIa.Shared.Responses.Alertas;
 
 namespace TestDeIa.Infrastructure.Adapters.Out.Alertas;
 
-public sealed class EmpresaAlertasService(TestDeIaDbContext db, ITenantContextAccessor tenant) : IEmpresaAlertasService
+public sealed class EmpresaAlertasService(TestDeIaDbContext db, ITenantContextAccessor tenant, DashboardQueryGovernor governor) : IEmpresaAlertasService
 {
     private sealed record Candidate(string Key, AlertaSeverity Severity, string Module, Guid? ReferenceId, string Title, string Detail, string Link);
 
-    public async Task EvaluarAsync(Guid empresaId, CancellationToken cancellationToken)
+    public Task EvaluarAsync(Guid empresaId, CancellationToken cancellationToken)
+    {
+        EnsureEmpresa(empresaId);
+        return governor.RunAsync(empresaId, nameof(EvaluarAsync), async () =>
+        {
+            await EvaluarCoreAsync(empresaId, cancellationToken);
+            return true;
+        }, cancellationToken);
+    }
+
+    private async Task EvaluarCoreAsync(Guid empresaId, CancellationToken cancellationToken)
     {
         EnsureEmpresa(empresaId);
         var now = DateTimeOffset.UtcNow;
@@ -83,18 +94,35 @@ public sealed class EmpresaAlertasService(TestDeIaDbContext db, ITenantContextAc
             candidates.Add(new($"stock:{stock.ProductoId}:{stock.BodegaId}", AlertaSeverity.Advertencia, "Inventario", stock.ProductoId,
                 "Existencia bajo el mínimo", $"{stock.Producto}: {stock.StockActual:0.##} disponible(s); mínimo {stock.Minimo:0.##}.", "inventario/productos"));
 
-        var open = await db.EmpresaAlertas.Where(x => x.EmpresaId == empresaId && (x.Estado == nameof(AlertaState.Activa) || x.Estado == nameof(AlertaState.Revisada)))
+        var open = await db.EmpresaAlertas.AsNoTracking().Where(x => x.EmpresaId == empresaId && (x.Estado == nameof(AlertaState.Activa) || x.Estado == nameof(AlertaState.Revisada)))
+            .Select(x => new { x.Id, x.Clave, x.Estado })
             .ToListAsync(cancellationToken);
         var byKey = open.ToDictionary(x => x.Clave, StringComparer.Ordinal);
         var currentKeys = candidates.Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var stale in open.Where(x => !currentKeys.Contains(x.Clave))) stale.Estado = nameof(AlertaState.Resuelta);
+        EmpresaAlertaEntity Track(Guid id, string clave, string estado)
+        {
+            var local = db.EmpresaAlertas.Local.FirstOrDefault(x => x.Id == id);
+            if (local is not null) return local;
+            var stub = new EmpresaAlertaEntity { Id = id, EmpresaId = empresaId, Clave = clave, Estado = estado };
+            db.EmpresaAlertas.Attach(stub);
+            return stub;
+        }
+        foreach (var stale in open.Where(x => !currentKeys.Contains(x.Clave)))
+        {
+            var alert = Track(stale.Id, stale.Clave, stale.Estado);
+            alert.Estado = nameof(AlertaState.Resuelta);
+            db.Entry(alert).Property(x => x.Estado).IsModified = true;
+        }
         foreach (var candidate in candidates)
         {
-            if (!byKey.TryGetValue(candidate.Key, out var alert))
+            EmpresaAlertaEntity alert;
+            var existing = byKey.TryGetValue(candidate.Key, out var row);
+            if (!existing)
             {
                 alert = new EmpresaAlertaEntity { EmpresaId = empresaId, Clave = candidate.Key, DetectadaAt = now };
                 db.EmpresaAlertas.Add(alert);
             }
+            else alert = Track(row!.Id, row.Clave, row.Estado);
             if (alert.Estado != nameof(AlertaState.Revisada)) alert.Estado = nameof(AlertaState.Activa);
             alert.Severidad = candidate.Severity.ToString();
             alert.Modulo = candidate.Module;
@@ -103,6 +131,18 @@ public sealed class EmpresaAlertasService(TestDeIaDbContext db, ITenantContextAc
             alert.Detalle = candidate.Detail.Length <= 1000 ? candidate.Detail : candidate.Detail[..997] + "...";
             alert.Enlace = candidate.Link;
             alert.UltimaEvaluacionAt = now;
+            if (existing)
+            {
+                var entry = db.Entry(alert);
+                entry.Property(x => x.Estado).IsModified = true;
+                entry.Property(x => x.Severidad).IsModified = true;
+                entry.Property(x => x.Modulo).IsModified = true;
+                entry.Property(x => x.ReferenciaId).IsModified = true;
+                entry.Property(x => x.Titulo).IsModified = true;
+                entry.Property(x => x.Detalle).IsModified = true;
+                entry.Property(x => x.Enlace).IsModified = true;
+                entry.Property(x => x.UltimaEvaluacionAt).IsModified = true;
+            }
         }
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -20,7 +20,8 @@ public sealed class CompraEntityConfiguration : IEntityTypeConfiguration<CompraE
             .IsUnique();
         builder.HasIndex(compra => new { compra.EmpresaId, compra.ProveedorId, compra.EstadoCompra });
         builder.HasIndex(compra => new { compra.EmpresaId, compra.ProveedorId, compra.FechaEmision });
-        builder.HasIndex(compra => new { compra.EmpresaId, compra.EstadoCompra, compra.FechaEmision });
+        builder.HasIndex(compra => new { compra.EmpresaId, compra.EstadoCompra, compra.FechaEmision })
+            .IncludeProperties(compra => compra.ImporteTotal);
         builder.HasIndex(compra => new { compra.EmpresaId, compra.ClaveAccesoProveedor })
             .HasFilter("[ClaveAccesoProveedor] IS NOT NULL");
 
