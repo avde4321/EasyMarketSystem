@@ -34,6 +34,26 @@ public sealed class ScopedDashboardAnalyticsRepository(IServiceScopeFactory scop
     }
 
     private sealed record CacheKey(Guid EmpresaId, DateTimeOffset Desde, DateTimeOffset Hasta, bool Completo, bool SoloResumen, string Zona);
+    private sealed record WidgetKey(Guid EmpresaId, DateTimeOffset Desde, DateTimeOffset Hasta, bool Prediccion, string Zona);
+
+    public async Task<DashboardGerencialDatos> GetWidgetAsync(DateTimeOffset from, DateTimeOffset to,
+        bool prediccion, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (tenant.IsPlatformOwner || tenant.EmpresaId is not Guid id || id == Guid.Empty)
+            throw new UnauthorizedAccessException("Se requiere una empresa activa para el dashboard.");
+        if (to <= from) throw new ArgumentException("Período inválido.");
+        if (!options.Value.Enabled)
+            return await DashboardGerencialReferencia.CargarWidgetAsync(this, from, to, prediccion, ct);
+        var key = new WidgetKey(id, from, to, prediccion, TimeZoneInfo.Local.Id);
+        if (options.Value.CacheSeconds > 0 && cache.TryGetValue(key, out DashboardGerencialDatos? cached) && cached is not null)
+            return cached;
+        var result = await RunAsync(r => r.GetWidgetSqlAsync(id, from, to, prediccion,
+            options.Value.CommandTimeoutSeconds, ct), ct, prediccion ? "PrediccionSql" : "ComercialSql");
+        if (options.Value.CacheSeconds > 0)
+            cache.Set(key, result, TimeSpan.FromSeconds(Math.Clamp(options.Value.CacheSeconds, 1, 60)));
+        return result;
+    }
 
     private async Task<DashboardGerencialDatos> SqlAsync(DateTimeOffset from, DateTimeOffset to, bool completo, bool solo, CancellationToken ct)
     {

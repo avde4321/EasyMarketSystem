@@ -1,0 +1,96 @@
+@using TestDeIa.Client.Services.Dashboard
+@using TestDeIa.Shared.Responses.Dashboard
+@implements IDisposable
+@inject DashboardApiClient Api
+
+<section class="dashboard-main-grid">
+    <section class="dashboard-section predictive-section">
+        <header class="section-header">
+            <div>
+                <h2>Inteligencia, predicción y stock mínimo</h2>
+                <p>Estimación local con ML.NET sobre consumo histórico por producto y bodega.</p>
+            </div>
+            <a class="secondary-link" href="inventario/consulta">Ver inventario</a>
+        </header>
+        @if (loading)
+        {
+            <EmSkeleton Kind="card" Label="Calculando predicción" />
+        }
+        else if (data is null)
+        {
+            @if (error is not null)
+            {
+                <EmSecurityAlert Title="Predicción no disponible">@error</EmSecurityAlert>
+            }
+            <button class="secondary-action" @onclick="LoadAsync">@(error is null ? "Consultar predicción" : "Reintentar predicción")</button>
+        }
+        else if (data.AlertasPredictivas.Count == 0)
+        {
+            <div class="empty-state soft-success-state">No hay alertas predictivas relevantes para la empresa activa.</div>
+        }
+        else
+        {
+            <div class="predictive-grid">
+                @foreach (var alerta in data.AlertasPredictivas)
+                {
+                    <article class="prediction-card @RiskClass(alerta.Riesgo)">
+                        <div class="prediction-head">
+                            <span class="risk-pill">@alerta.Riesgo</span>
+                            <span class="prediction-bodega">@alerta.BodegaNombre</span>
+                        </div>
+                        <strong>@alerta.NombreProducto</strong>
+                        <small>@alerta.CodigoProducto</small>
+                        <p>Stock @alerta.StockActual.ToString("0.##") / mínimo @alerta.StockMinimo.ToString("0.##") · días estimados @(alerta.DiasStockEstimados >= 999m ? "sin dato" : alerta.DiasStockEstimados.ToString("0.0"))</p>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+    @if (data is not null)
+    {
+        <EmSectionCollapse Id="DashboardGerencial-12173" Title="Estrategias de negocio">
+            <section class="dashboard-section strategies-section">
+                <header class="section-header"><div><h2>Estrategias de negocio</h2>
+                    <p>Sugerencias según rotación, margen y stock.</p></div></header>
+                <div class="strategy-list">
+                    @foreach (var estrategia in data.EstrategiasNegocio)
+                    {
+                        <article class="@(estrategia.Severidad == "Critico" ? "strategy-critical" : estrategia.Severidad == "Alto" ? "strategy-high" : "strategy-info")">
+                            <strong>@estrategia.Titulo</strong><p>@estrategia.Detalle</p>
+                        </article>
+                    }
+                </div>
+            </section>
+        </EmSectionCollapse>
+    }
+</section>
+
+@code {
+    [Parameter] public EventCallback<int> OnLoaded { get; set; }
+    private readonly CancellationTokenSource lifetime = new();
+    private DashboardPrediccionResponse? data;
+    private bool loading;
+    private string? error;
+
+    private async Task LoadAsync()
+    {
+        if (loading) return;
+        loading = true;
+        error = null;
+        try
+        {
+            data = await Api.GetPrediccionAsync(lifetime.Token);
+            if (!lifetime.IsCancellationRequested) await OnLoaded.InvokeAsync(data.AlertasPredictivas.Count);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (HttpRequestException) { error = "No se pudo cargar la predicción de inventario."; }
+        finally { loading = false; }
+    }
+
+    private static string RiskClass(string riesgo) => riesgo switch
+    {
+        "Critico" => "risk-critical", "Alto" => "risk-high", "Medio" => "risk-medium", _ => "risk-low"
+    };
+
+    public void Dispose() { lifetime.Cancel(); lifetime.Dispose(); }
+}

@@ -14,6 +14,19 @@ public sealed record DashboardGerencialDatos(
 // Ruta de referencia para proveedores sin SP y para comparar resultados.
 public static class DashboardGerencialReferencia
 {
+    public static async Task<DashboardGerencialDatos> CargarWidgetAsync(IDashboardAnalyticsRepository repo,
+        DateTimeOffset desde, DateTimeOffset hasta, bool prediccion, CancellationToken ct)
+    {
+        if (prediccion)
+            return new(new(), 0, [], [], [], await repo.GetConsumoHistoricoAsync(desde.AddDays(-60), hasta, 15, ct));
+        var actual = await repo.GetTotalVentasAsync(desde, hasta, ct);
+        var anterior = await repo.GetTotalVentasAsync(desde.AddYears(-1), hasta.AddYears(-1), ct);
+        var productos = await repo.GetTopProductosVendidosAsync(desde, hasta, 5, ct);
+        var servicios = await repo.GetTopServiciosVendidosAsync(desde, hasta, 5, ct);
+        var usuarios = await repo.GetProductividadUsuariosAsync(desde, hasta, 8, ct);
+        return new(new() { TotalVentasFacturadas = actual }, anterior, productos, servicios, usuarios, []);
+    }
+
     public static async Task<DashboardGerencialDatos> CargarAsync(IDashboardAnalyticsRepository repo,
         DateTimeOffset desde, DateTimeOffset hasta, bool completo, bool paralelo, CancellationToken ct)
     {

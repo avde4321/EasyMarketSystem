@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Persistence/Sql/DashboardGerencialV1.sql" LogicalName="TestDeIa.Infrastructure.DashboardGerencialV1.sql" />
+    <EmbeddedResource Include="Persistence/Sql/DashboardWidgetsV1.sql" LogicalName="TestDeIa.Infrastructure.DashboardWidgetsV1.sql" />
     <ProjectReference Include="..\TestDeIa.Application\TestDeIa.Application.csproj" />
     <ProjectReference Include="..\TestDeIa.Domain\TestDeIa.Domain.csproj" />
   </ItemGroup>

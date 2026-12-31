@@ -4,7 +4,8 @@
     <AlertaSemaforo />
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
-        <div class="alert-message">@errorMessage</div>
+        <EmSecurityAlert Title="Resumen no disponible">@errorMessage</EmSecurityAlert>
+        <button class="secondary-action" @onclick="RetrySummaryAsync">Reintentar resumen</button>
     }
     else if (isLoading)
     {
@@ -14,43 +15,7 @@
     }
     else
     {
-        <EmSectionCollapse Id="DashboardGerencial-489" Title="Indicadores y resumen"><section class="kpi-grid kpi-grid-extended">
-            <EmCard AsArticle="true" Class="kpi-card sales-card">
-                <span class="kpi-label">Ventas facturadas</span>
-                <strong>@EmMoney.Format(summary.TotalVentasFacturadas)</strong>
-                <small>Emitidas durante el mes en curso.</small>
-            </EmCard>
-
-            <EmCard AsArticle="true" Class="kpi-card inventory-sales-card">
-                <span class="kpi-label">Venta de inventario</span>
-                <strong>@EmMoney.Format(summary.VentasInventario)</strong>
-                <small>Bienes inventariables facturados.</small>
-            </EmCard>
-
-            <EmCard AsArticle="true" Class="kpi-card services-card">
-                <span class="kpi-label">Ingresos por servicios</span>
-                <strong>@EmMoney.Format(summary.IngresosPorServicios)</strong>
-                <small>Servicios e intangibles facturados.</small>
-            </EmCard>
-
-            <EmCard AsArticle="true" Class="kpi-card purchases-card">
-                <span class="kpi-label">Compras registradas</span>
-                <strong>@EmMoney.Format(summary.TotalComprasRegistradas)</strong>
-                <small>Ingresos operativos contabilizados.</small>
-            </EmCard>
-
-            <EmCard AsArticle="true" Class="kpi-card margin-card">
-                <span class="kpi-label">Margen estimado</span>
-                <strong>@EmMoney.Format(summary.MargenGananciaEstimado)</strong>
-                <small>Ventas menos costo promedio estimado.</small>
-            </EmCard>
-
-            <EmCard AsArticle="true" Class="kpi-card alerts-card">
-                <span class="kpi-label">Alertas IA</span>
-                <strong>@(insightsLoading || insightsError is not null ? "…" : overview.AlertasPredictivas.Count.ToString())</strong>
-                <small>Productos con riesgo de desabastecimiento.</small>
-            </EmCard>
-        </section></EmSectionCollapse>
+        <DashboardResumenWidget Summary="summary" PredictionCount="predictionCount" />
 
         @if (insightsLoading)
         {
@@ -58,7 +23,8 @@
         }
         else if (insightsError is not null)
         {
-            <div class="alert-message" role="alert">@insightsError</div>
+            <EmSecurityAlert Title="Análisis no disponible">@insightsError</EmSecurityAlert>
+            <button class="secondary-action" @onclick="LoadInsightsAsync">Reintentar análisis</button>
         }
         else
         {
@@ -220,57 +186,9 @@
                 }
             </section></EmSectionCollapse>
 
-            <section class="dashboard-section predictive-section">
-                <header class="section-header">
-                    <div>
-                        <h2>Inteligencia, prediccion y stock minimo</h2>
-                        <p>Estimacion local con ML.NET sobre consumo historico por producto y bodega.</p>
-                    </div>
-                    <a class="secondary-link" href="inventario/consulta">Ver inventario</a>
-                </header>
-
-                @if (overview.AlertasPredictivas.Count == 0)
-                {
-                    <div class="empty-state soft-success-state">No hay alertas predictivas relevantes para la empresa activa.</div>
-                }
-                else
-                {
-                    <div class="predictive-grid">
-                        @foreach (var alerta in overview.AlertasPredictivas)
-                        {
-                            <article class="prediction-card @GetRiskCssClass(alerta.Riesgo)">
-                                <div class="prediction-head">
-                                    <span class="risk-pill">@alerta.Riesgo</span>
-                                    <span class="prediction-bodega">@alerta.BodegaNombre</span>
-                                </div>
-                                <strong>@alerta.NombreProducto</strong>
-                                <small>@alerta.CodigoProducto</small>
-                                <p>Stock @alerta.StockActual.ToString("0.##") / minimo @alerta.StockMinimo.ToString("0.##") · dias estimados @(alerta.DiasStockEstimados >= 999m ? "sin dato" : alerta.DiasStockEstimados.ToString("0.0"))</p>
-                            </article>
-                        }
-                    </div>
-                }
-            </section>
-
-            <EmSectionCollapse Id="DashboardGerencial-12173" Title="Estrategias de negocio"><section class="dashboard-section strategies-section">
-                <header class="section-header">
-                    <div>
-                        <h2>Estrategias de negocio</h2>
-                        <p>Sugerencias automaticas segun rotacion, margen y stock.</p>
-                    </div>
-                </header>
-
-                <div class="strategy-list">
-                    @foreach (var estrategia in overview.EstrategiasNegocio)
-                    {
-                        <article class="@GetStrategyCssClass(estrategia.Severidad)">
-                            <strong>@estrategia.Titulo</strong>
-                            <p>@estrategia.Detalle</p>
-                        </article>
-                    }
-                </div>
-            </section></EmSectionCollapse>
         </section>
         }
+
+        <DashboardPrediccionWidget OnLoaded="@(count => predictionCount = count)" />
     }
 </section>

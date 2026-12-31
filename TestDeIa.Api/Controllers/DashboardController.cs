@@ -38,6 +38,18 @@ public sealed class DashboardController : ControllerBase
         !tenant.IsPlatformOwner && tenant.EmpresaId is Guid id && id != Guid.Empty
             ? Ok(await dashboardUseCase.GetInsightsAsync(ct)) : Forbid();
 
+    [HttpGet("comercial")]
+    [Authorize(Roles = "AdministradorSistema,Administrador")]
+    public async Task<IActionResult> GetComercial([FromServices] ITenantContextAccessor tenant, CancellationToken ct) =>
+        !tenant.IsPlatformOwner && tenant.EmpresaId is Guid id && id != Guid.Empty
+            ? Ok(await dashboardUseCase.GetComercialAsync(ct)) : Forbid();
+
+    [HttpGet("prediccion")]
+    [Authorize(Roles = "AdministradorSistema,Administrador")]
+    public async Task<IActionResult> GetPrediccion([FromServices] ITenantContextAccessor tenant, CancellationToken ct) =>
+        !tenant.IsPlatformOwner && tenant.EmpresaId is Guid id && id != Guid.Empty
+            ? Ok(await dashboardUseCase.GetPrediccionAsync(ct)) : Forbid();
+
     [HttpGet("operativo")]
     [Authorize(Policy = SecurityPolicyNames.DatosSensiblesEmpresa)]
     public async Task<IActionResult> GetOperativo([FromServices] ITenantContextAccessor tenant, CancellationToken cancellationToken)

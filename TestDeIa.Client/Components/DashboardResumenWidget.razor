@@ -1,0 +1,41 @@
+@using TestDeIa.Shared.Responses.Dashboard
+
+<EmSectionCollapse Id="DashboardGerencial-489" Title="Indicadores y resumen">
+    <section class="kpi-grid kpi-grid-extended">
+        <EmCard AsArticle="true" Class="kpi-card sales-card">
+            <span class="kpi-label">Ventas facturadas</span>
+            <strong>@EmMoney.Format(Summary.TotalVentasFacturadas)</strong>
+            <small>Emitidas durante el mes en curso.</small>
+        </EmCard>
+        <EmCard AsArticle="true" Class="kpi-card inventory-sales-card">
+            <span class="kpi-label">Venta de inventario</span>
+            <strong>@EmMoney.Format(Summary.VentasInventario)</strong>
+            <small>Bienes inventariables facturados.</small>
+        </EmCard>
+        <EmCard AsArticle="true" Class="kpi-card services-card">
+            <span class="kpi-label">Ingresos por servicios</span>
+            <strong>@EmMoney.Format(Summary.IngresosPorServicios)</strong>
+            <small>Servicios e intangibles facturados.</small>
+        </EmCard>
+        <EmCard AsArticle="true" Class="kpi-card purchases-card">
+            <span class="kpi-label">Compras registradas</span>
+            <strong>@EmMoney.Format(Summary.TotalComprasRegistradas)</strong>
+            <small>Compras del mes en curso.</small>
+        </EmCard>
+        <EmCard AsArticle="true" Class="kpi-card margin-card">
+            <span class="kpi-label">Margen estimado</span>
+            <strong>@EmMoney.Format(Summary.MargenGananciaEstimado)</strong>
+            <small>Ventas menos costo promedio estimado.</small>
+        </EmCard>
+        <EmCard AsArticle="true" Class="kpi-card alerts-card">
+            <span class="kpi-label">Predicción de stock</span>
+            <strong>@(PredictionCount?.ToString() ?? "Bajo demanda")</strong>
+            <small>Consulte la sección de predicción para ver el detalle.</small>
+        </EmCard>
+    </section>
+</EmSectionCollapse>
+
+@code {
+    [Parameter, EditorRequired] public DashboardFinancialSummaryResponse Summary { get; set; } = new();
+    [Parameter] public int? PredictionCount { get; set; }
+}

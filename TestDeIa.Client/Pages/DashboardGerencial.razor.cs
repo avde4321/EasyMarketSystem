@@ -4,7 +4,7 @@ using TestDeIa.Shared.Responses.Dashboard;
 
 namespace TestDeIa.Client.Pages;
 
-public partial class DashboardGerencial
+public partial class DashboardGerencial : IDisposable
 {
     [Inject]
     private DashboardApiClient DashboardApiClient { get; set; } = default!;
@@ -15,24 +15,52 @@ public partial class DashboardGerencial
     private bool insightsLoading = true;
     private string? insightsError;
     private DashboardFinancialSummaryResponse summary = new();
+    private readonly CancellationTokenSource lifetime = new();
+    private int? predictionCount;
 
     protected override async Task OnInitializedAsync()
     {
-        await Task.WhenAll(LoadSummaryAsync(), LoadInsightsAsync());
+        await LoadSummaryAsync();
+        if (!lifetime.IsCancellationRequested && errorMessage is null) await LoadInsightsAsync();
     }
 
     private async Task LoadSummaryAsync()
     {
-        try { summary = await DashboardApiClient.GetResumenAsync(); }
+        isLoading = true;
+        errorMessage = null;
+        try { summary = await DashboardApiClient.GetResumenAsync(lifetime.Token); }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { errorMessage = "No se pudo cargar el resumen de la empresa activa."; }
-        finally { isLoading = false; await InvokeAsync(StateHasChanged); }
+        finally { isLoading = false; if (!lifetime.IsCancellationRequested) await InvokeAsync(StateHasChanged); }
+    }
+
+    private async Task RetrySummaryAsync()
+    {
+        await LoadSummaryAsync();
+        if (!lifetime.IsCancellationRequested && errorMessage is null) await LoadInsightsAsync();
     }
 
     private async Task LoadInsightsAsync()
     {
-        try { overview = await DashboardApiClient.GetInsightsAsync(); }
+        insightsLoading = true;
+        insightsError = null;
+        try
+        {
+            var data = await DashboardApiClient.GetComercialAsync(lifetime.Token);
+            overview.TopProductos = data.TopProductos;
+            overview.TopServicios = data.TopServicios;
+            overview.ComparativoInteranual = data.ComparativoInteranual;
+            overview.ProductividadUsuarios = data.ProductividadUsuarios;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { insightsError = "No se pudieron cargar los análisis adicionales."; }
-        finally { insightsLoading = false; await InvokeAsync(StateHasChanged); }
+        finally { insightsLoading = false; if (!lifetime.IsCancellationRequested) await InvokeAsync(StateHasChanged); }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
     }
 
     private decimal GetTopServiceWidth(DashboardTopProductoResponse servicio)

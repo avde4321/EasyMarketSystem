@@ -5,8 +5,12 @@ namespace TestDeIa.Client.Services.Dashboard;
 
 public sealed class DashboardApiClient(HttpClient httpClient)
 {
-    public async Task<DashboardFinancialSummaryResponse> GetResumenAsync() =>
-        await httpClient.GetFromJsonAsync<DashboardFinancialSummaryResponse>("api/dashboard/resumen") ?? new();
+    public async Task<DashboardComercialResponse> GetComercialAsync(CancellationToken ct) =>
+        await httpClient.GetFromJsonAsync<DashboardComercialResponse>("api/dashboard/comercial", ct) ?? new();
+    public async Task<DashboardPrediccionResponse> GetPrediccionAsync(CancellationToken ct) =>
+        await httpClient.GetFromJsonAsync<DashboardPrediccionResponse>("api/dashboard/prediccion", ct) ?? new();
+    public async Task<DashboardFinancialSummaryResponse> GetResumenAsync(CancellationToken ct = default) =>
+        await httpClient.GetFromJsonAsync<DashboardFinancialSummaryResponse>("api/dashboard/resumen", ct) ?? new();
     public async Task<DashboardOverviewResponse> GetInsightsAsync() =>
         await httpClient.GetFromJsonAsync<DashboardOverviewResponse>("api/dashboard/insights") ?? new();
     public async Task<DashboardOperativoResponse> GetOperativoAsync() =>

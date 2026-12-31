@@ -22,6 +22,19 @@ public sealed class EfDashboardAnalyticsRepository : IDashboardAnalyticsReposito
         this.tenant = tenant;
     }
 
+    public Task<DashboardGerencialDatos> GetWidgetAsync(DateTimeOffset desde, DateTimeOffset hasta,
+        bool prediccion, CancellationToken cancellationToken = default) =>
+        DashboardGerencialReferencia.CargarWidgetAsync(this, desde, hasta, prediccion, cancellationToken);
+
+    public Task<DashboardGerencialDatos> GetWidgetSqlAsync(Guid empresaId, DateTimeOffset desde,
+        DateTimeOffset hasta, bool prediccion, int timeout, CancellationToken ct)
+    {
+        if (empresaId == Guid.Empty || hasta <= desde) throw new ArgumentException("Empresa o período inválido.");
+        if (tenant is null || tenant.IsPlatformOwner || tenant.EmpresaId != empresaId)
+            throw new UnauthorizedAccessException("Empresa activa inválida para el dashboard.");
+        return DashboardGerencialSqlReader.ReadWidgetAsync(dbContext, empresaId, desde, hasta, prediccion, timeout, ct);
+    }
+
     public Task<TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialDatos> GetGerencialAsync(
         DateTimeOffset desde, DateTimeOffset hasta, bool completo, CancellationToken cancellationToken = default) =>
         TestDeIa.Application.Modules.Dashboard.Ports.Out.DashboardGerencialReferencia.CargarAsync(

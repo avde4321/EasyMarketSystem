@@ -4,6 +4,8 @@ namespace TestDeIa.Application.Modules.Dashboard.Ports.In;
 
 public interface IDashboardUseCase
 {
+    Task<DashboardComercialResponse> GetComercialAsync(CancellationToken cancellationToken = default);
+    Task<DashboardPrediccionResponse> GetPrediccionAsync(CancellationToken cancellationToken = default);
     Task<DashboardFinancialSummaryResponse> GetResumenAsync(CancellationToken cancellationToken = default);
     Task<DashboardOverviewResponse> GetInsightsAsync(CancellationToken cancellationToken = default);
     Task<DashboardOperativoResponse> GetOperativoAsync(Guid empresaId, CancellationToken cancellationToken = default);

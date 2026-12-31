@@ -20,6 +20,63 @@ internal static class DashboardGerencialSqlReader
     private sealed record Stock(Guid Producto, Guid Bodega, string Codigo, string Nombre, string BodegaNombre,
         decimal Actual, decimal Minimo, decimal Costo);
 
+    public static async Task<DashboardGerencialDatos> ReadWidgetAsync(TestDeIaDbContext db, Guid empresaId,
+        DateTimeOffset desde, DateTimeOffset hasta, bool prediccion, int timeout, CancellationToken ct)
+    {
+        if (empresaId == Guid.Empty || hasta <= desde) throw new ArgumentException("Empresa o período inválido.");
+        var connection = db.Database.GetDbConnection();
+        var opened = connection.State != ConnectionState.Open;
+        if (opened) await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "dbo.DashboardWidgetsV1";
+            command.CommandType = CommandType.StoredProcedure;
+            command.CommandTimeout = Math.Clamp(timeout, 1, 120);
+            Add(command, "@EmpresaId", DbType.Guid, empresaId);
+            Add(command, "@Desde", DbType.DateTimeOffset, desde);
+            Add(command, "@Hasta", DbType.DateTimeOffset, hasta);
+            Add(command, "@ZonaHoraria", DbType.String, TimeZoneInfo.Local.Id, 128);
+            Add(command, "@Prediccion", DbType.Boolean, prediccion);
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            if (!prediccion)
+            {
+                if (!await reader.ReadAsync(ct)) throw new InvalidOperationException("Resumen comercial ausente.");
+                var resumen = new DashboardResumenFinanciero { TotalVentasFacturadas = reader.GetDecimal(0) };
+                var anterior = reader.GetDecimal(1);
+                var productos = await ReadTopAsync(reader, ct);
+                var servicios = await ReadTopAsync(reader, ct);
+                await NextAsync(reader, ct);
+                var usuarios = new List<DashboardProductividadUsuarioResponse>();
+                while (await reader.ReadAsync(ct)) usuarios.Add(new()
+                {
+                    UsuarioId = reader.GetGuid(0), Usuario = reader.GetString(1),
+                    Comprobantes = checked((int)reader.GetInt64(2)), TotalVentas = reader.GetDecimal(3)
+                });
+                return new(resumen, anterior, productos, servicios, usuarios, []);
+            }
+            var stock = new List<Stock>();
+            while (await reader.ReadAsync(ct)) stock.Add(new(reader.GetGuid(0), reader.GetGuid(1), reader.GetString(2),
+                reader.GetString(3), reader.GetString(4), reader.GetDecimal(5), reader.GetDecimal(6), reader.GetDecimal(7)));
+            await NextAsync(reader, ct);
+            var daily = new Dictionary<(Guid, Guid), List<ConsumoDiarioHistorico>>();
+            while (await reader.ReadAsync(ct))
+            {
+                var key = (reader.GetGuid(0), reader.GetGuid(1));
+                if (!daily.TryGetValue(key, out var list)) daily[key] = list = [];
+                list.Add(new() { Fecha = DateOnly.FromDateTime(reader.GetDateTime(2)), Cantidad = reader.GetDecimal(3) });
+            }
+            var historial = stock.Select(s => new ProductoBodegaConsumoHistorico
+            {
+                ProductoId = s.Producto, BodegaId = s.Bodega, CodigoProducto = s.Codigo, NombreProducto = s.Nombre,
+                BodegaNombre = s.BodegaNombre, StockActual = s.Actual, StockMinimo = s.Minimo, CostoPromedio = s.Costo,
+                ConsumosDiarios = daily.GetValueOrDefault((s.Producto, s.Bodega)) ?? []
+            }).ToArray();
+            return new(new(), 0, [], [], [], historial);
+        }
+        finally { if (opened) await db.Database.CloseConnectionAsync(); }
+    }
+
     public static async Task<DashboardGerencialDatos> ReadAsync(TestDeIaDbContext db, Guid empresaId,
         DateTimeOffset desde, DateTimeOffset hasta, bool completo, bool soloResumen, int timeout, CancellationToken ct)
     {

@@ -55,6 +55,44 @@ public sealed class DashboardUseCase : IDashboardUseCase
     public Task<DashboardOverviewResponse> GetOverviewAsync(CancellationToken cancellationToken = default) => BuildOverviewAsync(true, cancellationToken);
     public Task<DashboardOverviewResponse> GetInsightsAsync(CancellationToken cancellationToken = default) => BuildOverviewAsync(false, cancellationToken);
 
+    private static (DateTimeOffset Desde, DateTimeOffset Hasta) MesActual()
+    {
+        var now = DateTimeOffset.Now;
+        var desde = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, now.Offset);
+        return (desde, desde.AddMonths(1));
+    }
+
+    public async Task<DashboardComercialResponse> GetComercialAsync(CancellationToken cancellationToken = default)
+    {
+        var (desde, hasta) = MesActual();
+        var datos = await dashboardAnalyticsRepository.GetWidgetAsync(desde, hasta, false, cancellationToken);
+        return new()
+        {
+            TopProductos = datos.Productos.Select(MapTopProducto).ToArray(),
+            TopServicios = datos.Servicios.Select(MapTopProducto).ToArray(),
+            ProductividadUsuarios = datos.Productividad,
+            ComparativoInteranual = new()
+            {
+                MesActual = datos.Resumen.TotalVentasFacturadas, MismoMesAnioAnterior = datos.VentasAnterior,
+                PorcentajeVariacion = CalculateVariation(datos.Resumen.TotalVentasFacturadas, datos.VentasAnterior)
+            }
+        };
+    }
+
+    public async Task<DashboardPrediccionResponse> GetPrediccionAsync(CancellationToken cancellationToken = default)
+    {
+        var (desde, hasta) = MesActual();
+        var historial = await dashboardAnalyticsRepository.GetWidgetAsync(desde, hasta, true, cancellationToken);
+        var alertas = await inventarioPredictivoService.PredecirAlertasAsync(historial.Historial, cancellationToken);
+        // Las estrategias también usan el ranking; la caché comercial evita repetir el trabajo habitual.
+        var comercial = await dashboardAnalyticsRepository.GetWidgetAsync(desde, hasta, false, cancellationToken);
+        return new()
+        {
+            AlertasPredictivas = alertas.Select(MapAlerta).ToArray(),
+            EstrategiasNegocio = BuildEstrategias(comercial.Productos, alertas)
+        };
+    }
+
     private async Task<DashboardOverviewResponse> BuildOverviewAsync(bool fullSummary, CancellationToken cancellationToken)
     {
         var now = DateTimeOffset.Now;
