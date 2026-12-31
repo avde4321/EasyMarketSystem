@@ -14,7 +14,7 @@
         </header>
         @if (loading)
         {
-            <EmSkeleton Kind="card" Label="Calculando predicción" />
+            <p class="prediction-status">Generando proyecciones de inventario…</p>
         }
         else if (data is null)
         {
@@ -22,7 +22,10 @@
             {
                 <EmSecurityAlert Title="Predicción no disponible">@error</EmSecurityAlert>
             }
-            <button class="secondary-action" @onclick="LoadAsync">@(error is null ? "Consultar predicción" : "Reintentar predicción")</button>
+            @if (error is not null)
+            {
+                <button class="secondary-action" @onclick="LoadAsync">Reintentar predicción</button>
+            }
         }
         else if (data.AlertasPredictivas.Count == 0)
         {
@@ -67,10 +70,13 @@
 
 @code {
     [Parameter] public EventCallback<int> OnLoaded { get; set; }
+    [Parameter] public EventCallback<bool> OnLoading { get; set; }
     private readonly CancellationTokenSource lifetime = new();
     private DashboardPrediccionResponse? data;
     private bool loading;
     private string? error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync()
     {
@@ -79,12 +85,17 @@
         error = null;
         try
         {
+            await OnLoading.InvokeAsync(true);
             data = await Api.GetPrediccionAsync(lifetime.Token);
             if (!lifetime.IsCancellationRequested) await OnLoaded.InvokeAsync(data.AlertasPredictivas.Count);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (HttpRequestException) { error = "No se pudo cargar la predicción de inventario."; }
-        finally { loading = false; }
+        finally
+        {
+            loading = false;
+            if (!lifetime.IsCancellationRequested) await OnLoading.InvokeAsync(false);
+        }
     }
 
     private static string RiskClass(string riesgo) => riesgo switch

@@ -17,6 +17,7 @@ public partial class DashboardGerencial : IDisposable
     private DashboardFinancialSummaryResponse summary = new();
     private readonly CancellationTokenSource lifetime = new();
     private int? predictionCount;
+    private bool predictionLoading;
 
     protected override async Task OnInitializedAsync()
     {

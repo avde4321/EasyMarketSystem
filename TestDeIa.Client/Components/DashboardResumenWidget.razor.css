@@ -1,0 +1,26 @@
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: clamp(.75rem, 1.2vw, 1.15rem);
+    align-items: stretch;
+}
+
+::deep .kpi-card {
+    display: grid;
+    align-content: start;
+    gap: .65rem;
+    min-width: 0;
+    padding: clamp(1rem, 1.5vw, 1.4rem);
+    border-radius: 20px;
+    border: 1px solid rgba(73, 98, 117, .12);
+    background: var(--em-surface-1);
+    box-shadow: 0 12px 28px rgba(73, 98, 125, .06);
+}
+
+.kpi-label, ::deep .kpi-card small { color: var(--em-muted); }
+::deep .kpi-card strong {
+    color: var(--em-blue);
+    font-size: clamp(1.25rem, 1.8vw, 1.75rem);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}

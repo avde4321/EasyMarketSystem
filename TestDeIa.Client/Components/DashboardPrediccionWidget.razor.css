@@ -1,0 +1,43 @@
+.dashboard-main-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+    gap: clamp(1rem, 1.5vw, 1.5rem);
+    align-items: start;
+    min-width: 0;
+}
+
+.dashboard-section {
+    min-width: 0;
+    padding: clamp(1rem, 1.5vw, 1.4rem);
+    border: 1px solid rgba(73, 98, 117, .12);
+    border-radius: 22px;
+    background: var(--em-surface-1);
+    box-shadow: 0 12px 28px rgba(73, 98, 125, .06);
+}
+
+.section-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+.section-header h2 { margin: 0; color: var(--em-blue); font-size: clamp(1.2rem, 1.5vw, 1.65rem); }
+.section-header p, .prediction-status { color: var(--em-muted); }
+.secondary-link { font-weight: 800; }
+.predictive-grid, .strategy-list { display: grid; gap: .85rem; }
+.predictive-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.prediction-card, .strategy-list article {
+    min-width: 0;
+    padding: 1rem;
+    border-radius: 18px;
+    border: 1px solid rgba(73, 98, 117, .12);
+}
+.prediction-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.risk-pill, .prediction-bodega { border-radius: 999px; padding: .35rem .72rem; font-weight: 800; font-size: .82rem; }
+.risk-critical, .strategy-critical { background: var(--em-danger-soft, #fee2e2); color: #7f1d1d; }
+.risk-high, .strategy-high { background: var(--em-warning-soft, #ffedd5); color: #7c2d12; }
+.risk-medium { background: #fef9c3; color: #713f12; }
+.risk-low, .strategy-info { background: #ecfeff; color: #164e63; }
+.prediction-card p, .strategy-list p { margin: .4rem 0 0; }

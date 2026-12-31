@@ -16,7 +16,9 @@ Es viable separar por grupos, no abrir una conexión por tarjeta. Orden actual:
 2. Tras el resumen, comercial: top productos/servicios, productividad y comparativo
    comparten una llamada y un resultado. Los errores permiten reintentar sin
    descartar el resumen.
-3. Predicción/Kardex y estrategias solo al pulsar «Consultar predicción».
+3. Predicción/Kardex y estrategias se cargan automáticamente tras el bloque
+   comercial. Un aviso superior indica que se generan los cálculos; solo se
+   ofrece reintento si falla la consulta.
    .NET ejecuta ML.NET; las estrategias reutilizan el ranking comercial en caché.
 
 La API valida empresa activa y rechaza contexto de propietario de plataforma.
@@ -33,8 +35,8 @@ la aplicación; la página cancela peticiones al desecharse.
 |---|---|---|
 | HTTP iniciales de dashboard | resumen + insights + semáforo | resumen + comercial + semáforo |
 | Ejecuciones SP de dashboard iniciales | 2 | 2 |
-| Kardex y ML.NET al abrir | incluidos en insights | ninguno hasta consultar predicción |
-| Predicción solicitada | incluida en insights | 1 SP adicional; comercial puede repetirse si expiró su caché |
+| Kardex y ML.NET al abrir | incluidos en insights | diferidos hasta terminar comercial |
+| Predicción automática | incluida en insights | 1 SP adicional; comercial puede repetirse si expiró su caché |
 | Lecturas / CPU / latencia reales | no medido en VPS | no medido en VPS |
 
 Son conteos estructurales, no mediciones de tráfico. El semáforo tiene su propio

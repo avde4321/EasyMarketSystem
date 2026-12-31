@@ -1,6 +1,13 @@
 @attribute [Authorize(Roles = "Administrador,AdministradorSistema,AdministradorEmpresa,Gerente,SuperAdministrador")]
 
 <section class="dashboard-page dashboard-gerencial">
+    @if (predictionLoading)
+    {
+        <div class="dashboard-loading-line" role="status" aria-live="polite">
+            <span aria-hidden="true" class="dashboard-loading-dot"></span>
+            Generando cálculos estadísticos y proyecciones de negocio. Un momento, por favor.
+        </div>
+    }
     <AlertaSemaforo />
     @if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -189,6 +196,10 @@
         </section>
         }
 
-        <DashboardPrediccionWidget OnLoaded="@(count => predictionCount = count)" />
+        @if (!insightsLoading)
+        {
+            <DashboardPrediccionWidget OnLoaded="@(count => predictionCount = count)"
+                                       OnLoading="@(loading => predictionLoading = loading)" />
+        }
     }
 </section>
